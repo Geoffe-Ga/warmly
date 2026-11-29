@@ -84,7 +84,7 @@ def run(
     environment = {
         key: value
         for key, value in os.environ.items()
-        if not key.startswith(("WARMLY_SMOKE_", "WARMLY_DATABASE_URL"))
+        if not key.startswith("WARMLY_SMOKE_") and key != "WARMLY_DATABASE_URL"
     }
     interpreter = str(Path(sys.executable).parent)
     environment["PATH"] = os.pathsep.join(
@@ -290,14 +290,33 @@ def test_a_hosted_run_goes_on_with_a_publishable_key(stubs: Path, key: str) -> N
     assert_nothing_started(stubs)
 
 
-def test_the_script_says_so_when_node_is_missing(stubs: Path) -> None:
+def path_without(tool: str, scratch: Path) -> str:
+    """Build the PATH as it is, with one tool taken out and nothing else.
+
+    A folder that holds the tool is replaced by a folder of links to
+    everything else in it, so whatever shares a folder with the tool (the
+    shell itself, on some machines) is still found.
+    """
+    folders = []
+    for index, folder in enumerate(os.environ["PATH"].split(os.pathsep)):
+        original = Path(folder)
+        if not folder or not (original / tool).exists():
+            folders.append(folder)
+            continue
+        mirror = scratch / f"path-{index}"
+        mirror.mkdir()
+        for entry in original.iterdir():
+            if entry.name != tool:
+                (mirror / entry.name).symlink_to(entry)
+        folders.append(str(mirror))
+    return os.pathsep.join(folders)
+
+
+def test_the_script_says_so_when_node_is_missing(stubs: Path, tmp_path: Path) -> None:
     """Without `node` the key cannot be read, which is not the key's fault."""
-    without_node = os.pathsep.join(
-        folder
-        for folder in os.environ["PATH"].split(os.pathsep)
-        if folder and not (Path(folder) / "node").exists()
-    )
+    without_node = path_without("node", tmp_path)
     assert shutil.which("node", path=without_node) is None
+    assert shutil.which("bash", path=without_node) is not None
 
     result = run(
         stubs, "--hosted", **hosted("sb_publishable_synthetic"), PATH=without_node
