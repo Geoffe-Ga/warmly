@@ -101,7 +101,7 @@ describe("where the smoke test points", () => {
     expect(found.mailCatcherUrl).toBeUndefined();
   });
 
-  it.each(["http://abcdefgh.supabase.co", "abcdefgh.supabase.co"])(
+  it.each(["http://abcdefgh.supabase.co", "abcdefgh.supabase.co", "https://"])(
     "refuses a hosted project at %s: it is not an https address",
     (url) => {
       expect(() =>

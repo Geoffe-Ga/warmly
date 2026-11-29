@@ -7,12 +7,15 @@ refusal: that it exits with 2, says why, starts nothing and repeats no key.
 
 Nothing here needs Docker, a database or a network: every case ends before
 the script would use them. The tools it would start are replaced by ones
-that leave a mark if they are run.
+that leave a mark if they are run. The script itself needs `node` and
+`python`, as it says when either is missing, so these tests need `node`
+too.
 """
 
 import base64
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -22,6 +25,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "smoke-auth.sh"
+STACK_SCRIPT = ROOT / "scripts" / "auth-stack.sh"
 COULD_NOT_RUN = 2
 USAGE = 64
 LOCAL_DATABASE = "postgresql://warmly_admin@127.0.0.1:5432/warmly_dev"
@@ -71,7 +75,11 @@ def stubs(tmp_path: Path) -> Path:
 def run(
     stubs: Path, *arguments: str, **settings: str
 ) -> subprocess.CompletedProcess[str]:
-    """Run the script with the stand-ins first on the PATH."""
+    """Run the script with the stand-ins first on the PATH.
+
+    The interpreter's own folder comes next, so that the `python` the
+    script calls is the one these tests run under, with the project in it.
+    """
     environment = {
         key: value
         for key, value in os.environ.items()
@@ -197,7 +205,9 @@ def test_a_missing_setting_is_reported_before_the_key_is_looked_at(
     assert_nothing_started(stubs)
 
 
-@pytest.mark.parametrize("url", ["http://abcdefgh.supabase.co", "abcdefgh.supabase.co"])
+@pytest.mark.parametrize(
+    "url", ["http://abcdefgh.supabase.co", "abcdefgh.supabase.co", "https://"]
+)
 def test_a_hosted_project_that_is_not_reached_over_https_is_refused(
     stubs: Path, url: str
 ) -> None:
@@ -277,3 +287,74 @@ def test_a_hosted_run_goes_on_with_a_publishable_key(stubs: Path, key: str) -> N
     assert result.returncode == COULD_NOT_RUN
     assert ALREADY_ANSWERING in result.stderr
     assert_nothing_started(stubs)
+
+
+def test_the_script_says_so_when_node_is_missing(stubs: Path) -> None:
+    """Without `node` the key cannot be read, which is not the key's fault."""
+    without_node = os.pathsep.join(
+        folder
+        for folder in os.environ["PATH"].split(os.pathsep)
+        if folder and not (Path(folder) / "node").exists()
+    )
+    assert shutil.which("node", path=without_node) is None
+
+    result = run(
+        stubs, "--hosted", **hosted("sb_publishable_synthetic"), PATH=without_node
+    )
+
+    assert result.returncode == COULD_NOT_RUN
+    assert "node is not on the PATH" in result.stderr
+    assert NOT_PUBLISHABLE not in result.stderr
+
+
+def test_the_local_stack_uses_no_key_or_password_it_is_given(tmp_path: Path) -> None:
+    """Its signing key and passwords are its own, whatever is in the environment.
+
+    The stand-in `docker` writes down what the stack was started with.
+    """
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    seen = tmp_path / "seen"
+    docker = bin_dir / "docker"
+    docker.write_text(
+        "#!/bin/sh\n"
+        'case "$*" in *" up "*) env | grep "^WARMLY_SMOKE_" > "'
+        + str(seen)
+        + '";; esac\n'
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    curl = bin_dir / "curl"
+    curl.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    for tool in (docker, curl):
+        tool.chmod(tool.stat().st_mode | stat.S_IXUSR)
+    supplied = {
+        "WARMLY_SMOKE_DB_PASSWORD": "supplied-password",
+        "WARMLY_SMOKE_DB_URL": "postgres://someone:supplied-password@elsewhere/db",
+        "WARMLY_SMOKE_UNUSED_SECRET": "supplied-secret",
+        "WARMLY_SMOKE_JWT_KEYS": '[{"kid":"supplied"}]',
+    }
+    environment = os.environ | supplied
+    environment["PATH"] = os.pathsep.join([str(bin_dir), environment["PATH"]])
+
+    result = subprocess.run(
+        [str(STACK_SCRIPT), "up"],
+        cwd=ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+        timeout=60,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    started_with = dict(
+        line.split("=", maxsplit=1)
+        for line in seen.read_text(encoding="utf-8").splitlines()
+    )
+    assert set(started_with) == set(supplied)
+    for name, value in supplied.items():
+        assert started_with[name] != value, name
+        assert "supplied" not in started_with[name], name
+    assert '"alg":"ES256"' in started_with["WARMLY_SMOKE_JWT_KEYS"]

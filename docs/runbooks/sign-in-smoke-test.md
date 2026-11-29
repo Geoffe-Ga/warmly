@@ -62,6 +62,7 @@ export WARMLY_SMOKE_ADDRESS='you+{tag}@example.com'
 ./scripts/smoke-auth.sh --hosted
 ```
 
+`WARMLY_SMOKE_SUPABASE_URL` must be an `https` address.
 `WARMLY_SMOKE_ADDRESS` is an address you can read. `{tag}` is replaced
 with something new on every run, so each run makes a fresh account (most
 mail services deliver `you+anything@` to `you@`).

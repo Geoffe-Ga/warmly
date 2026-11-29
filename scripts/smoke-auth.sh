@@ -92,6 +92,8 @@ cleanup() {
 trap cleanup EXIT
 
 # Before anything is started.
+command -v node >/dev/null 2>&1 || could_not_run "node is not on the PATH."
+command -v python >/dev/null 2>&1 || could_not_run "python is not on the PATH. Activate the project's virtual environment."
 database_is_local ||
     could_not_run "WARMLY_DATABASE_URL is not a database on this machine. This test adds the schema to the database it is given, so it only uses a local one."
 
@@ -99,9 +101,12 @@ if [[ "$MODE" == "hosted" ]]; then
     for name in WARMLY_SMOKE_SUPABASE_URL WARMLY_SMOKE_PUBLISHABLE_KEY WARMLY_SMOKE_ADDRESS; do
         [[ -n "${!name:-}" ]] || could_not_run "$name is not set."
     done
-    # Compared in lower case: a scheme may be written in either.
-    [[ "${WARMLY_SMOKE_SUPABASE_URL,,}" == https://* ]] ||
-        could_not_run "WARMLY_SMOKE_SUPABASE_URL must be an https address."
+    # A scheme may be written in either case. Spelt out letter by letter
+    # so that this also runs on the old bash that macOS ships.
+    case "$WARMLY_SMOKE_SUPABASE_URL" in
+    [Hh][Tt][Tt][Pp][Ss]://?*) ;;
+    *) could_not_run "WARMLY_SMOKE_SUPABASE_URL must be an https address." ;;
+    esac
     # Only a key that is plainly the publishable one goes any further. An
     # older project's secret key is a signed token that looks like its
     # publishable one until the role inside it is read, so the role is read.
