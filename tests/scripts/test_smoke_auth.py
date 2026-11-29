@@ -34,6 +34,7 @@ ADDRESS = "someone+{tag}@example.com"
 NOT_PUBLISHABLE = "is not a publishable key"
 ALREADY_ANSWERING = "Something is already answering"
 LOCAL_API_HEALTH = "http://127.0.0.1:8000/v1/health"
+SUPPLIED = "given-from-outside"
 
 
 def old_style_key(role: str) -> str:
@@ -328,11 +329,18 @@ def test_the_local_stack_uses_no_key_or_password_it_is_given(tmp_path: Path) -> 
     curl.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     for tool in (docker, curl):
         tool.chmod(tool.stat().st_mode | stat.S_IXUSR)
+    # Marked values, so that one that got through would be recognised.
+    # None is shaped like a credential: they are words.
     supplied = {
-        "WARMLY_SMOKE_DB_PASSWORD": "supplied-password",
-        "WARMLY_SMOKE_DB_URL": "postgres://someone:supplied-password@elsewhere/db",
-        "WARMLY_SMOKE_UNUSED_SECRET": "supplied-secret",
-        "WARMLY_SMOKE_JWT_KEYS": '[{"kid":"supplied"}]',
+        name: f"{SUPPLIED}-{index}"
+        for index, name in enumerate(
+            (
+                "WARMLY_SMOKE_DB_PASSWORD",
+                "WARMLY_SMOKE_DB_URL",
+                "WARMLY_SMOKE_UNUSED_SECRET",
+                "WARMLY_SMOKE_JWT_KEYS",
+            )
+        )
     }
     environment = os.environ | supplied
     environment["PATH"] = os.pathsep.join([str(bin_dir), environment["PATH"]])
@@ -356,5 +364,5 @@ def test_the_local_stack_uses_no_key_or_password_it_is_given(tmp_path: Path) -> 
     assert set(started_with) == set(supplied)
     for name, value in supplied.items():
         assert started_with[name] != value, name
-        assert "supplied" not in started_with[name], name
+        assert SUPPLIED not in started_with[name], name
     assert '"alg":"ES256"' in started_with["WARMLY_SMOKE_JWT_KEYS"]
