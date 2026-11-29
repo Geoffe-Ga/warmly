@@ -90,6 +90,17 @@ describe("where the smoke test points", () => {
     expect(found.mailCatcherUrl).toBe("http://127.0.0.1:54324");
   });
 
+  it("refuses a hosted project that is not reached over https", () => {
+    expect(() =>
+      smokeSettings({
+        WARMLY_SMOKE_SUPABASE_URL: "http://abcdefgh.supabase.co",
+        WARMLY_SMOKE_PUBLISHABLE_KEY: "sb_publishable_synthetic",
+        WARMLY_SMOKE_ADDRESS: "me+{tag}@example.com",
+        WARMLY_SMOKE_LINK_FILE: "/tmp/link",
+      }),
+    ).toThrow("must be an https address");
+  });
+
   it("refuses a hosted project with no way to read its mail", () => {
     expect(() =>
       smokeSettings({

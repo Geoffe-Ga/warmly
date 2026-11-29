@@ -94,6 +94,11 @@ export function smokeSettings(
   const projectUrl = local ? LOCAL_PROJECT : given;
   const publishableKey =
     env["WARMLY_SMOKE_PUBLISHABLE_KEY"] ?? (local ? LOCAL_KEY : "");
+  if (!local && !given.startsWith("https://")) {
+    throw new Error(
+      "WARMLY_SMOKE_SUPABASE_URL must be an https address: a hosted project is never reached in the clear.",
+    );
+  }
   if (!local && keyKind(publishableKey) !== "publishable") {
     // Said without the key: it may be one that must not be shown.
     throw new Error(

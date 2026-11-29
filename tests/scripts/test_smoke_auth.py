@@ -166,6 +166,20 @@ def test_a_hosted_run_with_a_setting_missing_says_which(
     assert_nothing_started(stubs)
 
 
+def test_a_hosted_project_that_is_not_reached_over_https_is_refused(
+    stubs: Path,
+) -> None:
+    """A hosted project is never talked to in the clear."""
+    settings = hosted("sb_publishable_synthetic")
+    settings["WARMLY_SMOKE_SUPABASE_URL"] = "http://abcdefgh.supabase.co"
+
+    result = run(stubs, "--hosted", **settings)
+
+    assert result.returncode == COULD_NOT_RUN
+    assert "must be an https address" in result.stderr
+    assert_nothing_started(stubs)
+
+
 @pytest.mark.parametrize(
     "key",
     [

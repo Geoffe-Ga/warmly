@@ -99,6 +99,8 @@ if [[ "$MODE" == "hosted" ]]; then
     for name in WARMLY_SMOKE_SUPABASE_URL WARMLY_SMOKE_PUBLISHABLE_KEY WARMLY_SMOKE_ADDRESS; do
         [[ -n "${!name:-}" ]] || could_not_run "$name is not set."
     done
+    [[ "$WARMLY_SMOKE_SUPABASE_URL" == https://* ]] ||
+        could_not_run "WARMLY_SMOKE_SUPABASE_URL must be an https address."
     # Only a key that is plainly the publishable one goes any further. An
     # older project's secret key is a signed token that looks like its
     # publishable one until the role inside it is read, so the role is read.
