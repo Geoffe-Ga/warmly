@@ -1,0 +1,9 @@
+# A hosted project serves its auth server under /auth/v1. This puts the
+# local one at the same path, so the app and the API are configured the
+# same way for both.
+:54321 {
+	handle_path /auth/v1/* {
+		reverse_proxy auth:9999
+	}
+	respond 404
+}

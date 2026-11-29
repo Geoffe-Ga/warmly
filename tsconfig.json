@@ -26,5 +26,6 @@
     "tests/frontend/**/*.ts",
     "tests/frontend/**/*.tsx",
     "config/**/*.ts"
-  ]
+  ],
+  "exclude": ["tests/frontend/smoke/**"]
 }

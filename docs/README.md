@@ -32,7 +32,9 @@ the working rules.
   [isolation test matrix](security/isolation-test-matrix.md) (generated),
   the [threat model](security/threat-model.md).
 - **Runbooks:** [release gates](runbooks/release-gates.md),
-  [sync versions](runbooks/sync-versions.md).
+  [sync versions](runbooks/sync-versions.md), the
+  [sign-in smoke test](runbooks/sign-in-smoke-test.md) against a real
+  auth server.
 - **Accessibility:** [accessibility.md](accessibility.md): what is checked
   by machine and what no person has checked.
 - **Browsers and devices:** [support/browsers.md](support/browsers.md),
