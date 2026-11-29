@@ -34,8 +34,10 @@ To keep the stack up and look around:
 ```
 
 The stack's signing key and passwords are made new each time it starts
-and are never written to a file. Its database holds synthetic accounts
-and is deleted when it stops.
+and are never written to a file. They are handed to the containers
+through their environment, so `docker inspect` shows them while the stack
+is up; they protect nothing but synthetic accounts. Its database holds
+synthetic accounts and is deleted when it stops.
 
 ## Run it against a hosted project
 
@@ -60,6 +62,7 @@ export WARMLY_SMOKE_ADDRESS='you+{tag}@example.com'
 ./scripts/smoke-auth.sh --hosted
 ```
 
+`WARMLY_SMOKE_SUPABASE_URL` must be an `https` address.
 `WARMLY_SMOKE_ADDRESS` is an address you can read. `{tag}` is replaced
 with something new on every run, so each run makes a fresh account (most
 mail services deliver `you+anything@` to `you@`).
@@ -75,6 +78,13 @@ The script reads the key before anything else and stops unless it is
 plainly the publishable one: `sb_publishable_…`, or an older-style token
 whose role is `anon`. An older-style service-role key looks the same from
 outside, which is why the role is read.
+
+**The hosted run has not yet been done end to end.** Its settings, its
+key check and the way a pasted link is taken are tested
+(`tests/frontend/smoke/`, `tests/scripts/test_smoke_auth.py`), and its
+steps are the ones that pass against the local stack. The first run
+against a real project is the first time the two meet: record what
+happens on issue 78.
 
 What to expect of a hosted project that this test cannot control:
 

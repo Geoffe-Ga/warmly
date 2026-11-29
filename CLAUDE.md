@@ -286,7 +286,11 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   Docker by default, a hosted project with `--hosted`. It is not part of
   `check-all.sh`. Never give it, or any script, a project's secret key,
   service-role key, JWT secret or database password: the publishable key
-  is the only one it needs. An agent never creates a hosted project.
+  is the only one it needs. That holds for every project, with no
+  exception. The local stack is not a project: it makes its own signing
+  key and database password at each start and throws them away, and
+  nothing a person or an agent supplies ever takes their place. An agent
+  never creates a hosted project.
   When the server answers differently from what the code assumes, fix
   the code with a unit test; never loosen the smoke test to pass.
 - New keys and a replacement recovery key are saved only after the user has

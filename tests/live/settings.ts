@@ -60,6 +60,15 @@ export function keyKind(key: string): "publishable" | "secret" | "unknown" {
   return "unknown";
 }
 
+/** Whether an address is an https one. An address that is not one is not. */
+function isHttps(url: string): boolean {
+  try {
+    return new URL(url).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 /** Whether a project URL is the local stack's, however it is written. */
 function isLocalProject(url: string): boolean {
   try {
@@ -94,6 +103,11 @@ export function smokeSettings(
   const projectUrl = local ? LOCAL_PROJECT : given;
   const publishableKey =
     env["WARMLY_SMOKE_PUBLISHABLE_KEY"] ?? (local ? LOCAL_KEY : "");
+  if (!local && !isHttps(given)) {
+    throw new Error(
+      "WARMLY_SMOKE_SUPABASE_URL must be an https address: a hosted project is never reached in the clear.",
+    );
+  }
   if (!local && keyKind(publishableKey) !== "publishable") {
     // Said without the key: it may be one that must not be shown.
     throw new Error(
