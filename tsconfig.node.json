@@ -16,9 +16,12 @@
   },
   "include": [
     "vite.config.ts",
+    "vitest.live.config.ts",
     "playwright.config.ts",
     "eslint.config.js",
     "e2e/**/*.ts",
+    "tests/live/**/*.ts",
+    "tests/frontend/smoke/**/*.ts",
     "config/**/*.ts",
     "src/app/routes.ts"
   ]

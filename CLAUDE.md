@@ -278,6 +278,15 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   never adopt a transferred key without it.
 - The browser talks to Supabase Auth only, through `@supabase/auth-js`. Never
   add the full Supabase client or call the Data API from the browser.
+- The real auth client and the API's token check are tried against a
+  real Supabase Auth server by `./scripts/smoke-auth.sh`
+  (`tests/live/`, `docs/runbooks/sign-in-smoke-test.md`): a local one in
+  Docker by default, a hosted project with `--hosted`. It is not part of
+  `check-all.sh`. Never give it, or any script, a project's secret key,
+  service-role key, JWT secret or database password: the publishable key
+  is the only one it needs. An agent never creates a hosted project.
+  When the server answers differently from what the code assumes, fix
+  the code with a unit test; never loosen the smoke test to pass.
 - New keys and a replacement recovery key are saved only after the user has
   confirmed the recovery key (`KeyVault.confirmRecoveryKey`). Never upload a
   recovery envelope before that, and never log, store or put a recovery key

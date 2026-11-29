@@ -171,6 +171,11 @@ local stack signs with a shared secret, requests are refused with
 JWT signing keys describes. Emails sent by the local stack appear in its mail viewer,
 whose address `supabase status` prints.
 
+**To try real sign-in without the CLI**, `./scripts/smoke-auth.sh` starts a real
+auth server and a mail catcher in Docker, runs the app's auth client and the API's
+token check against them, and removes them again. See
+[docs/runbooks/sign-in-smoke-test.md](docs/runbooks/sign-in-smoke-test.md).
+
 **Against a hosted project**, set the same two `VITE_` variables for the build and
 `WARMLY_AUTH_ISSUER=<project URL>/auth/v1` for the API. In the project's dashboard:
 
