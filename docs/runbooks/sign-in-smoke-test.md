@@ -76,6 +76,13 @@ plainly the publishable one: `sb_publishable_…`, or an older-style token
 whose role is `anon`. An older-style service-role key looks the same from
 outside, which is why the role is read.
 
+**The hosted run has not yet been done end to end.** Its settings, its
+key check and the way a pasted link is taken are tested
+(`tests/frontend/smoke/`, `tests/scripts/test_smoke_auth.py`), and its
+steps are the ones that pass against the local stack. The first run
+against a real project is the first time the two meet: record what
+happens on issue 78.
+
 What to expect of a hosted project that this test cannot control:
 
 - **Each run sends two emails.** A project using the provider's built-in

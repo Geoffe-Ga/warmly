@@ -1,0 +1,219 @@
+"""What the sign-in smoke test's script refuses before it starts anything.
+
+`scripts/smoke-auth.sh` (issue 78; PRD SEC-006) must never go on with a
+project's secret key, and must never add Warmly's schema to a database that
+is not on this machine. These tests run the real script and check each
+refusal: that it exits with 2, says why, starts nothing and repeats no key.
+
+Nothing here needs Docker, a database or a network: every case ends before
+the script would use them. The tools it would start are replaced by ones
+that leave a mark if they are run.
+"""
+
+import base64
+import json
+import os
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts" / "smoke-auth.sh"
+COULD_NOT_RUN = 2
+USAGE = 64
+LOCAL_DATABASE = "postgresql://warmly_admin@127.0.0.1:5432/warmly_dev"
+PROJECT = "https://abcdefgh.supabase.co"
+ADDRESS = "someone+{tag}@example.com"
+NOT_PUBLISHABLE = "is not a publishable key"
+ALREADY_ANSWERING = "Something is already answering"
+
+
+def old_style_key(role: str) -> str:
+    """A token shaped like an older project's key, with a role inside."""
+
+    def part(value: dict[str, str]) -> str:
+        raw = json.dumps(value).encode()
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+    return ".".join(
+        [
+            part({"alg": "HS256", "typ": "JWT"}),
+            part({"iss": "supabase", "role": role}),
+            "synthetic",
+        ]
+    )
+
+
+@pytest.fixture
+def stubs(tmp_path: Path) -> Path:
+    """Stand-ins for what the script would start, which leave a mark.
+
+    `curl` answers every request with success, so the script believes an
+    API is already running and stops there: the last refusal before it
+    would start anything.
+    """
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name in ("docker", "npx", "curl"):
+        tool = bin_dir / name
+        tool.write_text(
+            f'#!/bin/sh\necho ran >> "{tmp_path}/{name}.ran"\nexit 0\n',
+            encoding="utf-8",
+        )
+        tool.chmod(tool.stat().st_mode | stat.S_IXUSR)
+    return tmp_path
+
+
+def run(
+    stubs: Path, *arguments: str, **settings: str
+) -> subprocess.CompletedProcess[str]:
+    """Run the script with the stand-ins first on the PATH."""
+    environment = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith(("WARMLY_SMOKE_", "WARMLY_DATABASE_URL"))
+    }
+    interpreter = str(Path(sys.executable).parent)
+    environment["PATH"] = os.pathsep.join(
+        [str(stubs / "bin"), interpreter, environment["PATH"]]
+    )
+    environment["WARMLY_DATABASE_URL"] = LOCAL_DATABASE
+    environment.update(settings)
+    return subprocess.run(
+        [str(SCRIPT), *arguments],
+        cwd=ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+        timeout=60,
+        check=False,
+    )
+
+
+def started(stubs: Path) -> list[str]:
+    """Name the things the script started."""
+    return sorted(
+        mark.stem for mark in stubs.glob("*.ran") if mark.stem in {"docker", "npx"}
+    )
+
+
+def assert_nothing_started(stubs: Path) -> None:
+    """Fail, naming them, if the script started anything."""
+    found = started(stubs)
+    assert not found, found
+
+
+def hosted(key: str | None) -> dict[str, str]:
+    """Build the settings for a hosted run with the given key."""
+    settings = {
+        "WARMLY_SMOKE_SUPABASE_URL": PROJECT,
+        "WARMLY_SMOKE_ADDRESS": ADDRESS,
+    }
+    if key is not None:
+        settings["WARMLY_SMOKE_PUBLISHABLE_KEY"] = key
+    return settings
+
+
+def test_an_argument_it_does_not_know_is_refused(stubs: Path) -> None:
+    """Anything but `--hosted` is a mistake, not the local run."""
+    result = run(stubs, "--production")
+
+    assert result.returncode == USAGE
+    assert "Usage:" in result.stderr
+    assert_nothing_started(stubs)
+
+
+@pytest.mark.parametrize("mode", [(), ("--hosted",)])
+def test_a_database_that_is_not_on_this_machine_is_refused_first(
+    stubs: Path, mode: tuple[str, ...]
+) -> None:
+    """The run adds a schema to its database, so only a local one is used."""
+    result = run(
+        stubs,
+        *mode,
+        **hosted("sb_publishable_synthetic"),
+        WARMLY_DATABASE_URL="postgresql://someone@db.example.com:5432/production",
+    )
+
+    assert result.returncode == COULD_NOT_RUN
+    assert "is not a database on this machine" in result.stderr
+    assert_nothing_started(stubs)
+
+
+@pytest.mark.parametrize(
+    "missing",
+    [
+        "WARMLY_SMOKE_SUPABASE_URL",
+        "WARMLY_SMOKE_PUBLISHABLE_KEY",
+        "WARMLY_SMOKE_ADDRESS",
+    ],
+)
+def test_a_hosted_run_with_a_setting_missing_says_which(
+    stubs: Path, missing: str
+) -> None:
+    """Each of the three is needed, and the message names the one."""
+    settings = hosted("sb_publishable_synthetic")
+    del settings[missing]
+
+    result = run(stubs, "--hosted", **settings)
+
+    assert result.returncode == COULD_NOT_RUN
+    assert f"{missing} is not set" in result.stderr
+    assert_nothing_started(stubs)
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "sb_secret_synthetic",
+        old_style_key("service_role"),
+        old_style_key("supabase_admin"),
+        "not-a-key-of-any-kind",
+        "eyJ.not-base64-json.x",
+    ],
+    ids=[
+        "new-style secret",
+        "old-style service role",
+        "old-style other role",
+        "not a key",
+        "a token that cannot be read",
+    ],
+)
+def test_a_hosted_run_goes_no_further_with_a_key_that_is_not_publishable(
+    stubs: Path, key: str
+) -> None:
+    """A secret key stops the run, and is never repeated in what it says.
+
+    An older project's service-role key is a signed token that does not say
+    `service_role` in plain sight: only reading the role inside tells it
+    from the publishable one.
+    """
+    assert "service_role" not in key
+
+    result = run(stubs, "--hosted", **hosted(key))
+
+    assert result.returncode == COULD_NOT_RUN
+    assert NOT_PUBLISHABLE in result.stderr
+    assert key not in result.stdout + result.stderr
+    assert_nothing_started(stubs)
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["sb_publishable_synthetic", old_style_key("anon")],
+    ids=["new-style publishable", "old-style anon"],
+)
+def test_a_hosted_run_goes_on_with_a_publishable_key(stubs: Path, key: str) -> None:
+    """Both forms of the public key pass, and stop only at the next check."""
+    result = run(stubs, "--hosted", **hosted(key))
+
+    assert NOT_PUBLISHABLE not in result.stderr
+    # The stand-in `curl` says an API is already running, which is the
+    # next thing the script refuses.
+    assert result.returncode == COULD_NOT_RUN
+    assert ALREADY_ANSWERING in result.stderr
+    assert_nothing_started(stubs)
