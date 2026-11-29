@@ -11,8 +11,10 @@ It is not part of `./scripts/check-all.sh` or of CI: it needs a server.
 
 ## Run it against the local stack
 
-Needs Docker and a PostgreSQL the API can use (`WARMLY_DATABASE_URL`, or
-the development database of the README).
+Needs Docker and a PostgreSQL on this machine that the API can use
+(`WARMLY_DATABASE_URL`, or the development database of the README). The
+run adds Warmly's schema to that database, so the script refuses one that
+is not on this machine.
 
 ```bash
 ./scripts/smoke-auth.sh
@@ -64,9 +66,15 @@ mail services deliver `you+anything@` to `you@`).
 
 The run stops twice and says `WAITING`. Each time, open the email it
 names, copy the address of the link in it (do not open it), paste it into
-the terminal and press Enter. The link is a one-time credential for a
-synthetic account: it is handed to the test through a temporary file, is
-never printed, and the file is deleted when the run ends.
+the terminal and press Enter. What you paste is not shown as you paste
+it. The link is a one-time credential for a synthetic account: it is
+handed to the test through a temporary file, is never printed, and the
+file is deleted when the run ends.
+
+The script reads the key before anything else and stops unless it is
+plainly the publishable one: `sb_publishable_…`, or an older-style token
+whose role is `anon`. An older-style service-role key looks the same from
+outside, which is why the role is read.
 
 What to expect of a hosted project that this test cannot control:
 

@@ -13,8 +13,10 @@
 #                                  for example me+{tag}@example.com
 # A hosted run stops twice and asks you to paste a link from an email.
 #
-# Both need a PostgreSQL the API can use: WARMLY_DATABASE_URL, or the
-# development database of the README if it is unset.
+# Both need a PostgreSQL on this machine that the API can use:
+# WARMLY_DATABASE_URL, or the development database of the README if it is
+# unset. The run adds the schema to it, so a database anywhere else is
+# refused.
 #
 # Exit codes: 0 every step passed, 1 a step failed, 2 it could not run.
 # See docs/runbooks/sign-in-smoke-test.md.
@@ -42,6 +44,41 @@ could_not_run() {
     exit 2
 }
 
+# Say what kind of key this is, without printing it. The same rule as
+# keyKind in tests/live/settings.ts, which checks again.
+key_kind() {
+    KEY="$1" node -e '
+        const key = process.env.KEY ?? "";
+        const kind = () => {
+            if (key.startsWith("sb_publishable_")) return "publishable";
+            if (key.startsWith("sb_secret_")) return "secret";
+            const payload = key.split(".")[1];
+            if (!key.startsWith("eyJ") || payload === undefined) return "unknown";
+            try {
+                const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
+                return claims.role === "anon" ? "publishable" : "secret";
+            } catch {
+                return "unknown";
+            }
+        };
+        process.stdout.write(kind());
+    '
+}
+
+# Whether the database the API would use is on this machine.
+database_is_local() {
+    python - <<'PY'
+import os
+import sys
+from urllib.parse import urlsplit
+
+from warmly.config import DEV_DATABASE_URL
+
+host = urlsplit(os.environ.get("WARMLY_DATABASE_URL") or DEV_DATABASE_URL).hostname
+sys.exit(0 if host in {"127.0.0.1", "localhost", "::1"} else 1)
+PY
+}
+
 cleanup() {
     if [[ -n "$API_PID" ]]; then
         kill "$API_PID" 2>/dev/null || true
@@ -54,15 +91,19 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Before anything is started.
+database_is_local ||
+    could_not_run "WARMLY_DATABASE_URL is not a database on this machine. This test adds the schema to the database it is given, so it only uses a local one."
+
 if [[ "$MODE" == "hosted" ]]; then
     for name in WARMLY_SMOKE_SUPABASE_URL WARMLY_SMOKE_PUBLISHABLE_KEY WARMLY_SMOKE_ADDRESS; do
         [[ -n "${!name:-}" ]] || could_not_run "$name is not set."
     done
-    case "$WARMLY_SMOKE_PUBLISHABLE_KEY" in
-    sb_secret_* | *service_role*)
-        could_not_run "WARMLY_SMOKE_PUBLISHABLE_KEY looks like a secret key. Use the publishable key."
-        ;;
-    esac
+    # Only a key that is plainly the publishable one goes any further. An
+    # older project's secret key is a signed token that looks like its
+    # publishable one until the role inside it is read, so the role is read.
+    [[ "$(key_kind "$WARMLY_SMOKE_PUBLISHABLE_KEY")" == "publishable" ]] ||
+        could_not_run "WARMLY_SMOKE_PUBLISHABLE_KEY is not a publishable key. Use the project's publishable (anon) key, never its secret or service-role key."
     PROJECT_URL="${WARMLY_SMOKE_SUPABASE_URL%/}"
     export WARMLY_SMOKE_LINK_FILE="$WORK/link"
     : >"$WARMLY_SMOKE_LINK_FILE"
@@ -94,13 +135,20 @@ curl -fsS -m 2 "$API_ORIGIN/v1/health" >/dev/null 2>&1 ||
 export WARMLY_SMOKE_API_ORIGIN="$API_ORIGIN"
 STATUS=0
 if [[ "$MODE" == "hosted" ]]; then
-    # The test says when it is waiting for a link. What is typed here is
-    # handed to it through the file, and never shown or kept.
+    # The test says when it is waiting for a link. What is pasted here is
+    # not echoed (-s), is handed to the test through the file, and is not
+    # kept.
     npx vitest run -c vitest.live.config.ts &
     TEST_PID=$!
     while kill -0 "$TEST_PID" 2>/dev/null; do
-        if IFS= read -r -t 1 pasted; then
+        READ=0
+        IFS= read -r -s -t 1 pasted || READ=$?
+        if [[ "$READ" -eq 0 ]]; then
             printf '%s\n' "$pasted" >"$WARMLY_SMOKE_LINK_FILE"
+        elif [[ "$READ" -le 128 ]]; then
+            # Not a timeout: there is nothing to read from (no terminal).
+            # Wait, so this loop does not spin until the test gives up.
+            sleep 1
         fi
     done
     wait "$TEST_PID" || STATUS=1

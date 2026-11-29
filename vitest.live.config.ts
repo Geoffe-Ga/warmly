@@ -19,7 +19,9 @@ export default defineConfig({
     // One file, in order: each step uses the account the earlier ones made.
     fileParallelism: false,
     bail: 1,
-    testTimeout: 660_000,
+    // A step that waits for a person to paste a link may take minutes.
+    // Against the local stack nothing waits for anyone.
+    testTimeout: process.env["WARMLY_SMOKE_LINK_FILE"] ? 660_000 : 60_000,
     hookTimeout: 60_000,
   },
 });

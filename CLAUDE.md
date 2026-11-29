@@ -158,7 +158,9 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   `warmly.auth.dependency.CurrentOwner`
   ([docs/security/authentication.md](docs/security/authentication.md)). Never
   read an owner or account ID from a path, query, header or body. Tests sign
-  tokens with `tests/auth/tokens.py`; no test contacts a real auth provider.
+  tokens with `tests/auth/tokens.py`; no test in the suites contacts a real
+  auth provider. The one thing that does is the sign-in smoke test, which
+  is run by its own script and is not a gate (see the frontend conventions).
 - Every authenticated route also requires a device signature
   (`warmly.auth.device.require_device` or `CurrentCaller`; ADR-0005). The
   only exceptions are listed in the ADR, and a test fails if a new route is

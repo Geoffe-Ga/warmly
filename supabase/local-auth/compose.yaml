@@ -10,11 +10,14 @@
 # issuer (http://127.0.0.1:54321/auth/v1) works without configuration:
 #   54321  the project URL: /auth/v1 is the auth server
 #   54324  the mail catcher: every email the auth server sends ends up here
+#
+# Every image is pinned by digest, so a run uses exactly what was tried.
+# To move one, pull the new tag and copy its digest from `docker inspect`.
 name: warmly-local-auth
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       POSTGRES_PASSWORD: ${WARMLY_SMOKE_DB_PASSWORD:?run scripts/auth-stack.sh up}
     volumes:
@@ -28,12 +31,12 @@ services:
       retries: 30
 
   mail:
-    image: axllent/mailpit:v1.21
+    image: axllent/mailpit:v1.21@sha256:81370195cd4a0eab9604d17c2617a7525b0486f9365555253b6c5376c6350f1a
     ports:
       - "127.0.0.1:54324:8025"
 
   auth:
-    image: supabase/gotrue:v2.199.0
+    image: supabase/gotrue:v2.199.0@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f
     depends_on:
       db:
         condition: service_healthy
@@ -73,7 +76,7 @@ services:
       GOTRUE_SMTP_MAX_FREQUENCY: 1s
 
   gateway:
-    image: caddy:2-alpine
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     depends_on:
       - auth
     ports:

@@ -12,17 +12,26 @@ import { readFile, writeFile } from "node:fs/promises";
 
 import type { SmokeSettings } from "./settings";
 
+/** What an emailed link is for, as the auth server names it in the link. */
+export type LinkKind = "signup" | "recovery";
+
+/** The same, in words a person can act on. */
+const IN_WORDS: Readonly<Record<LinkKind, string>> = {
+  signup: "confirm your address",
+  recovery: "reset your password",
+};
+
 /** Somewhere an emailed link can be read from. */
 export interface Mailbox {
   /**
-   * Wait for the newest link sent to an address.
+   * Wait for the newest link of one kind sent to an address.
    *
    * @param address - Who the email was sent to.
-   * @param what - What the email is for, in words a person can act on.
+   * @param kind - What the link is for. A link of another kind is not it.
    * @returns The link.
-   * @throws Error if none arrives in time.
+   * @throws Error if none arrives in time, or the mail cannot be read.
    */
-  linkFor(address: string, what: string): Promise<string>;
+  linkFor(address: string, kind: LinkKind): Promise<string>;
 }
 
 const POLL_MS = 500;
@@ -49,6 +58,11 @@ export function linkIn(text: string, projectUrl: string): string | undefined {
   return (end < 0 ? rest : rest.slice(0, end)).replaceAll("&amp;", "&");
 }
 
+/** Whether a link is of a kind, by the `type` the auth server put in it. */
+function isOfKind(link: string, kind: LinkKind): boolean {
+  return new URL(link).searchParams.get("type") === kind;
+}
+
 interface CaughtSummary {
   readonly ID: string;
   readonly To: readonly { readonly Address: string }[];
@@ -69,32 +83,43 @@ export class MailCatcher implements Mailbox {
     this.#projectUrl = projectUrl;
   }
 
-  async linkFor(address: string): Promise<string> {
+  async #read<T>(path: string): Promise<T> {
+    const response = await fetch(`${this.#url}${path}`);
+    if (!response.ok) {
+      throw new Error(
+        `The mail catcher answered ${String(response.status)}. Is the local stack up?`,
+      );
+    }
+    return (await response.json()) as T;
+  }
+
+  async linkFor(address: string, kind: LinkKind): Promise<string> {
     for (let waited = 0; waited < 30_000; waited += POLL_MS) {
-      const listed = (await (
-        await fetch(`${this.#url}/api/v1/messages?limit=50`)
-      ).json()) as { messages: CaughtSummary[] };
-      // Newest first, and never one that was handed out before.
-      const next = listed.messages.find(
+      const listed = await this.#read<{ messages: CaughtSummary[] }>(
+        "/api/v1/messages?limit=50",
+      );
+      // Newest first, and never one that was looked at before.
+      const unread = listed.messages.filter(
         (each) =>
           !this.#seen.has(each.ID) &&
           each.To.some((to) => to.Address === address),
       );
-      if (next !== undefined) {
-        this.#seen.add(next.ID);
-        const message = (await (
-          await fetch(`${this.#url}/api/v1/message/${next.ID}`)
-        ).json()) as { HTML: string; Text: string };
+      for (const next of unread) {
+        const message = await this.#read<{ HTML: string; Text: string }>(
+          `/api/v1/message/${next.ID}`,
+        );
         const link =
           linkIn(message.HTML, this.#projectUrl) ??
           linkIn(message.Text, this.#projectUrl);
-        if (link !== undefined) {
+        // An email of another kind is left for the step that wants it.
+        if (link !== undefined && isOfKind(link, kind)) {
+          this.#seen.add(next.ID);
           return link;
         }
       }
       await pause(POLL_MS);
     }
-    throw new Error(`No email with a link arrived for ${address}.`);
+    throw new Error(`No email to ${IN_WORDS[kind]} arrived for ${address}.`);
   }
 }
 
@@ -112,23 +137,30 @@ export class PastedLinks implements Mailbox {
     this.#projectUrl = projectUrl;
   }
 
-  async linkFor(address: string, what: string): Promise<string> {
+  async linkFor(address: string, kind: LinkKind): Promise<string> {
     // Empty the file, then say what is wanted. The wrapper script shows
     // this line to the person and writes what they paste into the file.
     await writeFile(this.#file, "", { mode: 0o600 });
     process.stderr.write(
-      `\nWAITING: open the email sent to ${address} (${what}), copy the link's address, paste it here and press Enter.\n`,
+      `\nWAITING: open the email sent to ${address} to ${IN_WORDS[kind]}, copy the link's address, paste it here and press Enter. What you paste is not shown.\n`,
     );
     for (let waited = 0; waited < 600_000; waited += POLL_MS) {
       const pasted = await readFile(this.#file, "utf8").catch(() => "");
       const link = linkIn(pasted, this.#projectUrl);
       if (link !== undefined) {
         await writeFile(this.#file, "", { mode: 0o600 });
-        return link;
+        if (isOfKind(link, kind)) {
+          return link;
+        }
+        process.stderr.write(
+          `That link is not the one to ${IN_WORDS[kind]}. Paste the link from the newest email.\n`,
+        );
       }
       await pause(POLL_MS);
     }
-    throw new Error(`No link was pasted for ${address} within ten minutes.`);
+    throw new Error(
+      `No link to ${IN_WORDS[kind]} was pasted for ${address} within ten minutes.`,
+    );
   }
 }
 

@@ -136,7 +136,7 @@ describe("a new account", () => {
   });
 
   it("continues once the link has been opened, in any browser", async () => {
-    const link = await mailbox.linkFor(address, "confirm your address");
+    const link = await mailbox.linkFor(address, "signup");
 
     const returned = await open(link);
 
@@ -238,7 +238,7 @@ describe("a forgotten password", () => {
 
   it("is replaced through an emailed link, and the old one stops working", async () => {
     await pageAt("/sign-in/reset").requestPasswordReset(address);
-    link = await mailbox.linkFor(address, "reset your password");
+    link = await mailbox.linkFor(address, "recovery");
     const returned = await open(link);
     expect(returned.origin + returned.pathname).toBe(
       window.location.origin + NEW_PASSWORD_PATH,
