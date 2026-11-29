@@ -36,8 +36,8 @@ To keep the stack up and look around:
 The stack's signing key and passwords are made new each time it starts
 and are never written to a file. They are handed to the containers
 through their environment, so `docker inspect` shows them while the stack
-is up; they protect nothing but synthetic accounts. Its database holds synthetic accounts
-and is deleted when it stops.
+is up; they protect nothing but synthetic accounts. Its database holds
+synthetic accounts and is deleted when it stops.
 
 ## Run it against a hosted project
 

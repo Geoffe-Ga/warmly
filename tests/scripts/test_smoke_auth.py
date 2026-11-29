@@ -29,6 +29,7 @@ PROJECT = "https://abcdefgh.supabase.co"
 ADDRESS = "someone+{tag}@example.com"
 NOT_PUBLISHABLE = "is not a publishable key"
 ALREADY_ANSWERING = "Something is already answering"
+LOCAL_API_HEALTH = "http://127.0.0.1:8000/v1/health"
 
 
 def old_style_key(role: str) -> str:
@@ -53,14 +54,14 @@ def stubs(tmp_path: Path) -> Path:
 
     `curl` answers every request with success, so the script believes an
     API is already running and stops there: the last refusal before it
-    would start anything.
+    would start anything. Each stand-in writes down what it was asked.
     """
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for name in ("docker", "npx", "curl"):
         tool = bin_dir / name
         tool.write_text(
-            f'#!/bin/sh\necho ran >> "{tmp_path}/{name}.ran"\nexit 0\n',
+            f'#!/bin/sh\necho "$*" >> "{tmp_path}/{name}.ran"\nexit 0\n',
             encoding="utf-8",
         )
         tool.chmod(tool.stat().st_mode | stat.S_IXUSR)
@@ -101,21 +102,36 @@ def started(stubs: Path) -> list[str]:
     )
 
 
+def asked_of_the_network(stubs: Path) -> list[str]:
+    """List every request the script made, as the arguments given to curl."""
+    mark = stubs / "curl.ran"
+    return mark.read_text(encoding="utf-8").splitlines() if mark.is_file() else []
+
+
 def assert_nothing_started(stubs: Path) -> None:
-    """Fail, naming them, if the script started anything."""
+    """Fail if the script started anything or asked anything but its own API.
+
+    The one request the script may make before it starts anything is to
+    ask whether an API is already answering on this machine. A request
+    anywhere else, a hosted project above all, is a failure.
+    """
     found = started(stubs)
     assert not found, found
+    elsewhere = [
+        request
+        for request in asked_of_the_network(stubs)
+        if not request.endswith(LOCAL_API_HEALTH)
+    ]
+    assert not elsewhere, elsewhere
 
 
-def hosted(key: str | None) -> dict[str, str]:
+def hosted(key: str) -> dict[str, str]:
     """Build the settings for a hosted run with the given key."""
-    settings = {
+    return {
         "WARMLY_SMOKE_SUPABASE_URL": PROJECT,
         "WARMLY_SMOKE_ADDRESS": ADDRESS,
+        "WARMLY_SMOKE_PUBLISHABLE_KEY": key,
     }
-    if key is not None:
-        settings["WARMLY_SMOKE_PUBLISHABLE_KEY"] = key
-    return settings
 
 
 def test_an_argument_it_does_not_know_is_refused(stubs: Path) -> None:
@@ -166,17 +182,47 @@ def test_a_hosted_run_with_a_setting_missing_says_which(
     assert_nothing_started(stubs)
 
 
-def test_a_hosted_project_that_is_not_reached_over_https_is_refused(
+def test_a_missing_setting_is_reported_before_the_key_is_looked_at(
     stubs: Path,
+) -> None:
+    """With no project named and a secret key given, the first is what is said."""
+    settings = hosted("sb_secret_synthetic")
+    del settings["WARMLY_SMOKE_SUPABASE_URL"]
+
+    result = run(stubs, "--hosted", **settings)
+
+    assert result.returncode == COULD_NOT_RUN
+    assert "WARMLY_SMOKE_SUPABASE_URL is not set" in result.stderr
+    assert NOT_PUBLISHABLE not in result.stderr
+    assert_nothing_started(stubs)
+
+
+@pytest.mark.parametrize("url", ["http://abcdefgh.supabase.co", "abcdefgh.supabase.co"])
+def test_a_hosted_project_that_is_not_reached_over_https_is_refused(
+    stubs: Path, url: str
 ) -> None:
     """A hosted project is never talked to in the clear."""
     settings = hosted("sb_publishable_synthetic")
-    settings["WARMLY_SMOKE_SUPABASE_URL"] = "http://abcdefgh.supabase.co"
+    settings["WARMLY_SMOKE_SUPABASE_URL"] = url
 
     result = run(stubs, "--hosted", **settings)
 
     assert result.returncode == COULD_NOT_RUN
     assert "must be an https address" in result.stderr
+    assert_nothing_started(stubs)
+
+
+def test_an_https_address_is_taken_whatever_case_its_scheme_is_in(
+    stubs: Path,
+) -> None:
+    """`HTTPS://` is as good as `https://`."""
+    settings = hosted("sb_publishable_synthetic")
+    settings["WARMLY_SMOKE_SUPABASE_URL"] = "HTTPS://abcdefgh.supabase.co"
+
+    result = run(stubs, "--hosted", **settings)
+
+    assert "must be an https address" not in result.stderr
+    assert ALREADY_ANSWERING in result.stderr
     assert_nothing_started(stubs)
 
 
