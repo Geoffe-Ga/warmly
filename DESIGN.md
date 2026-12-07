@@ -250,7 +250,7 @@ Depth comes from **borders and tonal surfaces**, never elevation. Controls have 
 - System font stack at a large 18px body (`{typography.body}`); no web fonts are downloaded.
 - A single 40rem (640px) reading column at every screen width; no breakpoints.
 - 2px borders, two radii (`{rounded.sm}`, `{rounded.md}`), zero shadows.
-- 44px minimum touch target on every control; a visible 3px focus ring on every focusable element.
+- 44px minimum touch target on every control; a visible 3px focus ring on every control. A heading the app focuses for screen readers draws no ring.
 - Status is always stated in words; private content never appears in a banner or on a locked screen (PRD UI-008).
 
 ## Colors
@@ -260,7 +260,7 @@ Depth comes from **borders and tonal surfaces**, never elevation. Controls have 
 - **Coral Strong** (`{colors.coral-strong}` — #a8324e): The working action colour. Primary button background and border.
 - **Coral Text** (`{colors.coral-text}` — #a8324e): Links and the page heading. Same value as Coral Strong, named separately so text and fills can diverge later. 6.16:1 on paper, 5.40:1 on blush.
 - **Soft Pink** (`{colors.soft-pink}` — #f7a7b5): Card outline only. At 1.88:1 on white it is decorative and must never be the only boundary of a control.
-- **Focus** (`{colors.focus}` — #a8324e): The focus ring on every focusable element.
+- **Focus** (`{colors.focus}` — #a8324e): The focus ring on every control.
 
 ### Surface
 - **Paper** (`{colors.paper}` — #fff7f8): The page floor. Warm and faintly pink, deliberately not pure white.
@@ -306,7 +306,7 @@ The system uses the **device's own UI font** (`system-ui, -apple-system, "Segoe 
 - **Nothing is smaller than 16px.** "Small" text is the browser default size; body text is larger than default.
 - **All sizes are in rem** so the interface follows the user's browser text-size setting and tolerates high zoom (PRD §3.6).
 - **Three weights only:** 400 for reading, 600 for controls and labels, 700 for headings.
-- **One `h1` per screen**, and it receives focus after in-app navigation so screen-reader users hear that the screen changed.
+- **One `h1` per screen**, and it receives focus after in-app navigation so screen-reader users hear that the screen changed. It is not a control, so it draws no focus ring (nor does any heading focused the same way, such as "About this part").
 - All text uses `overflow-wrap: anywhere` (set on `body`), so a word too long for its line breaks and cannot force horizontal scrolling, on a narrow phone, at double text size, in any font. Grid columns that hold text are `minmax(0, 1fr)` and text fields may shrink, for the same reason.
 
 ## Layout

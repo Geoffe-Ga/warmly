@@ -44,6 +44,34 @@ test.describe("every private screen while unlocked (UX-001, AC-23)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   });
 
+  test("the focused heading draws no ring, and the next control still does", async ({
+    page,
+  }) => {
+    await onboard(page);
+
+    // Keyboard navigation, so the browser treats the heading's focus as
+    // keyboard focus: the case in which `:focus-visible` would ring it.
+    await page
+      .getByRole("navigation", { name: "Primary" })
+      .getByRole("link", { name: "Reflect" })
+      .focus();
+    await page.keyboard.press("Enter");
+
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveCSS("outline-style", "none");
+
+    await page.keyboard.press("Tab");
+    await expect(heading).not.toBeFocused();
+    const ring = await page.evaluate(() => {
+      const active = document.activeElement;
+      return active === null || active === document.body
+        ? "no control"
+        : getComputedStyle(active).outlineStyle;
+    });
+    expect(ring).toBe("solid");
+  });
+
   test("the home link returns to Home and Back returns to the screen", async ({
     page,
   }) => {

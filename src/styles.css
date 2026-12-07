@@ -105,6 +105,13 @@ a {
   border-radius: var(--radius-small);
 }
 
+/* A heading the app moves focus to (the page's h1 after navigation, a
+   panel's heading when it opens) is not a control: it takes focus only so
+   screen readers announce it, so it draws no ring. Controls keep theirs. */
+:is(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus {
+  outline: none;
+}
+
 /* Layout */
 
 .shell {
