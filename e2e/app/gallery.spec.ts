@@ -245,9 +245,10 @@ test.describe("the look the owner chose (#154)", () => {
   test("the focus ring is still a 3px solid ring", async ({ page }) => {
     await openGallery(page);
     const button = page.getByRole("button", { name: "Primary", exact: true });
+    // A key press first, so the browser treats the focus as keyboard focus
+    // (`:focus-visible`), the case the ring is for.
+    await page.keyboard.press("Shift");
     await button.focus();
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Tab");
 
     await expect(button).toBeFocused();
     expect(
