@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Warmly
-description: A private, journal-like, light-only interface for a relationship journaling PWA. The system anchors on a pink-tinted paper canvas with deep warm ink text, a wine-coral action colour and blush supporting surfaces. Depth comes from 2px borders and tonal surfaces rather than shadows, so the page reads like stationery. Type is the device's own system sans at a large 18px body size. Every text and control pairing is held to WCAG 2.2 AA by a unit test, every control is at least 44px tall, and nothing depends on colour or motion alone.
+description: A private, journal-like, light-only interface for a relationship journaling PWA, in the look the owner chose in epic #154. A pink-tinted paper canvas with deep warm ink, a wine-coral action colour and a plum second colour. Headings are set in Instrument Serif with a wavy coral underline under the page heading; everything else is Instrument Sans at a large 18px body size, both shipped with the app. Buttons are pressed paper with a solid lip that collapses when pressed; cards and tiles are borderless blush tints with soft corners. Every text and control pairing is held to WCAG 2.2 AA by a unit test, every control is at least 44px tall, and nothing depends on colour or motion alone.
 
 colors:
   coral: "#e35d7a"
@@ -16,6 +16,11 @@ colors:
   on-strong: "#ffffff"
   border-strong: "#a8687a"
   focus: "#a8324e"
+  plum: "#6d3b63"
+  plum-surface: "#ecdbe8"
+  card: "#fef0f2"
+  lip-primary: "#681f30"
+  lip-danger: "#640e1b"
   danger: "#a1172c"
   danger-surface: "#fde8ea"
   success: "#1f6b45"
@@ -25,37 +30,43 @@ colors:
 
 typography:
   heading:
-    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
-    fontSize: 2rem
-    fontWeight: 700
-    lineHeight: 1.25
+    fontFamily: "Instrument Serif, Iowan Old Style, Palatino Linotype, Georgia, serif"
+    fontSize: 2.5rem
+    fontWeight: 400
+    lineHeight: 1.3
     letterSpacing: 0
   title:
-    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Instrument Serif, Iowan Old Style, Palatino Linotype, Georgia, serif"
+    fontSize: 1.625rem
+    fontWeight: 400
+    lineHeight: 1.25
+    letterSpacing: 0
+  subtitle:
+    fontFamily: "Instrument Serif, Iowan Old Style, Palatino Linotype, Georgia, serif"
     fontSize: 1.375rem
-    fontWeight: 700
+    fontWeight: 400
     lineHeight: 1.25
     letterSpacing: 0
   body:
-    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Instrument Sans, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: 1.125rem
     fontWeight: 400
     lineHeight: 1.6
     letterSpacing: 0
   label:
-    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Instrument Sans, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: 1.125rem
     fontWeight: 600
     lineHeight: 1.6
     letterSpacing: 0
   small:
-    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Instrument Sans, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: 1rem
     fontWeight: 400
     lineHeight: 1.6
     letterSpacing: 0
   small-strong:
-    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Instrument Sans, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: 1rem
     fontWeight: 600
     lineHeight: 1.6
@@ -70,6 +81,7 @@ typography:
 rounded:
   sm: 0.25rem
   md: 0.75rem
+  lg: 1.125rem
 
 spacing:
   xs: 0.25rem
@@ -79,6 +91,16 @@ spacing:
   xl: 2rem
 
 components:
+  page-heading:
+    backgroundColor: transparent
+    textColor: "{colors.ink}"
+    typography: "{typography.heading}"
+    textDecoration: "underline wavy {colors.coral} 2px"
+    underlineOffset: 0.22em
+  date-label:
+    backgroundColor: transparent
+    textColor: "{colors.plum}"
+    typography: "{typography.small}"
   app-header:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.coral-text}"
@@ -97,6 +119,7 @@ components:
     backgroundColor: "{colors.coral-strong}"
     textColor: "{colors.on-strong}"
     borderColor: "{colors.coral-strong}"
+    lip: "3px solid {colors.lip-primary}"
     typography: "{typography.label}"
     rounded: "{rounded.md}"
     padding: 0.5rem 1.5rem
@@ -105,6 +128,7 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     borderColor: "{colors.border-strong}"
+    lip: "3px solid {colors.border-strong}"
     typography: "{typography.label}"
     rounded: "{rounded.md}"
     padding: 0.5rem 1.5rem
@@ -113,6 +137,14 @@ components:
     backgroundColor: "{colors.danger}"
     textColor: "{colors.on-strong}"
     borderColor: "{colors.danger}"
+    lip: "3px solid {colors.lip-danger}"
+    typography: "{typography.label}"
+    rounded: "{rounded.md}"
+    padding: 0.5rem 1.5rem
+    height: 2.75rem
+  button-pressed:
+    lip: none
+    offset: 3px down
     typography: "{typography.label}"
     rounded: "{rounded.md}"
     padding: 0.5rem 1.5rem
@@ -122,6 +154,7 @@ components:
     textColor: "{colors.ink-muted}"
     borderColor: "{colors.border-strong}"
     border: 2px dashed
+    lip: none
     typography: "{typography.label}"
     rounded: "{rounded.md}"
     padding: 0.5rem 1.5rem
@@ -154,6 +187,7 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     borderColor: "{colors.border-strong}"
+    lip: "3px solid {colors.border-strong}"
     typography: "{typography.body}"
     rounded: "{rounded.md}"
     padding: 0.25rem 1rem
@@ -167,18 +201,18 @@ components:
     padding: 0.25rem 1rem
     height: 2.75rem
   card:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.card}"
     textColor: "{colors.ink}"
-    borderColor: "{colors.soft-pink}"
+    border: none
     typography: "{typography.body}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.lg}"
     padding: 1.5rem
   action-link:
     backgroundColor: "{colors.blush}"
     textColor: "{colors.ink}"
-    borderColor: "{colors.border-strong}"
+    border: none
     typography: "{typography.label}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.lg}"
     padding: 1rem
     height: 2.75rem
   banner-info:
@@ -237,41 +271,66 @@ together. Format: https://github.com/VoltAgent/awesome-design-md
 
 ## Overview
 
-Warmly is a private journal for reflecting on one's own relationship, so the interface is built to feel like **good stationery**: a pink-tinted paper page (`{colors.paper}` — #fff7f8), deep warm ink (`{colors.ink}` — #2e2a2b), and a single wine-coral action colour (`{colors.coral-strong}` — #a8324e). It is calm, single-column and **light-only** (PRD UI-001). There is no dark theme, no shadow, no gradient, no illustration and no animation. People write difficult things here; nothing on the page should compete with their words.
+Warmly is a private journal for reflecting on one's own relationship, so the interface is built to feel like **good stationery that has been handled**: a pink-tinted paper page (`{colors.paper}` — #fff7f8), deep warm ink (`{colors.ink}` — #2e2a2b), a wine-coral action colour (`{colors.coral-strong}` — #a8324e) and a plum second colour (`{colors.plum}` — #6d3b63). Headings are set in a high-contrast serif with a hand-drawn feel; the rest is a quiet sans. It is calm, single-column and **light-only** for now (PRD UI-001; the evening theme is built in #160, after the PRD amendment). People write difficult things here; nothing on the page should compete with their words.
 
-The PRD names five brand colours as *references, not guaranteed-accessible text colours*. The brand coral (`{colors.coral}` — #e35d7a) reaches only 3.26:1 on paper, so it never carries text. The system derives darker working variants from it and holds every pairing in use to WCAG 2.2 AA with a unit test (`src/ui/contrast.ts`).
+The PRD names five brand colours as *references, not guaranteed-accessible text colours*. The brand coral (`{colors.coral}` — #e35d7a) reaches only 3.26:1 on paper, so it never carries text: it draws the wavy underline under a page heading, which is decoration. The system derives darker working variants from it and holds every pairing in use to WCAG 2.2 AA with a unit test (`src/ui/contrast.ts`).
 
-Depth comes from **borders and tonal surfaces**, never elevation. Controls have a 2px border, cards a soft-pink outline, banners a thick coloured leading edge. Every interactive element is at least 44px tall, shows a 3px focus ring, and says in words what colour also signals.
+Depth comes from **tint and a pressed-paper edge**, never from soft shadows. Cards and tiles are borderless blush tints with soft corners; controls keep a 2px border with at least 3:1 contrast; buttons stand on a 3px solid lip that collapses when pressed. Every interactive element is at least 44px tall, shows a 3px focus ring, and says in words what colour also signals.
 
 **Key Characteristics:**
 - Pink-tinted paper canvas (`{colors.paper}` — #fff7f8) with warm ink text (`{colors.ink}` — #2e2a2b) at 13.43:1.
-- One action colour: wine-coral (`{colors.coral-strong}` — #a8324e) for the primary button, links, the page heading and the focus ring.
-- Brand coral (`{colors.coral}`) and soft pink (`{colors.soft-pink}`) are decoration only: the app icon, the browser theme colour, the card outline.
-- System font stack at a large 18px body (`{typography.body}`); no web fonts are downloaded.
+- One action colour: wine-coral (`{colors.coral-strong}` — #a8324e) for the primary button, links and the focus ring. A second colour, plum (`{colors.plum}`), for small labels such as a date.
+- Brand coral (`{colors.coral}`) and soft pink (`{colors.soft-pink}`) are decoration only: the heading underline, the app icon, the browser theme colour, the line above a danger zone.
+- Instrument Serif for headings and Instrument Sans for everything else, at a large 18px body (`{typography.body}`). Both ship with the app; nothing is fetched from another host.
 - A single 40rem (640px) reading column at every screen width; no breakpoints.
-- 2px borders, two radii (`{rounded.sm}`, `{rounded.md}`), zero shadows.
+- Borderless tinted cards (`{rounded.lg}`), 2px-bordered controls (`{rounded.md}`), and a solid 3px lip under buttons; no soft shadows and no gradients.
 - 44px minimum touch target on every control; a visible 3px focus ring on every control. A heading the app focuses for screen readers draws no ring.
 - Status is always stated in words; private content never appears in a banner or on a locked screen (PRD UI-008).
+
+## Direction
+
+The owner chose this look on 2026-12-06 from a page of live samples (epic #154). These ten picks are the adopted direction; this document and `src/styles.css` describe them as built. A pick that is not built yet is described here so that nothing is designed against it, and names the issue that builds it.
+
+| # | Element | Pick | What it is | Status |
+|---|---|---|---|---|
+| 1 | Typeface | High contrast | Headings in Instrument Serif 400, about 1.2× the size a sans would need; body and controls in Instrument Sans 400 and 600. Latin-subset woff2 files shipped with the app. | Built (#155) |
+| 2 | Page headings | Large with a wavy underline | The `h1` at 2.5rem in `{colors.ink}`, underlined wavy in `{colors.coral}`, 2px, offset 0.22em. | Built (#155) |
+| 3 | Icons | Hand-drawn | Line icons roughened by one fixed SVG filter (turbulence 0.9, displacement 1.8) with a pale `{colors.plum-surface}` wash. Static, decorative beside visible words. | To be built in #156 |
+| 4 | Pictures | Letters | A line-drawn envelope with a wine heart seal, a ruled note behind it and a dotted flight path. | To be built in #157 |
+| 5 | Home screen | Three squares | Home's three actions as three equal square tiles in one row (`minmax(0, 1fr)`), icon above the label, centred. | To be built in #158 |
+| 6 | Buttons and choices | Pressed paper | A 3px solid lip under each button and choice (primary: `{colors.lip-primary}`; secondary and choices: `{colors.border-strong}`) that collapses on press. | Built (#155) |
+| 7 | Cards and depth | Tinted | Cards and tiles borderless on a blush fill (cards `{colors.card}`, blush 55% on surface), corners `{rounded.lg}` (6px rounder than a control). | Built (#155) |
+| 8 | Second colour | Plum | `{colors.plum}` for small labels and icons, `{colors.plum-surface}` for washes. | Built (#155) |
+| 9 | Motion | Tender | Screens rise over 700ms with a 110ms stagger; picture strokes draw in over 1.8s; the logo heart beats twice after saving. All of it off under `prefers-reduced-motion`. | To be built in #159 |
+| 10 | Evening | Evening theme | A darker palette that follows the device's `prefers-color-scheme` (values in #154). Needs a PRD UI-001 amendment first. | To be built in #160 |
+
+Until each issue lands, the parts of this document that describe its subject (icons, pictures, Home's layout, motion, colour scheme) describe the app as it is today. What does not change with any pick: Home shows exactly three primary actions (PRD UX-001), Lock stays one press away (PRD §4.3), every pair meets WCAG 2.2 AA, every control is 44px, nothing is fetched from another host, and colour comes only from tokens.
 
 ## Colors
 
 ### Brand & Accent
-- **Coral** (`{colors.coral}` — #e35d7a): The PRD brand reference. Decoration only (app icon heart, browser theme colour). Fails 4.5:1 on paper, so never text or a control.
+- **Coral** (`{colors.coral}` — #e35d7a): The PRD brand reference. Decoration only: the wavy underline under a page heading, the app icon heart, the browser theme colour. Fails 4.5:1 on paper, so never text or a control.
 - **Coral Strong** (`{colors.coral-strong}` — #a8324e): The working action colour. Primary button background and border.
-- **Coral Text** (`{colors.coral-text}` — #a8324e): Links and the page heading. Same value as Coral Strong, named separately so text and fills can diverge later. 6.16:1 on paper, 5.40:1 on blush.
-- **Soft Pink** (`{colors.soft-pink}` — #f7a7b5): Card outline only. At 1.88:1 on white it is decorative and must never be the only boundary of a control.
+- **Coral Text** (`{colors.coral-text}` — #a8324e): Links. Same value as Coral Strong, named separately so text and fills can diverge later. 6.16:1 on paper, 5.40:1 on blush, 5.87:1 on a card.
+- **Soft Pink** (`{colors.soft-pink}` — #f7a7b5): The line above a danger zone. At 1.88:1 on white it is decorative and must never be the only boundary of a control.
 - **Focus** (`{colors.focus}` — #a8324e): The focus ring on every control.
+
+### Plum
+- **Plum** (`{colors.plum}` — #6d3b63): The second colour. Small labels that sit beside content: the "Last changed" date of a version, the labels of a detail list (a device's "Added"), the kind of a card's part ("Need"). The icons of #156 will be drawn in it. 8.11:1 on paper, 7.10:1 on blush, 7.72:1 on a card.
+- **Plum Surface** (`{colors.plum-surface}` — #ecdbe8): A pale wash, for the fill inside an icon (#156). Plum on it is 6.46:1. Nothing uses it yet.
 
 ### Surface
 - **Paper** (`{colors.paper}` — #fff7f8): The page floor. Warm and faintly pink, deliberately not pure white.
-- **Surface** (`{colors.surface}` — #ffffff): Cards, inputs, secondary buttons and dialogs. White lifts writing areas off the paper.
-- **Blush** (`{colors.blush}` — #fde4e8): Home action tiles and the neutral banner. Also the app icon background.
+- **Surface** (`{colors.surface}` — #ffffff): Inputs, secondary buttons, choices, the menu panel and dialogs. White lifts what can be written in or pressed off the page.
+- **Blush** (`{colors.blush}` — #fde4e8): Action tiles, the neutral banner and the notices under the header. Also the app icon background.
+- **Card** (`{colors.card}` — #fef0f2): A card's fill: blush at 55% on surface, written out as a token so its contrast can be checked (a test proves it is that mix).
 
 ### Hairlines & Borders
-- **Border Strong** (`{colors.border-strong}` — #a8687a): The 2px border on inputs, secondary buttons, action tiles, dialogs and the recovery key. 4.04:1 on paper and 4.26:1 on white, above the 3:1 required for control boundaries.
+- **Border Strong** (`{colors.border-strong}` — #a8687a): The 2px border on inputs, secondary buttons, choices, dialogs and the recovery key, and the lip under a secondary button or a choice. 4.04:1 on paper, 4.26:1 on white and 3.85:1 on a card, above the 3:1 required for control boundaries.
+- **Lip Primary** (`{colors.lip-primary}` — #681f30) and **Lip Danger** (`{colors.lip-danger}` — #640e1b): The lip under a primary and a danger button: each button's own fill mixed 38% of the way toward black. A test proves each is that mix.
 
 ### Text
-- **Ink** (`{colors.ink}` — #2e2a2b): All body text and most headings. 13.43:1 on paper, 11.77:1 on blush.
+- **Ink** (`{colors.ink}` — #2e2a2b): All body text and every heading. 13.43:1 on paper, 11.77:1 on blush, 12.79:1 on a card.
 - **Ink Muted** (`{colors.ink-muted}` — #5c5356): Lead sentences, field hints, disabled button labels. 7.04:1 on paper.
 - **On Strong** (`{colors.on-strong}` — #ffffff): Text on the primary (6.50:1) and danger (7.85:1) buttons.
 
@@ -288,26 +347,34 @@ The dialog backdrop is `{colors.ink}` at 55% opacity, mixed in CSS from the ink 
 ## Typography
 
 ### Font Family
-The system uses the **device's own UI font** (`system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`). This is a privacy and performance decision as much as an aesthetic one: no font request leaves the device, the Content Security Policy needs no font origin, and the app shell works offline from the first paint. The only second face is the platform monospace (`ui-monospace, "SF Mono", Menlo, Consolas, monospace`), reserved for the recovery key.
+Two faces, both under the SIL Open Font License and both **shipped with the app** (`src/fonts/`, with the licence text beside them). Vite fingerprints the files, the service worker caches them with the app shell, and the Content Security Policy keeps `font-src 'self'`: no font request ever leaves for another host, and the app looks the same offline.
+
+- **Instrument Serif** 400, upright only, for headings (`h1` to `h3`). A high-contrast display serif with a hand-made warmth. It has one weight; headings never ask for bold, so the browser never fakes one. Fallbacks: `"Iowan Old Style", "Palatino Linotype", Georgia, serif`.
+- **Instrument Sans** 400 and 600 for everything else: running text, labels, buttons, fields. Fallbacks: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`.
+
+Only the Latin subset is shipped (about 55 KB for the three files, not counted in the script and style budget). Words in another script are drawn in the fallback fonts. Each face uses `font-display: swap`: text shows at once in the fallback and changes face when the file has loaded, so nothing is hidden while it loads. The only other face is the platform monospace (`ui-monospace, "SF Mono", Menlo, Consolas, monospace`), reserved for the recovery key.
 
 ### Hierarchy
 
 | Token | Size | Weight | Line Height | Letter Spacing | Use |
 |---|---|---|---|---|---|
-| `{typography.heading}` | 2rem (32px) | 700 | 1.25 | 0 | The single `h1` of a screen, in `{colors.coral-text}` |
-| `{typography.title}` | 1.375rem (22px) | 700 | 1.25 | 0 | `h2`: card headings, dialog titles |
+| `{typography.heading}` | 2.5rem (40px) | 400 serif | 1.3 | 0 | The single `h1` of a screen: `{component.page-heading}` |
+| `{typography.title}` | 1.625rem (26px) | 400 serif | 1.25 | 0 | `h2`: card headings, dialog titles |
+| `{typography.subtitle}` | 1.375rem (22px) | 400 serif | 1.25 | 0 | `h3`: a heading inside a card or panel |
 | `{typography.body}` | 1.125rem (18px) | 400 | 1.6 | 0 | Running text, inputs, navigation links |
 | `{typography.label}` | 1.125rem (18px) | 600 | 1.6 | 0 | Buttons, field labels, action tiles |
-| `{typography.small}` | 1rem (16px) | 400 | 1.6 | 0 | Field hints |
+| `{typography.small}` | 1rem (16px) | 400 | 1.6 | 0 | Field hints, `{component.date-label}` |
 | `{typography.small-strong}` | 1rem (16px) | 600 | 1.6 | 0 | Field error messages |
 | `{typography.recovery-key}` | 1.375rem (22px) | 700 | 1.6 | 0.05em | The recovery key, monospace |
+
+The serif sizes are about 1.2× what a sans heading would be, because a high-contrast serif reads smaller at the same size. A conversation card in presentation mode is set in body type at 2rem, so it can be read across a table.
 
 ### Principles
 - **Nothing is smaller than 16px.** "Small" text is the browser default size; body text is larger than default.
 - **All sizes are in rem** so the interface follows the user's browser text-size setting and tolerates high zoom (PRD §3.6).
-- **Three weights only:** 400 for reading, 600 for controls and labels, 700 for headings.
+- **Two weights of the sans:** 400 for reading, 600 for controls, labels and emphasis. Headings are the serif at 400. (The monospace recovery key alone is 700.)
 - **One `h1` per screen**, and it receives focus after in-app navigation so screen-reader users hear that the screen changed. It is not a control, so it draws no focus ring (nor does any heading focused the same way, such as "About this part").
-- All text uses `overflow-wrap: anywhere` (set on `body`), so a word too long for its line breaks and cannot force horizontal scrolling, on a narrow phone, at double text size, in any font. Grid columns that hold text are `minmax(0, 1fr)` and text fields may shrink, for the same reason.
+- All text uses `overflow-wrap: anywhere` (set on `body`), so a word too long for its line breaks and cannot force horizontal scrolling, on a narrow phone, at double text size, in any font. The page heading and its wavy underline wrap with it at 320px and at 200% text. Grid columns that hold text are `minmax(0, 1fr)` and text fields may shrink, for the same reason.
 
 ## Layout
 
@@ -333,15 +400,18 @@ Generous and even. One thing per row, the same gap between every row. A journal 
 | Level | Treatment | Use |
 |---|---|---|
 | Flat | `{colors.paper}`, no border | Page, header, headings, running text |
-| Outlined surface | `{colors.surface}` + 2px `{colors.soft-pink}` border | Cards |
-| Control | 2px `{colors.border-strong}` border | Inputs, secondary buttons, action tiles |
-| Filled control | Solid `{colors.coral-strong}` or `{colors.danger}` | Primary and danger buttons |
-| Overlay | `{colors.surface}` panel over a 55% ink scrim | Confirm dialog |
+| Tinted surface | `{colors.card}` or `{colors.blush}`, no border, `{rounded.lg}` | Cards, presentation card, action tiles |
+| Control | 2px `{colors.border-strong}` border on `{colors.surface}` | Inputs, choices, secondary buttons, segments |
+| Pressed paper | A solid 3px lip under the control, in the colour of its edge | Buttons and choices |
+| Filled control | Solid `{colors.coral-strong}` or `{colors.danger}` over a darker lip | Primary and danger buttons |
+| Overlay | `{colors.surface}` panel with a border, over a 55% ink scrim | Confirm dialog, the menu panel (no scrim) |
 
-**There are no shadows.** Hierarchy is carried by surface tone (paper, blush, white) and border weight. The only layered element is the confirm dialog, separated from the page by the scrim.
+**No soft shadows.** Hierarchy is carried by tint (paper, card, blush, white) and the control border. The one offset is the button's lip: a hard-edged 3px band drawn under the button (`box-shadow` with no blur), so it is outside the button's box and does not change its size. Pressing a button removes the lip and moves the button down by 3px, as if the paper were pressed flat. A disabled button has no lip and does not move. The only layered element is the confirm dialog, separated from the page by the scrim.
+
+A card has no border, so it is a group of content, never a control: anything inside it that can be pressed or typed in keeps its own 2px border at 3:1 against `{colors.card}` (`src/ui/contrast.ts`).
 
 ### Decorative Depth
-None. No gradients, textures, blurs or imagery. The app icon (a coral heart on a blush rounded square) is the only brand graphic.
+No gradients, textures or blurs. Two decorations are part of the look: the wavy coral underline under a page heading, and the lip under a button. The hand-drawn icons, with their fixed roughening filter and pale wash, are built in #156; until then the app icon (a coral heart on a blush rounded square) is the only brand graphic.
 
 ## Shapes
 
@@ -350,34 +420,43 @@ None. No gradients, textures, blurs or imagery. The app icon (a coral heart on a
 | Token | Value | Use |
 |---|---|---|
 | `{rounded.sm}` | 0.25rem (4px) | Banners, the focus ring |
-| `{rounded.md}` | 0.75rem (12px) | Buttons, inputs, cards, action tiles, dialogs, the recovery key |
+| `{rounded.md}` | 0.75rem (12px) | Buttons, inputs, choices, dialogs, the menu panel, the recovery key |
+| `{rounded.lg}` | 1.125rem (18px) | Cards, the presentation card, action tiles: 6px rounder than a control |
 
-There are no pills and no circles. Borders are 2px everywhere; the banner's leading edge is 0.5rem (8px).
+There are no pills and no circles. Control borders are 2px everywhere; the banner's leading edge is 0.5rem (8px); the button lip is 3px.
 
 ### Photography & Illustrations
-None. Warmly shows the user's own words and nothing else. Do not add stock imagery, avatars, mascots or emoji-as-decoration.
+No photography, stock imagery, avatars, mascots or emoji-as-decoration. The one picture is **Letters**, built in #157: a line-drawn envelope with a wine heart seal, a ruled note behind it and a dotted flight path, shipped with the app as an image from this origin (`img-src 'self'`) and decorative (empty alternative text). Until #157 lands there is no picture, and nothing else may be added.
 
 ## Components
 
+### Headings
+
+**`page-heading`** — The single `h1` of a screen: `{typography.heading}` in `{colors.ink}`, underlined with a 2px wavy line in `{colors.coral}`, 0.22em below the baseline. The underline follows the words onto every line when the heading wraps; it is decoration, and the heading needs nothing but its words. `h2` and `h3` are the same serif at `{typography.title}` and `{typography.subtitle}`, with no underline.
+
+**`date-label`** — A small label that sits beside content rather than being it, in `{colors.plum}` and `{typography.small}`: the "Last changed" line of a version, a detail list's labels, the kind written above a card's part. It is never the only place something is said.
+
 ### Top Navigation
 
-**`app-header`** — One row on `{colors.paper}` with no border or background of its own, shown above every screen. Unlocked, it holds, in order: the app name ("Warmly", weight 700) linking home, where sync stands (`sync-status`), then a `{component.button-secondary}` "Lock" and the `menu` button side by side at the far end. On a screen narrower than 30rem the sync line drops to a row of its own under the bar. Locked, it is the app name and "Sign out". Lock is never inside the menu: it is always one press away.
+**`app-header`** — One row on `{colors.paper}` with no border or background of its own, shown above every screen. Unlocked, it holds, in order: the app name ("Warmly", weight 600) linking home, where sync stands (`sync-status`), then a `{component.button-secondary}` "Lock" and the `menu` button side by side at the far end. On a screen narrower than 30rem the sync line drops to a row of its own under the bar. Locked, it is the app name and "Sign out". Lock is never inside the menu: it is always one press away.
 
 **`menu`** — A `{component.button-secondary}` "Menu" with `aria-expanded`, and while open a panel under the bar: `{colors.surface}`, the standard border and `{rounded.md}`, `{spacing.md}` of padding, as wide as its contents and never wider than the bar. The panel holds the secondary navigation as a list of `nav-link`s (Collections, Settings, Manage Devices, What Warmly is and is not, Privacy and its limits), then a row with "Sync now" and "Sign out". It is in the page only while open. It closes on Escape (focus returns to the button), on a press outside it, when keyboard focus moves on out of it, and when one of its links is followed. Nothing in it moves or animates.
 
-**`nav-link`** — Underlined text link in `{colors.coral-text}`, at least 44px tall. **`nav-link-current`** — the current page (`aria-current="page"`) switches to `{colors.ink}`, weight 700 and a thicker underline, so the state is not carried by colour alone.
+**`nav-link`** — Underlined text link in `{colors.coral-text}`, at least 44px tall. **`nav-link-current`** — the current page (`aria-current="page"`) switches to `{colors.ink}`, weight 600 and a thicker underline, so the state is not carried by colour alone.
 
 ### Buttons
 
-All buttons share one shape: at least 44 × 44px, padding `{spacing.sm}` × `{spacing.lg}`, 2px border, `{rounded.md}`, `{typography.label}`.
+All buttons share one shape: at least 44 × 44px, padding `{spacing.sm}` × `{spacing.lg}`, 2px border, `{rounded.md}`, `{typography.label}`, standing on a solid 3px lip (pressed paper). A row of buttons leaves room for the lip under each line when it wraps.
 
-**`button-primary`** — The one main action of a screen. `{colors.coral-strong}` fill, `{colors.on-strong}` text.
+**`button-primary`** — The one main action of a screen. `{colors.coral-strong}` fill, `{colors.on-strong}` text, `{colors.lip-primary}` lip.
 
-**`button-secondary`** — The default. `{colors.surface}` fill, `{colors.ink}` text, `{colors.border-strong}` border.
+**`button-secondary`** — The default. `{colors.surface}` fill, `{colors.ink}` text, `{colors.border-strong}` border and lip.
 
-**`button-danger`** — Destructive actions only (delete, revoke). `{colors.danger}` fill, `{colors.on-strong}` text. Always confirmed with `{component.dialog}`.
+**`button-danger`** — Destructive actions only (delete, revoke). `{colors.danger}` fill, `{colors.on-strong}` text, `{colors.lip-danger}` lip. Always confirmed with `{component.dialog}`.
 
-**`button-disabled`** — `{colors.paper}` fill, `{colors.ink-muted}` text and a **dashed** border. It uses `aria-disabled`, not `disabled`, so it stays focusable and is announced as unavailable. The dashed border signals the state without relying on a faded colour.
+**`button-pressed`** — While a button is pressed (`:active`) its lip is gone and it sits 3px lower, where the lip was. Nothing animates: the change is immediate, and it says nothing a person needs to know.
+
+**`button-disabled`** — `{colors.paper}` fill, `{colors.ink-muted}` text, a **dashed** border and no lip; pressing it does not move it. It uses `aria-disabled`, not `disabled`, so it stays focusable and is announced as unavailable. The dashed border signals the state without relying on a faded colour.
 
 **`button-link`** — A link that is a screen's main action wears the button's look: `{component.button-primary}` for the one thing most people came to do ("Write a new entry", "Ask a question", "Carry on with your draft"), `{component.button-secondary}` for the next ("Write about a conversation you had", "Edit this entry"). It is still an `<a>`, with no underline: it goes somewhere. Home's three tiles are not buttons and do not change.
 
@@ -387,11 +466,11 @@ All buttons share one shape: at least 44 × 44px, padding `{spacing.sm}` × `{sp
 
 ### Cards & Containers
 
-**`card`** — A `<section>` on `{colors.surface}` with a 2px `{colors.soft-pink}` outline, `{rounded.md}` corners and `{spacing.lg}` padding. An optional `h2` in `{typography.title}` makes it a labelled group.
+**`card`** — A `<section>` tinted `{colors.card}` with no border, `{rounded.lg}` corners and `{spacing.lg}` padding. An optional `h2` in `{typography.title}` makes it a labelled group. Fields, buttons and choices inside it keep their own border, at 3:1 or more against the tint.
 
-**`action-link`** — The large tiles on the home screen. A full-width link on `{colors.blush}` with a `{colors.border-strong}` border, `{typography.label}` text in `{colors.ink}`, and no underline: the whole tile is the target. A tile may carry a second line in `{typography.small}` and `{colors.ink-muted}`, such as the piece of an entry that matched a search.
+**`action-link`** — The large tiles on the home screen, the journal's list and a collection's cards. A full-width link on `{colors.blush}` with no border, `{rounded.lg}` corners, `{typography.label}` text in `{colors.ink}`, and no underline: the whole tile is the target, and its words name it. Home's tiles become three squares in a row, each with an icon above its label, in #158. A tile may carry a second line in `{typography.small}` and `{colors.ink-muted}`, such as the piece of an entry that matched a search.
 
-**`detail-list`** — Short label and value pairs inside a card, such as a device's "Added" date. A two-column `<dl>`: labels in `{colors.ink-muted}`, values in `{colors.ink}`, with `{spacing.xs}` between rows. The label column is as wide as its longest label, up to half the card, and both columns wrap, so the list never scrolls sideways at large text.
+**`detail-list`** — Short label and value pairs inside a card, such as a device's "Added" date. A two-column `<dl>`: labels in `{colors.plum}` (`{component.date-label}`), values in `{colors.ink}`, with `{spacing.xs}` between rows. The label column is as wide as its longest label, up to half the card, and both columns wrap, so the list never scrolls sideways at large text.
 
 ### Inputs & Forms
 
@@ -401,7 +480,7 @@ All buttons share one shape: at least 44 × 44px, padding `{spacing.sm}` × `{sp
 
 **`text-area`** — The journal writing surface. Same styling as `{component.text-input}`, at least 8rem tall, vertically resizable.
 
-**`choice`** — One option in a group where any number, or none, may be picked: a native checkbox and its word inside a 44px-tall outlined pill, wrapped in a `fieldset` whose `legend` asks the question. Used for the feelings check-in.
+**`choice`** — One option in a group where any number, or none, may be picked: a native checkbox and its word inside a 44px-tall outlined pill standing on a `{colors.border-strong}` lip that collapses when pressed, like a button, wrapped in a `fieldset` whose `legend` asks the question. Used for the feelings check-in.
 
 **`choice-selected`** — A ticked option: `{colors.blush}` fill. The tick itself still shows, so the state never depends on colour alone.
 
@@ -409,7 +488,7 @@ All buttons share one shape: at least 44 × 44px, padding `{spacing.sm}` × `{sp
 
 **`offline-notice`** — One line under the header while the device is offline, in `{typography.small}` on `{colors.blush}` with a `{colors.border-strong}` bar: "Offline: your writing is saved on this device." It never shows private text, and it is gone while online.
 
-**`versions`** — Two `{component.card}`s side by side, stacking on a narrow screen, each one whole version of an entry: a muted "Last changed" line, then each question in bold with its answer under it, line breaks kept. Used where the person chooses between two versions. The two are told apart by their headings ("On this device", "On your other device"), never by colour.
+**`versions`** — Two `{component.card}`s side by side, stacking on a narrow screen, each one whole version of an entry: a "Last changed" `{component.date-label}`, then each question in bold with its answer under it, line breaks kept. Used where the person chooses between two versions. The two are told apart by their headings ("On this device", "On your other device"), never by colour.
 
 **`ai-disclosure`** — A `{component.dialog}` shown every time before anything is sent to an AI provider. Title "Send this to {provider}?"; body says what is sent ("14 journal entries and your question"), that it goes as readable text to a separate company under its own terms, and that using your own key does not mean nothing is kept; a large request also says so and that it costs more. "Don't send" comes first and has focus when the dialog opens, so sending always takes a second, deliberate step; "Send to {provider}" names the provider on the button itself.
 
@@ -425,7 +504,7 @@ All buttons share one shape: at least 44 × 44px, padding `{spacing.sm}` × `{sp
 
 **`card-reading`** — A conversation card's words as they are meant to be said: `{typography.title}` size in `{colors.ink}`, inside a `{component.card}`. Under it, one **`hint`** line in `{colors.ink-muted}` says whose the card is: "Written by you.", or for a card AI drafted, that AI drafted it from entries the person picked, that it can be wrong, and when it is removed.
 
-**`segment`** — One part of an AI-drafted card in learning mode: a full-width button in `{colors.surface}` with a `{colors.border-strong}` border, at least 44px tall. Its kind ("Need", "Request") is written above its words in `{typography.small}` `{colors.ink-muted}`, so the kind is never told by colour alone. When its detail is open the button turns `{colors.blush}` and says so to assistive technology (`aria-expanded`). Parts are listed one under another with `{spacing.md}` between them.
+**`segment`** — One part of an AI-drafted card in learning mode: a full-width button in `{colors.surface}` with a `{colors.border-strong}` border, at least 44px tall. Its kind ("Need", "Request") is written above its words as a `{component.date-label}` (`{typography.small}`, `{colors.plum}`), so the kind is never told by colour alone. When its detail is open the button turns `{colors.blush}` and says so to assistive technology (`aria-expanded`). Parts are listed one under another with `{spacing.md}` between them.
 
 **`segment-detail`** — The panel under an open `segment`, on `{colors.paper}` with a thick `{colors.border-strong}` bar on its leading edge. A heading "About this part" takes focus when it opens. Under "Where it comes from": the person's own words in quotation marks with a link to the entry and the question they were written under, or one plain sentence saying the part is inferred, is a suggested addition, or that its words can no longer be shown. Under "Why this wording may help": the explanation, then a `hint` saying what an I-statement is and is not. Then a `{component.button-secondary}` "Generate more options" and a `{component.button-secondary}` "Close", with a `hint` saying that nothing is sent unless the person agrees. Pressing the first opens `ai-disclosure`; while it waits and if it fails, `ai-request` shows under the buttons. What comes back is a small section "Other ways to say this part": a `hint` saying these are AI suggestions that nothing has checked, then each wording in `card-reading` type with its own `{component.button-secondary}` "Use this wording", and a "Dismiss these suggestions" button. Picking one replaces the part's words and removes the list. Escape closes it, and focus goes back to the part.
 
@@ -435,7 +514,7 @@ All buttons share one shape: at least 44 × 44px, padding `{spacing.sm}` × `{sp
 
 **`card-row`** — One card in a collection's list: a `{component.action-link}` showing the card's words and its kind (followed by "Drafted by AI" for a card AI drafted and the person has not changed), and under it two `{component.button-secondary}`s, "Move up" and "Move down". The one that leads nowhere is `{component.button-disabled}`. After a move, a `hint` line says where the card went ("Moved to position 2 of 3."), which is also read out. A row can be dragged onto another row to take its place; the buttons do the same from the keyboard and on touch screens.
 
-**`present-card`** — Presentation mode: one card at a time on a `{colors.surface}` panel with a `{colors.border-strong}` border and generous padding, text at `{typography.heading}` size so it can be read from across a table. Below it a `hint` ("Card 1 of 3") and two `{component.button-secondary}`s, "Previous card" and "Next card"; the one that leads nowhere is `{component.button-disabled}`. The two buttons share the row's width and are taller than usual, so either can be pressed with a thumb; the left and right arrow keys do the same, and a `hint` says so. Nothing else is on the panel: no source notes, no timers, no marks for cards already shown.
+**`present-card`** — Presentation mode: one card at a time on a borderless `{colors.card}` panel with `{rounded.lg}` corners and generous padding, text in the body face at 2rem so it can be read from across a table. Below it a `hint` ("Card 1 of 3") and two `{component.button-secondary}`s, "Previous card" and "Next card"; the one that leads nowhere is `{component.button-disabled}`. The two buttons share the row's width and are taller than usual, so either can be pressed with a thumb; the left and right arrow keys do the same, and a `hint` says so. Nothing else is on the panel: no source notes, no timers, no marks for cards already shown.
 
 **`print-sheet`** — What the print screen will print: the collection's name as a heading and its cards as a numbered list at `{typography.title}` size, then a note that paper is not protected by the app, and a `{component.button-primary}` "Print". On paper only the sheet is printed, in black on white whatever the screen colours are: the header, status lines, page heading, note and buttons are left out, and a card is not split across pages where that can be avoided. Card text only.
 
@@ -466,13 +545,16 @@ All buttons share one shape: at least 44 × 44px, padding `{spacing.sm}` × `{sp
 
 ### Don't
 - Don't set text in `{colors.coral}` or `{colors.soft-pink}`. They are decoration.
-- Don't add a dark theme or a `prefers-color-scheme` rule. The identity is light-only and a test enforces it.
-- Don't add shadows, gradients, blur or decorative imagery.
-- Don't load a web font, icon font or any remote asset. The Content Security Policy forbids it and the app must work offline.
+- Don't add a `prefers-color-scheme` rule before #160. The evening theme waits for its PRD UI-001 amendment; until then the identity is light-only and a test enforces it.
+- Don't add soft shadows, gradients or blur. The only offset is the button's solid lip.
+- Don't add imagery beyond the pictures and icons the picks name (#156, #157).
+- Don't load a font, icon or any asset from another host. Fonts ship in `src/fonts/` with their licence; the Content Security Policy allows `font-src 'self'` only and the app must work offline.
+- Don't use a weight of Instrument Sans the app does not ship (400 and 600), or bold or italic Instrument Serif: the browser would fake it.
 - Don't use inline styles. The Content Security Policy has no `unsafe-inline`.
 - Don't put journal text, card text or any private content in a banner, a page title or anything visible on a locked screen.
 - Don't add scores, streaks, badges, progress meters or notification dots. The product has none by design.
 - Don't rely on animation to explain a change; move focus and say it in text instead.
+- Don't add a border to a card or a tile to make it stand out; tint is their edge. A control inside one keeps its border.
 
 ## Responsive Behavior
 
@@ -496,7 +578,7 @@ All buttons share one shape: at least 44 × 44px, padding `{spacing.sm}` × `{sp
 - Because sizes are in rem, raising the browser text size reflows the same layout; no size is locked in pixels.
 
 ### Motion
-There is no animation or transition. A `prefers-reduced-motion: reduce` rule also disables any that a future change might add.
+Today nothing animates or transitions; a pressed button moves 3px at once, with no transition. The picked motion is **Tender**, built in #159: screens rise into place over 700ms with a 110ms stagger, the strokes of a picture draw in over 1.8s, and the logo heart beats twice after a save. None of it carries meaning, and all of it is off under `prefers-reduced-motion: reduce`, which already disables every animation and transition.
 
 ## Iteration Guide
 
@@ -505,14 +587,16 @@ There is no animation or transition. A `prefers-reduced-motion: reduce` rule als
 3. A new state of a component (`-invalid`, `-disabled`, `-current`) is a separate entry under `components:`.
 4. Refer to tokens by name in prose and CSS; never write a raw hex value outside the token block.
 5. Do not design hover states. Controls have a default, a focus-visible and, where relevant, a disabled or invalid state.
-6. For emphasis, reach for weight (600, 700) or a blush surface before a new colour.
+6. For emphasis, reach for weight (600) or a blush surface before a new colour; for a small label beside content, plum.
 7. Check every new screen in the component gallery (`/dev/components`, never in a production build) and with the Playwright axe checks in `e2e/`.
 
 ## Known Gaps
 
 - **Most screens are not designed yet.** The journal entry, timeline, search, Reflect, conversation card, presentation mode, settings and device management screens are placeholders. Their components will be added here as they are built.
-- **No pressed or hover styling** is defined; controls rely on the browser's defaults plus the focus ring.
-- **No icon set.** The interface uses text labels only.
+- **No hover styling** is defined; controls rely on the browser's defaults, the pressed-paper lip and the focus ring.
+- **No icon set yet.** The interface uses text labels only until the hand-drawn icons of #156.
+- **The rest of the picks are not built:** pictures (#157), Home as three squares (#158), motion (#159) and the evening theme (#160).
+- **The fallback fonts are not metric-matched** to Instrument Serif and Instrument Sans, so text may shift slightly when a face finishes loading on a first visit.
 - **No loading, empty-state or skeleton patterns** exist yet.
 - **No tags, mood selectors or conflict-resolution views** exist yet, although the PRD calls for them.
 - Accessibility is verified by automated checks only (contrast unit tests, axe-core in Playwright). A manual screen-reader review has not been done and must not be claimed (PRD §3.6).

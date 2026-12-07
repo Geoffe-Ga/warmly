@@ -10,6 +10,7 @@
  * This cannot press "Add to Home Screen" on a real phone: see
  * `docs/support/browsers.md` for what a person must check by hand.
  */
+import { OWN_FONT } from "../fixtures/icons";
 import { expect, test } from "../fixtures/test";
 
 interface ManifestIcon {
@@ -138,6 +139,11 @@ test.describe("installing the app", () => {
     expect(paths.some((path) => path.endsWith(".css"))).toBe(true);
     expect(paths).toContain("/icon-192.png");
     expect(paths).toContain("/apple-touch-icon.png");
+    // The app's own fonts, so it looks the same offline (#154).
+    expect(paths.filter((path) => path.endsWith(".woff2"))).toHaveLength(3);
+    for (const path of paths.filter((each) => each.endsWith(".woff2"))) {
+      expect(path).toMatch(OWN_FONT);
+    }
 
     await context.setOffline(true);
     const statuses = await page.evaluate(
@@ -153,5 +159,15 @@ test.describe("installing the app", () => {
     expect(statuses.every((status) => status === 200)).toBe(true);
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // Offline, the heading and the words around it are still drawn in the
+    // app's own typefaces, served from the cache.
+    const faces = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts]
+        .filter((face) => face.status === "loaded")
+        .map((face) => face.family.replace(/"/g, ""));
+    });
+    expect(faces).toContain("Instrument Serif");
+    expect(faces).toContain("Instrument Sans");
   });
 });

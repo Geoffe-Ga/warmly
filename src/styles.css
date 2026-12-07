@@ -7,7 +7,13 @@
  * src/ui/contrast.ts and checked against WCAG 2.2 AA by a unit test.
  *
  * Colour values may appear only in this :root block; rules below use tokens.
+ *
+ * The look is the owner's (epic #154, recorded in DESIGN.md): Instrument
+ * Serif headings, Instrument Sans for everything else, a wavy-underlined
+ * page heading, pressed-paper buttons, tinted cards and a plum second
+ * colour.
  */
+
 :root {
   color-scheme: light;
 
@@ -27,6 +33,15 @@
   --color-border-strong: #a8687a;
   --color-focus: #a8324e;
 
+  /* Plum, the second colour: small labels and icons, and a pale wash */
+  --color-plum: #6d3b63;
+  --color-plum-surface: #ecdbe8;
+
+  /* Derived: written out as hex so their contrast can be checked */
+  --color-card: #fef0f2; /* blush 55% on surface */
+  --color-lip-primary: #681f30; /* coral-strong 38% toward black */
+  --color-lip-danger: #640e1b; /* danger 38% toward black */
+
   /* Status */
   --color-danger: #a1172c;
   --color-danger-surface: #fde8ea;
@@ -36,11 +51,16 @@
   --color-warning-surface: #fdf1d8;
 
   /* Type */
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading:
+    "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-body:
+    "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-size-small: 1rem;
   --font-size-body: 1.125rem;
   --font-size-large: 1.375rem;
-  --font-size-heading: 2rem;
+  --font-size-title: 1.625rem;
+  --font-size-present: 2rem;
+  --font-size-heading: 2.5rem;
   --line-height: 1.6;
 
   /* Space, shape, size */
@@ -51,10 +71,51 @@
   --space-5: 2rem;
   --radius-small: 0.25rem;
   --radius: 0.75rem;
+  --radius-large: 1.125rem; /* cards and tiles: --radius + 6px */
   --border-width: 2px;
+  --lip: 3px; /* the pressed-paper edge under a button */
   --focus-width: 3px;
   --touch-target: 2.75rem; /* 44px: comfortable touch target */
   --measure: 40rem;
+}
+
+/* The two typefaces ship with the app (SIL Open Font License, beside the
+   files in src/fonts/). Latin only: other scripts use the fallback fonts.
+   Text shows in a fallback at once and swaps when the face has loaded. */
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/instrument-serif-latin-400-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/instrument-sans-latin-400-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/instrument-sans-latin-600-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
 }
 
 * {
@@ -76,18 +137,32 @@ body {
 h1,
 h2,
 h3 {
+  /* Instrument Serif has one weight; never let the browser fake a bold */
+  font-family: var(--font-heading);
+  font-weight: 400;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
+/* The page heading: large, in ink, with a wavy coral underline. The
+   underline is decoration (the words are the heading), so the brand coral
+   may draw it. A taller line leaves room for it when the heading wraps. */
 h1 {
   margin: 0 0 var(--space-3);
-  color: var(--color-coral-text);
+  color: var(--color-ink);
   font-size: var(--font-size-heading);
+  line-height: 1.3;
+  text-decoration: underline wavy var(--color-coral) 2px;
+  text-underline-offset: 0.22em;
+  text-decoration-skip-ink: none;
 }
 
 h2 {
   margin: 0 0 var(--space-2);
+  font-size: var(--font-size-title);
+}
+
+h3 {
   font-size: var(--font-size-large);
 }
 
@@ -143,7 +218,7 @@ a {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-target);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* Sync status: a state and a count. It takes the room between the way
@@ -204,7 +279,7 @@ a {
 
 .menu__list a[aria-current="page"] {
   color: var(--color-ink);
-  font-weight: 700;
+  font-weight: 600;
   text-decoration-thickness: 0.15em;
 }
 
@@ -248,13 +323,15 @@ a {
   list-style: none;
 }
 
+/* A tile: borderless, on blush. Its words name it; the whole tile is the
+   link. */
 .action {
   display: flex;
   align-items: center;
   min-height: var(--touch-target);
   padding: var(--space-3);
-  border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius);
+  border: 0;
+  border-radius: var(--radius-large);
   background: var(--color-blush);
   color: var(--color-ink);
   font-weight: 600;
@@ -278,6 +355,10 @@ a {
 
 /* Button */
 
+/* Pressed paper: a solid lip under each button, as if it stood a little
+   off the page. Pressing it collapses the lip and the button moves down
+   by the lip's height. The lip is outside the button's box, so its size
+   and its 44px target do not change. */
 .button {
   display: inline-flex;
   align-items: center;
@@ -288,10 +369,16 @@ a {
   border: var(--border-width) solid var(--color-border-strong);
   border-radius: var(--radius);
   background: var(--color-surface);
+  box-shadow: 0 var(--lip) 0 var(--color-border-strong);
   color: var(--color-ink);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+.button:active {
+  box-shadow: none;
+  transform: translateY(var(--lip));
 }
 
 /* A link that is a screen's main action looks like a button. It is
@@ -303,26 +390,34 @@ a.button {
 .button--primary {
   border-color: var(--color-coral-strong);
   background: var(--color-coral-strong);
+  box-shadow: 0 var(--lip) 0 var(--color-lip-primary);
   color: var(--color-on-strong);
 }
 
 .button--danger {
   border-color: var(--color-danger);
   background: var(--color-danger);
+  box-shadow: 0 var(--lip) 0 var(--color-lip-danger);
   color: var(--color-on-strong);
 }
 
-.button[aria-disabled="true"] {
+/* A button that cannot be used lies flat: dashed, with no lip, and it
+   does not move when pressed. */
+.button[aria-disabled="true"],
+.button[aria-disabled="true"]:active {
   border-style: dashed;
   background: var(--color-paper);
+  box-shadow: none;
   color: var(--color-ink-muted);
   cursor: not-allowed;
+  transform: none;
 }
 
+/* Rows leave room for the lip under each line of buttons when they wrap */
 .button-row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: calc(var(--space-2) + var(--lip)) var(--space-2);
 }
 
 /* Fields */
@@ -397,7 +492,7 @@ textarea.field__control {
 .choices__list {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: calc(var(--space-2) + var(--lip)) var(--space-2);
   margin: var(--space-1) 0 0;
   padding: 0;
   list-style: none;
@@ -419,6 +514,13 @@ textarea.field__control {
   border: var(--border-width) solid var(--color-border-strong);
   border-radius: var(--radius);
   background: var(--color-surface);
+  /* Pressed paper, like a button */
+  box-shadow: 0 var(--lip) 0 var(--color-border-strong);
+}
+
+.choices__option:active {
+  box-shadow: none;
+  transform: translateY(var(--lip));
 }
 
 .choices__option:has(input:checked) {
@@ -533,13 +635,13 @@ textarea.field__control {
   white-space: nowrap;
 }
 
-/* Card */
+/* Card: tinted, borderless, with softer corners than a control */
 
 .card {
   padding: var(--space-4);
-  border: var(--border-width) solid var(--color-soft-pink);
-  border-radius: var(--radius);
-  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-large);
+  background: var(--color-card);
 }
 
 /* Two versions of one entry, side by side where there is room */
@@ -558,12 +660,12 @@ textarea.field__control {
 
 .version__changed {
   margin: 0;
-  color: var(--color-ink-muted);
+  color: var(--color-plum);
   font-size: var(--font-size-small);
 }
 
 .version dt {
-  font-weight: 700;
+  font-weight: 600;
   margin-top: var(--space-3);
 }
 
@@ -589,7 +691,7 @@ textarea.field__control {
 }
 
 .status-list dt {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .status-list dd {
@@ -607,7 +709,7 @@ textarea.field__control {
 }
 
 .detail-list dt {
-  color: var(--color-ink-muted);
+  color: var(--color-plum);
 }
 
 .detail-list dd {
@@ -640,7 +742,7 @@ textarea.field__control {
 }
 
 .banner__label {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* Recovery key: large, spaced and selectable so it is easy to copy by hand */
@@ -736,7 +838,7 @@ textarea.field__control {
 .segment-list__category {
   display: block;
   text-transform: capitalize;
-  color: var(--color-ink-muted);
+  color: var(--color-plum);
   font-size: var(--font-size-small);
   font-weight: 600;
 }
@@ -775,7 +877,7 @@ textarea.field__control {
 }
 
 .segment__category {
-  color: var(--color-ink-muted);
+  color: var(--color-plum);
   font-size: var(--font-size-small);
   font-weight: 600;
 }
@@ -830,10 +932,10 @@ textarea.field__control {
 .present-card {
   margin: 0;
   padding: var(--space-5) var(--space-4);
-  border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  font-size: var(--font-size-heading);
+  border: 0;
+  border-radius: var(--radius-large);
+  background: var(--color-card);
+  font-size: var(--font-size-present);
   line-height: 1.35;
 }
 

@@ -234,8 +234,11 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
 - The app is installable: the manifest and its PNG icons are set in
   `vite.config.ts`, and the icons in `public/` are drawn from
   `public/icon.svg`. `e2e/pwa/install.spec.ts` checks them. The precache
-  may hold scripts, styles, the page, the manifest and the app's own
-  icons, and nothing else.
+  may hold scripts, styles, the page, the manifest, the app's own icons
+  and its own fonts, and nothing else.
+- The fonts (Instrument Serif and Instrument Sans, SIL OFL) ship in
+  `src/fonts/` with their licence and are declared in `src/styles.css`.
+  Never load a font from another host: `font-src` stays `'self'`.
 - What a browser lacks is found by `missingFeatures` (`src/app/support.ts`),
   from what it offers, never from its name. The shell's notice for a
   browser that cannot encrypt or store is fixed text. Never claim a
