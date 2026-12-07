@@ -1,7 +1,7 @@
 import { cspHeader, securityHeaders } from "../../config/security-headers";
 import { ROUTES, pathFor } from "../../src/app/routes";
 
-import { OWN_ICON } from "../fixtures/icons";
+import { OWN_FONT, OWN_ICON } from "../fixtures/icons";
 import { expect, test } from "../fixtures/test";
 
 const SAMPLE_PARAMS = { id: "sample-1", cardId: "sample-2" };
@@ -78,10 +78,14 @@ test.describe("the service worker caches the public app shell only (SYNC-001)", 
     );
     expect(urls.length).toBeGreaterThan(0);
     for (const url of urls) {
-      expect(url).toMatch(/\.(js|css|html|svg|png|webmanifest)$/);
-      // The only images cached are the app's own icons.
+      expect(url).toMatch(/\.(js|css|html|svg|png|webmanifest|woff2)$/);
+      // The only images cached are the app's own icons, and the only
+      // fonts its own typefaces.
       if (url.endsWith(".png")) {
         expect(url).toMatch(OWN_ICON);
+      }
+      if (url.endsWith(".woff2")) {
+        expect(url).toMatch(OWN_FONT);
       }
       expect(url).not.toContain("/v1/");
     }
@@ -117,9 +121,14 @@ test.describe("the service worker caches the public app shell only (SYNC-001)", 
       const url = new URL(each);
       expect(url.origin).toBe(origin);
       expect(url.pathname).not.toMatch(/^\/v1\//);
-      expect(url.pathname).toMatch(/\.(js|css|html|svg|png|webmanifest)$/);
+      expect(url.pathname).toMatch(
+        /\.(js|css|html|svg|png|webmanifest|woff2)$/,
+      );
       if (url.pathname.endsWith(".png")) {
         expect(url.pathname).toMatch(OWN_ICON);
+      }
+      if (url.pathname.endsWith(".woff2")) {
+        expect(url.pathname).toMatch(OWN_FONT);
       }
     }
   });

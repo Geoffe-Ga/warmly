@@ -102,9 +102,10 @@ export default defineConfig(({ mode }) => {
           // Cache the public app shell only. Journal plaintext must never be
           // placed in a service-worker cache (PRD §5.1 SYNC-001).
           // The only images are the app's own icons, named one by one so no
-          // other picture is ever cached by accident.
+          // other picture is ever cached by accident. The fonts are the
+          // app's own too (src/fonts/), cached so it looks the same offline.
           globPatterns: [
-            "**/*.{js,css,html,svg,webmanifest}",
+            "**/*.{js,css,html,svg,webmanifest,woff2}",
             "icon-*.png",
             "apple-touch-icon.png",
           ],

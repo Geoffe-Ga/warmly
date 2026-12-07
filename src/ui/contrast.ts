@@ -29,6 +29,17 @@ export const TEXT_PAIRS: readonly TokenPair[] = [
   ["--color-ink", "--color-success-surface"],
   ["--color-ink", "--color-warning-surface"],
   ["--color-ink", "--color-danger-surface"],
+  // Plum: small labels, such as an entry's date, on every background
+  ["--color-plum", "--color-paper"],
+  ["--color-plum", "--color-surface"],
+  ["--color-plum", "--color-blush"],
+  ["--color-plum", "--color-plum-surface"],
+  ["--color-plum", "--color-card"],
+  // What a tinted card holds
+  ["--color-ink", "--color-card"],
+  ["--color-ink-muted", "--color-card"],
+  ["--color-coral-text", "--color-card"],
+  ["--color-danger", "--color-card"],
 ];
 
 /** Borders, focus rings and other non-text UI: must reach 3:1 (1.4.11). */
@@ -41,6 +52,11 @@ export const NON_TEXT_PAIRS: readonly TokenPair[] = [
   ["--color-danger", "--color-danger-surface"],
   ["--color-success", "--color-success-surface"],
   ["--color-warning", "--color-warning-surface"],
+  // A field, button or choice inside a tinted card, and its focus ring
+  ["--color-border-strong", "--color-card"],
+  ["--color-focus", "--color-card"],
+  // A banner's edge, and the outline of a control on a blush tile
+  ["--color-border-strong", "--color-blush"],
 ];
 
 function channel(value: number): number {
@@ -48,7 +64,8 @@ function channel(value: number): number {
   return scaled <= 0.04045 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
 }
 
-function luminance(hex: string): number {
+/** The red, green and blue values (0 to 255) of a `#rgb` or `#rrggbb` colour. */
+function channels(hex: string): readonly [number, number, number] {
   const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
   const digits = match?.[1];
   if (digits === undefined) {
@@ -58,13 +75,47 @@ function luminance(hex: string): number {
     digits.length === 3
       ? [...digits].map((digit) => digit + digit).join("")
       : digits;
+  const value = (start: number): number =>
+    Number.parseInt(full.slice(start, start + 2), 16);
+  return [value(0), value(2), value(4)];
+}
+
+function luminance(hex: string): number {
   const weights = [0.2126, 0.7152, 0.0722];
-  return weights.reduce((sum, weight, index) => {
-    const start = index * 2;
-    return (
-      sum + weight * channel(Number.parseInt(full.slice(start, start + 2), 16))
-    );
-  }, 0);
+  return channels(hex).reduce(
+    (sum, value, index) => sum + (weights[index] ?? 0) * channel(value),
+    0,
+  );
+}
+
+/**
+ * Mix two colours in sRGB, as the CSS colour-mixing function does with
+ * `in srgb`, rounded to a `#rrggbb` value a token can hold.
+ *
+ * A derived token (a card's tint, a button's lip) is written out as hex so
+ * its contrast can be checked; this is how the test proves the hex is the
+ * mix it claims to be.
+ *
+ * @param first - A `#rgb` or `#rrggbb` colour.
+ * @param second - A `#rgb` or `#rrggbb` colour.
+ * @param weight - How much of `first`, from 0 to 1; the rest is `second`.
+ * @returns The mixed colour as lower-case `#rrggbb`.
+ * @throws Error if the weight is outside 0 to 1 or a value is not a hex colour.
+ */
+export function mixColours(
+  first: string,
+  second: string,
+  weight: number,
+): string {
+  if (!(weight >= 0 && weight <= 1)) {
+    throw new Error(`A mix weight must be from 0 to 1: ${String(weight)}`);
+  }
+  const a = channels(first);
+  const b = channels(second);
+  const mixed = a.map((value, index) =>
+    Math.round(value * weight + (b[index] ?? 0) * (1 - weight)),
+  );
+  return `#${mixed.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /**

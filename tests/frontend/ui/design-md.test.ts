@@ -112,12 +112,14 @@ describe("DESIGN.md front matter", () => {
     expect(flatGroup(front, "rounded")).toEqual({
       sm: tokens["--radius-small"],
       md: tokens["--radius"],
+      lg: tokens["--radius-large"],
     });
   });
 
   it.each([
     ["heading", "--font-size-heading"],
-    ["title", "--font-size-large"],
+    ["title", "--font-size-title"],
+    ["subtitle", "--font-size-large"],
     ["body", "--font-size-body"],
     ["label", "--font-size-body"],
     ["small", "--font-size-small"],
@@ -125,6 +127,21 @@ describe("DESIGN.md front matter", () => {
     ["recovery-key", "--font-size-large"],
   ])("gives the %s type style the size of %s", (style, token) => {
     expect(typography[style]?.["fontSize"]).toBe(tokens[token]);
+  });
+
+  it.each([
+    ["heading", "--font-heading"],
+    ["title", "--font-heading"],
+    ["subtitle", "--font-heading"],
+    ["body", "--font-body"],
+    ["label", "--font-body"],
+    ["small", "--font-body"],
+    ["small-strong", "--font-body"],
+  ])("sets the %s type style in the font stack of %s", (style, token) => {
+    // YAML holds the stack without CSS's quotes around names with spaces.
+    const plain = (stack: string | undefined): string =>
+      (stack ?? "").replace(/"/g, "").replace(/\s+/g, " ").toLowerCase();
+    expect(plain(typography[style]?.["fontFamily"])).toBe(plain(tokens[token]));
   });
 
   it("uses the body line height from styles.css", () => {
@@ -186,6 +203,7 @@ describe("DESIGN.md token references", () => {
 describe("DESIGN.md sections", () => {
   it.each([
     "Overview",
+    "Direction",
     "Colors",
     "Typography",
     "Layout",
@@ -198,6 +216,24 @@ describe("DESIGN.md sections", () => {
     "Known Gaps",
   ])("has a %s section", (heading) => {
     expect(body.split("\n")).toContain(`## ${heading}`);
+  });
+
+  it("records the owner's ten picks, and names the issue that builds each one still to come (#154)", () => {
+    const section = body.slice(body.indexOf("## Direction"));
+    const rows = section
+      .split("\n")
+      .filter((line) => /^\| (?:[1-9]|10) \|/.test(line));
+
+    expect(rows).toHaveLength(10);
+    for (const issue of ["#156", "#157", "#158", "#159", "#160"]) {
+      expect(section).toContain(`built in ${issue}`);
+    }
+  });
+
+  it("no longer says what the picks replaced: system font only, no shadow, no picture, no motion", () => {
+    expect(body).not.toMatch(
+      /no web fonts|There are no shadows|no illustration and no animation|There is no animation or transition|^None\. No gradients/im,
+    );
   });
 
   it("documents a light theme only (UI-001)", () => {
