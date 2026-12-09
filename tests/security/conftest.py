@@ -63,19 +63,19 @@ def world(database_url: str, signer: Signer, clerk: Signer) -> Iterator[World]:
     app = create_app(
         database=Database(database_url),
         token_verifier=IssuerVerifiers(
-            {
-                ISSUER: TokenVerifier(
+            [
+                TokenVerifier(
                     issuer=ISSUER,
                     audience=AUDIENCE,
                     keys=StaticKeySource([signer.jwk()]),
                 ),
-                CLERK_ISSUER: ClerkTokenVerifier(
+                ClerkTokenVerifier(
                     issuer=CLERK_ISSUER,
                     authorized_parties=(CLERK_PARTY,),
                     required_feature=CLERK_FEATURE,
                     keys=StaticKeySource([clerk.jwk()]),
                 ),
-            }
+            ]
         ),
         # Generous, so that only the rate-limit tests ever meet the limit.
         rate_limits=RateLimits(per_account=100_000, per_device=100_000),

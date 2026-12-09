@@ -14,7 +14,7 @@ from warmly.api.ports import DeviceStore, EnrollmentStore, RecoveryStore, SyncSt
 from warmly.api.rate_limit import RateLimiter, RateLimits, RequestCounters
 from warmly.auth.clerk import ClerkTokenVerifier
 from warmly.auth.device import DeviceVerifier
-from warmly.auth.issuers import IssuerVerifiers
+from warmly.auth.issuers import IssuerVerifier, IssuerVerifiers
 from warmly.auth.keys import remote_key_source
 from warmly.auth.verifier import AccessTokenVerifier, TokenVerifier
 from warmly.config import Settings, load_settings
@@ -53,23 +53,26 @@ def _verifier_from(settings: Settings) -> AccessTokenVerifier:
     """Build the verifier for the configured issuers.
 
     Supabase Auth is always trusted; the Creekmasons Clerk instance only when
-    it is configured (ADR-0018). A token naming any other issuer is refused
-    before any key is fetched. No key is fetched here; that happens when the
-    first token for each issuer arrives.
+    it is configured (ADR-0018). A token goes to the issuer that publishes
+    its key ID, and a key ID that both issuers publish, or neither, is
+    refused. No key is fetched here; that happens when the first token
+    arrives.
     """
-    verifiers: dict[str, AccessTokenVerifier] = {
-        settings.auth_issuer: TokenVerifier(
+    verifiers: list[IssuerVerifier] = [
+        TokenVerifier(
             issuer=settings.auth_issuer,
             audience=settings.auth_audience,
             keys=remote_key_source(settings.auth_jwks_url),
         )
-    }
+    ]
     if settings.clerk is not None:
-        verifiers[settings.clerk.issuer] = ClerkTokenVerifier(
-            issuer=settings.clerk.issuer,
-            authorized_parties=settings.clerk.authorized_parties,
-            required_feature=settings.clerk.required_feature,
-            keys=remote_key_source(settings.clerk.jwks_url),
+        verifiers.append(
+            ClerkTokenVerifier(
+                issuer=settings.clerk.issuer,
+                authorized_parties=settings.clerk.authorized_parties,
+                required_feature=settings.clerk.required_feature,
+                keys=remote_key_source(settings.clerk.jwks_url),
+            )
         )
     return IssuerVerifiers(verifiers)
 

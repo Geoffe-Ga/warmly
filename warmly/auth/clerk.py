@@ -122,6 +122,11 @@ class ClerkTokenVerifier:
         self._plan_feature = _USER_SCOPE + required_feature
         self._keys = keys
 
+    @property
+    def keys(self) -> KeySource:
+        """Return the keys this verifier checks signatures with."""
+        return self._keys
+
     def _check_session(self, claims: dict[str, object]) -> str:
         """Refuse anything but a finished, first-hand sign-in from a known origin.
 
