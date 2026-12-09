@@ -34,6 +34,7 @@ describe("route table", () => {
       "verify-email",
       "recovery-key",
       "sign-in",
+      "sign-in-creekmasons",
       "reset-password",
       "new-password",
       "recover",
@@ -43,6 +44,7 @@ describe("route table", () => {
       "locked",
       "help",
       "privacy",
+      "workshop-plan",
     ]);
   });
 

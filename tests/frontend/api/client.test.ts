@@ -311,3 +311,88 @@ describe("the API client explains a refusal without repeating the server's text"
     },
   );
 });
+
+describe("the API client and the Workshop plan (ADR-0018)", () => {
+  const PLAN_REQUIRED = {
+    type: "about:blank",
+    title: "Forbidden",
+    status: 403,
+    code: "billing.plan_required",
+  };
+
+  it("reports a plan that does not include Warmly once, and says so with a code", async () => {
+    const reported: string[] = [];
+    const client = new ApiClient(
+      "",
+      server(() => json(403, PLAN_REQUIRED)).fetch,
+      () => NOW,
+      () => undefined,
+      () => {
+        reported.push("plan");
+      },
+    );
+
+    await expect(
+      client.send(SESSION, {
+        method: "GET",
+        path: "/v1/sync/changes",
+        signedBy: undefined,
+      }),
+    ).rejects.toMatchObject({ code: "plan_required" });
+    expect(reported).toEqual(["plan"]);
+  });
+
+  it("leaves any other 403 to the caller, body unread", async () => {
+    const reported: string[] = [];
+    const client = new ApiClient(
+      "",
+      server(() =>
+        json(403, { status: 403, code: "auth.reauthentication_required" }),
+      ).fetch,
+      () => NOW,
+      () => undefined,
+      () => {
+        reported.push("plan");
+      },
+    );
+
+    const response = await client.send(SESSION, {
+      method: "POST",
+      path: "/v1/devices/x/revoke",
+      signedBy: undefined,
+    });
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "auth.reauthentication_required",
+    });
+    expect(reported).toEqual([]);
+  });
+
+  it("leaves a 403 with no readable body to the caller", async () => {
+    const client = new ApiClient(
+      "",
+      server(() => new Response("nope", { status: 403 })).fetch,
+      () => NOW,
+    );
+    const response = await client.send(SESSION, {
+      method: "GET",
+      path: "/v1/devices",
+      signedBy: undefined,
+    });
+    expect(response.status).toBe(403);
+  });
+
+  it("sends nothing without a token: the session could not reach its provider", async () => {
+    const api = server(() => json(200, {}));
+    const client = new ApiClient("", api.fetch, () => NOW);
+
+    await expect(
+      client.send(
+        { userId: SESSION.userId, accessToken: "" },
+        { method: "GET", path: "/v1/devices", signedBy: undefined },
+      ),
+    ).rejects.toMatchObject({ code: "offline" });
+    expect(api.calls).toEqual([]);
+  });
+});

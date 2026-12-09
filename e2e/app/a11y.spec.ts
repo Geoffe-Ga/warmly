@@ -19,7 +19,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { ROUTES, pathFor, type RouteId } from "../../src/app/routes";
 import { expect, test, type Page } from "../fixtures/test";
 
-import { onboard, openInApp, openMenu, unlockThisDevice } from "./account";
+import {
+  onboard,
+  onboardWithCreekmasons,
+  openInApp,
+  openMenu,
+  unlockThisDevice,
+} from "./account";
 import { parkStoredVersion } from "./conflict";
 
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -223,6 +229,8 @@ const PLAN: readonly Swept[] = [
   sweeping("card", "content", "suggested wordings"),
   sweeping("sync-conflicts", "conflict", "an entry changed in two places"),
   sweeping("journal-entry", "conflict", "an entry with two versions"),
+  sweeping("home", "error", "a plan that leaves Warmly out"),
+  sweeping("workshop-plan", "error", "a plan that leaves Warmly out"),
 ];
 
 /** Check a screen, and note that the plan's entry for it was carried out. */
@@ -370,6 +378,30 @@ test.describe("the sweep (UI-001 to UI-008, AC-23)", () => {
       page.getByRole("navigation", { name: "Secondary" }),
     ).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Menu" })).toBeFocused();
+  });
+
+  test("a Creekmasons account whose plan leaves Warmly out", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("warmly.fake.creekmasons.no-plan", "1");
+    });
+    await onboardWithCreekmasons(page);
+    await expect(page.locator(".plan-notice")).toContainText(
+      "plan doesn't include Warmly",
+    );
+    await sweep(page, "home", "error", "a plan that leaves Warmly out");
+
+    await page.getByRole("link", { name: "What this means" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Your plan doesn't include Warmly",
+    );
+    await sweep(
+      page,
+      "workshop-plan",
+      "error",
+      "a plan that leaves Warmly out",
+    );
   });
 
   test("with no connection, unlocked and locked", async ({ page, context }) => {

@@ -487,7 +487,8 @@ textarea.field__control {
 /* Update notice: a new version is ready, with the button that switches */
 
 .update-notice,
-.removed-notice {
+.removed-notice,
+.plan-notice {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -501,13 +502,15 @@ textarea.field__control {
 }
 
 .update-notice p,
-.removed-notice p {
+.removed-notice p,
+.plan-notice p {
   margin: 0;
 }
 
 /* Nothing waiting: the live region stays in the page, out of sight. */
 .update-notice:has(p:empty),
-.removed-notice:has(p:empty) {
+.removed-notice:has(p:empty),
+.plan-notice:has(p:empty) {
   display: none;
 }
 

@@ -108,6 +108,10 @@ export default defineConfig(({ mode }) => {
             "icon-*.png",
             "apple-touch-icon.png",
           ],
+          // Clerk's SDK (ADR-0018) is fetched only by someone who signs in
+          // with Creekmasons, and that needs a connection anyway. Caching it
+          // would put it in every first visit's download.
+          globIgnores: ["**/clerk-browser-*.js"],
           navigateFallback: "index.html",
           runtimeCaching: [],
         },

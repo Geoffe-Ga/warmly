@@ -10,7 +10,11 @@ import {
   ApiRecoveryEnvelopeStore,
   type RecoveryEnvelopeStore,
 } from "../api/recovery-envelope-store";
+import { createPlanSignal, type PlanSignal } from "../api/plan-signal";
 import { UnavailableAuthClient, type AuthClient } from "../auth/auth-client";
+import { CombinedAuthClient } from "../auth/combined-auth-client";
+import { CreekmasonsAccount } from "../auth/creekmasons-account";
+import { readCreekmasonsConfig } from "../auth/creekmasons-config";
 import {
   createSupabaseAuthClient,
   readSupabaseAuthConfig,
@@ -60,6 +64,11 @@ import {
   type SyncTransport,
 } from "../sync/transport";
 import { FakeAuthClient } from "../testing/fake-auth-client";
+import {
+  FAKE_NO_PLAN_KEY,
+  createFakeCreekmasons,
+  fakePlanGate,
+} from "../testing/fake-creekmasons";
 import { FakeDeviceRegistry } from "../testing/fake-device-registry";
 import { FakePairingRelay } from "../testing/fake-pairing-relay";
 import { FakeRecoveryEnvelopeStore } from "../testing/fake-recovery-envelope-store";
@@ -80,6 +89,13 @@ import { appUpdates, type AppUpdates } from "./updates";
 /** Everything a screen may use to act on the account. */
 export interface Services {
   readonly auth: AuthClient;
+  /**
+   * Signing in with a Creekmasons account (ADR-0018), or `undefined` in a
+   * build where it is off.
+   */
+  readonly creekmasons: CreekmasonsAccount | undefined;
+  /** Whether the server refused the account's plan (ADR-0018). */
+  readonly plan: PlanSignal;
   readonly vault: KeyVault;
   /** The account's own devices, for Manage Devices. */
   readonly devices: DeviceDirectory;
@@ -147,6 +163,76 @@ export function createAuthClient(
   return makeDouble === undefined ? new UnavailableAuthClient() : makeDouble();
 }
 
+/**
+ * Choose how a build signs in with Creekmasons (ADR-0018), following the
+ * same rules as {@link createAuthClient}: the `e2e` build always gets the
+ * double; a build configured with a Clerk instance gets the real account,
+ * whose SDK is loaded only when someone uses it; otherwise the double where
+ * there is one, and nothing where there is not.
+ *
+ * @param env - The build-time variables, including `MODE`.
+ * @param makeDouble - Builds the double. Production builds pass nothing.
+ * @returns The account, or `undefined` when Creekmasons is off.
+ */
+export function createCreekmasons(
+  env: Readonly<Record<string, unknown>>,
+  makeDouble?: () => CreekmasonsAccount,
+): CreekmasonsAccount | undefined {
+  if (makeDouble !== undefined && env["MODE"] === "e2e") {
+    return makeDouble();
+  }
+  const config = readCreekmasonsConfig(env);
+  if (config === undefined) {
+    return makeDouble?.();
+  }
+  return new CreekmasonsAccount({
+    config,
+    loadBrowser: async () => {
+      // A separate file, fetched only now: see ADR-0018 on the budget.
+      const { loadClerkBrowser } = await import("../auth/clerk-browser");
+      return loadClerkBrowser(config.publishableKey);
+    },
+    storage: localStorage,
+    location: window.location,
+  });
+}
+
+/**
+ * Put Warmly's own accounts and Creekmasons behind one client, when
+ * Creekmasons is on.
+ *
+ * @param own - Warmly's own accounts.
+ * @param creekmasons - The Creekmasons account, if it is on.
+ * @returns The client the app uses.
+ */
+export function withCreekmasons(
+  own: AuthClient,
+  creekmasons: CreekmasonsAccount | undefined,
+): AuthClient {
+  return creekmasons === undefined
+    ? own
+    : new CombinedAuthClient(own, creekmasons);
+}
+
+/**
+ * A sync that gets through means the plan includes Warmly again, so the
+ * app stops saying it does not.
+ *
+ * @param sync - The sync engine.
+ * @param plan - The plan signal to clear.
+ * @returns A function that stops watching.
+ */
+export function clearPlanWhenSynced(
+  sync: Pick<SyncControl, "state" | "subscribe">,
+  plan: PlanSignal,
+): () => void {
+  return sync.subscribe(() => {
+    if (sync.state().status === "synced") {
+      plan.clear();
+    }
+  });
+}
+
 /** The in-memory stand-ins for the Warmly API and this device's storage. */
 export interface KeyServiceDoubles {
   readonly envelopes: RecoveryEnvelopeStore;
@@ -188,6 +274,8 @@ export interface KeyServices {
  *   revoked, or when the device revokes itself.
  * @param onUnlock - Called each time the vault is unlocked, with the root
  *   key and the account it belongs to. It must not throw.
+ * @param onPlanRequired - Called when the server refuses a Creekmasons
+ *   account whose plan leaves Warmly out (ADR-0018).
  * @returns The key vault and the device directory.
  */
 export function createKeyServices(
@@ -196,16 +284,18 @@ export function createKeyServices(
   doubles?: KeyServiceDoubles,
   onDeviceRevoked: () => void = () => undefined,
   onUnlock: OnUnlock = () => undefined,
+  onPlanRequired: () => void = () => undefined,
 ): KeyServices {
   if (doubles !== undefined) {
     return assemble(auth, doubles, onDeviceRevoked, onUnlock);
   }
   const apiOrigin = env["VITE_API_ORIGIN"];
-  // Both must be configured. Without the API's origin the vault would send
-  // requests to the static host, so the app says keys are unavailable
-  // instead of failing in a confusing way later.
+  // A way to sign in and the API must both be configured. Without the API's
+  // origin the vault would send requests to the static host, so the app
+  // says keys are unavailable instead of failing in a confusing way later.
   if (
-    readSupabaseAuthConfig(env) === undefined ||
+    (readSupabaseAuthConfig(env) === undefined &&
+      readCreekmasonsConfig(env) === undefined) ||
     typeof apiOrigin !== "string" ||
     apiOrigin === ""
   ) {
@@ -222,6 +312,7 @@ export function createKeyServices(
     (input, init) => fetch(input, init),
     () => Date.now(),
     onDeviceRevoked,
+    onPlanRequired,
   );
   const identities = new IndexedDbDeviceIdentityStore();
   return assemble(
@@ -352,11 +443,21 @@ export function createServices(): Services {
       : recordsDatabaseName(owner);
   const records = new EncryptedRecordStore(databaseName, browserTabChannel);
   const invalidation = new Invalidator(records, DEPENDENCY_RULES);
-  const auth = createAuthClient(
+  const plan = createPlanSignal();
+  const creekmasons = createCreekmasons(
     import.meta.env,
     import.meta.env.MODE !== "production"
-      ? () => new FakeAuthClient()
+      ? () => createFakeCreekmasons(sessionStorage, window.location)
       : undefined,
+  );
+  const auth = withCreekmasons(
+    createAuthClient(
+      import.meta.env,
+      import.meta.env.MODE !== "production"
+        ? () => new FakeAuthClient()
+        : undefined,
+    ),
+    creekmasons,
   );
   const { syncTransport, ...keys } = createKeyServices(
     import.meta.env,
@@ -373,14 +474,21 @@ export function createServices(): Services {
           ),
           relay: new FakePairingRelay(),
           // A server that lives only in this page: the real protocol with
-          // nothing leaving the browser.
-          sync: new MemoryServer().transportFor(async () => {
-            const session = await auth.currentSession();
-            if (session === undefined) {
-              throw new SyncUnavailableError();
-            }
-            return session.userId;
-          }),
+          // nothing leaving the browser. It refuses a Creekmasons account
+          // whose plan was taken away, as the API does.
+          sync: fakePlanGate(
+            new MemoryServer().transportFor(async () => {
+              const session = await auth.currentSession();
+              if (session === undefined) {
+                throw new SyncUnavailableError();
+              }
+              return session.userId;
+            }),
+            () =>
+              creekmasons?.active() === true &&
+              localStorage.getItem(FAKE_NO_PLAN_KEY) === "1",
+            plan.report,
+          ),
         }
       : undefined,
     revocation.report,
@@ -392,6 +500,7 @@ export function createServices(): Services {
       syncLock = `warmly-sync:${databaseName(owner)}`;
       sync.start();
     },
+    plan.report,
   );
   // One tab at a time syncs a local database (ADR-0006). Each account has
   // its own database, so each has its own lock.
@@ -405,8 +514,11 @@ export function createServices(): Services {
       tabExclusive((navigator as Partial<Navigator>).locks, () => syncLock),
     ),
   );
+  clearPlanWhenSynced(sync, plan);
   return {
     auth,
+    creekmasons,
+    plan,
     ...keys,
     revocation,
     records,
