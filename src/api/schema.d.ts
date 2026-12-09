@@ -105,8 +105,10 @@ export interface paths {
      * @description Revoke a device so that nothing it sends is accepted again.
      *
      *     The request must be signed by one of the account's devices, and the
-     *     session must show that the password was entered in the last few minutes:
-     *     someone who picks up an unlocked device cannot revoke the owner's others.
+     *     session must show that the first factor (for Warmly's own accounts, the
+     *     password) was entered in the last few minutes: someone who picks up an
+     *     unlocked device cannot revoke the owner's others. It never needs a
+     *     Workshop plan.
      *     A device may revoke itself. A revoked device ID can never be used again.
      *
      *     Args:
@@ -119,7 +121,7 @@ export interface paths {
      *         The device with ``revoked_at`` set.
      *
      *     Raises:
-     *         ProblemError: 403 if the password was not entered recently; 404 if
+     *         ProblemError: 403 if the first factor was not entered recently; 404 if
      *             the device is not one of the caller's, whether or not it exists
      *             on another account.
      */
@@ -1084,6 +1086,15 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
       /** @description The device ID is already registered, or the account has not created its keys yet */
       409: {
         headers: {
@@ -1148,6 +1159,15 @@ export interface operations {
       };
       /** @description Missing or unacceptable access token, or a request not signed by one of the account's devices */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      403: {
         headers: {
           [name: string]: unknown;
         };
@@ -1300,6 +1320,15 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
       /** @description Invalid request */
       422: {
         headers: {
@@ -1349,6 +1378,15 @@ export interface operations {
       };
       /** @description Missing or unacceptable access token, or a request not signed by one of the account's devices */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      403: {
         headers: {
           [name: string]: unknown;
         };
@@ -1423,6 +1461,15 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
       /** @description No such pairing request on this account */
       404: {
         headers: {
@@ -1487,6 +1534,15 @@ export interface operations {
       };
       /** @description Missing or unacceptable access token, or a request not signed by one of the account's devices */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      403: {
         headers: {
           [name: string]: unknown;
         };
@@ -1570,6 +1626,15 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
       /** @description No such pairing request on this account */
       404: {
         headers: {
@@ -1634,6 +1699,15 @@ export interface operations {
       };
       /** @description Missing or unacceptable access token, or a request not signed by one of the account's devices */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      403: {
         headers: {
           [name: string]: unknown;
         };
@@ -1717,6 +1791,15 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
       /** @description No such pairing request on this account */
       404: {
         headers: {
@@ -1790,6 +1873,15 @@ export interface operations {
       };
       /** @description Missing or unacceptable access token, or a request not signed by one of the account's devices */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      403: {
         headers: {
           [name: string]: unknown;
         };
@@ -1920,6 +2012,15 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
       /** @description The account has no recovery envelope */
       404: {
         headers: {
@@ -1982,6 +2083,15 @@ export interface operations {
       };
       /** @description Missing or unacceptable access token, or a request not signed by one of the account's devices */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      403: {
         headers: {
           [name: string]: unknown;
         };
@@ -2053,6 +2163,15 @@ export interface operations {
       };
       /** @description Missing or unacceptable access token, or a request not signed by one of the account's devices */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      403: {
         headers: {
           [name: string]: unknown;
         };
@@ -2134,6 +2253,15 @@ export interface operations {
       };
       /** @description Missing or unacceptable access token, or a request not signed by one of the account's devices */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      403: {
         headers: {
           [name: string]: unknown;
         };

@@ -235,10 +235,13 @@ def test_a_given_verifier_is_used_with_a_database_built_from_settings(
 
 def test_the_default_verifier_refuses_a_token_it_cannot_check() -> None:
     """With no provider reachable, the built-in verifier fails closed."""
-    settings = load_settings({"WARMLY_AUTH_ISSUER": "http://127.0.0.1:9/auth/v1"})
+    unreachable = "http://127.0.0.1:9/auth/v1"
+    settings = load_settings({"WARMLY_AUTH_ISSUER": unreachable})
     app = create_app(settings, database=FakeDatabase())
 
-    response = TestClient(app).get("/v1/devices", headers=_bearer(Signer().token()))
+    response = TestClient(app).get(
+        "/v1/devices", headers=_bearer(Signer().token(iss=unreachable))
+    )
 
     assert response.status_code == 503
     assert response.json()["code"] == "auth.unavailable"
@@ -250,6 +253,17 @@ class _NoKeys:
     async def key_for(self, key_id: str) -> None:
         """Fail as the real source does when nothing is cached."""
         raise KeysUnavailableError
+
+
+def test_a_token_from_an_issuer_that_is_not_configured_fetches_no_keys() -> None:
+    """Naming an unknown issuer is refused at once, never sent to a key set."""
+    settings = load_settings({"WARMLY_AUTH_ISSUER": "http://127.0.0.1:9/auth/v1"})
+    app = create_app(settings, database=FakeDatabase())
+
+    response = TestClient(app).get("/v1/devices", headers=_bearer(Signer().token()))
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "auth.invalid_token"
 
 
 def test_unreachable_signing_keys_are_a_503_not_a_401(signer: Signer) -> None:

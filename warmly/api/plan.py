@@ -1,0 +1,44 @@
+"""The Workshop plan a Creekmasons account needs to use Warmly (ADR-0018).
+
+Clerk Billing lists an account's features in its session token. A route that
+depends on :func:`require_plan` refuses a Creekmasons account whose token does
+not hold the feature. Warmly's own accounts are never refused here.
+
+The answer is ``403`` with the code ``billing.plan_required``, not ``402``:
+RFC 9110 keeps 402 for future use and gives it no meaning clients can rely
+on, while 403 says exactly this: the caller is known and is not allowed to do
+this. It is not a ``401``, so the client keeps its session.
+"""
+
+from http import HTTPStatus
+from typing import Any
+
+from warmly.api.errors import ProblemError
+from warmly.auth.dependency import CurrentOwner
+from warmly.schemas.problem import Problem
+
+PLAN_REQUIRED_CODE = "billing.plan_required"
+
+# The OpenAPI entry for every route that needs the plan.
+PLAN_REQUIRED_RESPONSES: dict[int | str, dict[str, Any]] = {
+    403: {
+        "model": Problem,
+        "description": (
+            "billing.plan_required: the Creekmasons account has no active "
+            "Workshop plan that includes Warmly"
+        ),
+    }
+}
+
+
+async def require_plan(owner: CurrentOwner) -> None:
+    """Refuse an account without the plan that includes Warmly.
+
+    Args:
+        owner: The verified account.
+
+    Raises:
+        ProblemError: 403 ``billing.plan_required`` if the account lacks it.
+    """
+    if not owner.has_plan:
+        raise ProblemError(HTTPStatus.FORBIDDEN, PLAN_REQUIRED_CODE)

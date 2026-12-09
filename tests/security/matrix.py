@@ -218,6 +218,19 @@ ATTACKS: tuple[Attack, ...] = (
         "B's token with a request signed by A's device.",
         needs_signed_route=True,
     ),
+    Attack(
+        "a Creekmasons token naming the other account",
+        "A Creekmasons session token, signed by the trusted Clerk instance,"
+        " whose subject is A's account ID. A Creekmasons owner is derived from"
+        " the issuer and a Clerk user ID, never taken from the subject"
+        " (ADR-0018).",
+    ),
+    Attack(
+        "a token signed for the other issuer",
+        "B's token signed with the Supabase Auth key but naming the Creekmasons"
+        " issuer, with A's account ID as its subject. Each issuer's tokens are"
+        " checked only against that issuer's own keys.",
+    ),
 )
 
 # The one place where "not yours" and "does not exist" differ, and why that

@@ -4,8 +4,9 @@ Every check fails closed. The reason a token was refused is never sent to the
 caller in any more detail than a short, fixed code.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, Protocol
 from uuid import UUID
 
 import jwt
@@ -50,12 +51,25 @@ class Owner:
     """The account a request acts for, taken from a verified token."""
 
     id: UUID
-    # When the password was last entered for this session, in seconds since
-    # the epoch, or ``None`` if the token does not say.
-    password_entered_at: int | None = None
+    # When the person last proved their first factor (for Supabase Auth, the
+    # password) for this session, in seconds since the epoch, or ``None`` if
+    # the token does not say. Every issuer fills it the same way, so one
+    # rule judges a recent sign-in (``warmly.api.devices``, ADR-0018).
+    first_factor_at: int | None = None
+    # Whether the account may use the routes that need a Workshop plan.
+    # Only a Creekmasons (Clerk) account can lack one; Warmly's own accounts
+    # are invite-only and never gated (ADR-0018).
+    has_plan: bool = True
 
 
-def _invalid() -> AuthenticationError:
+class AccessTokenVerifier(Protocol):
+    """Anything that turns a bearer token into the request's owner."""
+
+    async def verify(self, token: str) -> Owner:
+        """Return the owner a token names, or raise ``AuthenticationError``."""
+
+
+def invalid_token() -> AuthenticationError:
     """Build the one failure used for every unacceptable token."""
     return AuthenticationError(INVALID_TOKEN)
 
@@ -100,8 +114,64 @@ def _email_is_verified(claims: dict[str, object]) -> bool:
     return isinstance(metadata, dict) and metadata.get("email_verified") is True
 
 
+async def verified_claims(
+    token: str,
+    keys: KeySource,
+    *,
+    issuer: str,
+    audience: str | None,
+    required: Sequence[str],
+) -> dict[str, object]:
+    """Check a token's size, algorithm, key, signature and standard claims.
+
+    Shared by every issuer, so none can skip a step: an asymmetric algorithm
+    only, a key ID the issuer publishes, a valid signature, the exact issuer,
+    the audience if one is expected (and none if not), and ``exp``, ``iat``
+    and ``nbf`` with the same leeway.
+
+    Args:
+        token: The compact JWT.
+        keys: Where the issuer's verification keys come from.
+        issuer: The exact ``iss`` the token must carry.
+        audience: The ``aud`` it must include, or ``None`` if it must have none.
+        required: Claims that must be present.
+
+    Returns:
+        The verified claims.
+
+    Raises:
+        AuthenticationError: If anything about the token is unacceptable.
+        KeysUnavailableError: If the signing keys cannot be fetched.
+    """
+    if len(token) > MAX_TOKEN_LENGTH:
+        raise invalid_token()
+    try:
+        header = jwt.get_unverified_header(token)
+    except PyJWTError:
+        raise invalid_token() from None
+    key_id = header.get("kid")
+    if header.get("alg") not in ALLOWED_ALGORITHMS or not isinstance(key_id, str):
+        raise invalid_token()
+    key = await keys.key_for(key_id)
+    if key is None:
+        raise invalid_token()
+    try:
+        claims: dict[str, object] = jwt.decode(
+            token,
+            key=key,
+            algorithms=list(ALLOWED_ALGORITHMS),
+            audience=audience,
+            issuer=issuer,
+            leeway=LEEWAY_SECONDS,
+            options={"require": list(required)},
+        )
+    except PyJWTError:
+        raise invalid_token() from None
+    return claims
+
+
 class TokenVerifier:
-    """Checks access tokens from one issuer for one audience."""
+    """Checks Supabase Auth access tokens from one issuer for one audience."""
 
     def __init__(self, *, issuer: str, audience: str, keys: KeySource) -> None:
         """Create the verifier.
@@ -114,38 +184,6 @@ class TokenVerifier:
         self._issuer = issuer
         self._audience = audience
         self._keys = keys
-
-    async def _claims(self, token: str) -> dict[str, object]:
-        """Check the signature and the standard claims, and return the claims.
-
-        Raises:
-            AuthenticationError: If anything about the token is unacceptable.
-        """
-        if len(token) > MAX_TOKEN_LENGTH:
-            raise _invalid()
-        try:
-            header = jwt.get_unverified_header(token)
-        except PyJWTError:
-            raise _invalid() from None
-        key_id = header.get("kid")
-        if header.get("alg") not in ALLOWED_ALGORITHMS or not isinstance(key_id, str):
-            raise _invalid()
-        key = await self._keys.key_for(key_id)
-        if key is None:
-            raise _invalid()
-        try:
-            claims: dict[str, object] = jwt.decode(
-                token,
-                key=key,
-                algorithms=list(ALLOWED_ALGORITHMS),
-                audience=self._audience,
-                issuer=self._issuer,
-                leeway=LEEWAY_SECONDS,
-                options={"require": list(_REQUIRED_CLAIMS)},
-            )
-        except PyJWTError:
-            raise _invalid() from None
-        return claims
 
     async def verify(self, token: str) -> Owner:
         """Verify a token and return the account it belongs to.
@@ -162,13 +200,19 @@ class TokenVerifier:
                 not for a signed-in user, or the email is not verified.
             KeysUnavailableError: If the signing keys cannot be fetched.
         """
-        claims = await self._claims(token)
+        claims = await verified_claims(
+            token,
+            self._keys,
+            issuer=self._issuer,
+            audience=self._audience,
+            required=_REQUIRED_CLAIMS,
+        )
         if claims.get("role") != _SIGNED_IN_ROLE or claims.get("is_anonymous") is True:
-            raise _invalid()
+            raise invalid_token()
         try:
             owner_id = UUID(str(claims["sub"]))
         except ValueError:
-            raise _invalid() from None
+            raise invalid_token() from None
         if not _email_is_verified(claims):
             raise AuthenticationError(EMAIL_NOT_VERIFIED)
-        return Owner(id=owner_id, password_entered_at=_password_entered_at(claims))
+        return Owner(id=owner_id, first_factor_at=_password_entered_at(claims))

@@ -7,9 +7,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from warmly.auth.verifier import (
     MISSING_TOKEN,
+    AccessTokenVerifier,
     AuthenticationError,
     Owner,
-    TokenVerifier,
 )
 
 # auto_error is off so a missing token gets this API's own problem response
@@ -44,7 +44,7 @@ async def require_owner(
     """
     if credentials is None:
         raise AuthenticationError(MISSING_TOKEN)
-    verifier: TokenVerifier = request.app.state.token_verifier
+    verifier: AccessTokenVerifier = request.app.state.token_verifier
     return await verifier.verify(credentials.credentials)
 
 

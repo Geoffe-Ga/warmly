@@ -12,6 +12,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request, status
 
 from warmly.api.errors import SIGNED_IN_RESPONSES, ProblemError
+from warmly.api.plan import PLAN_REQUIRED_RESPONSES, require_plan
 from warmly.api.ports import DeviceStore, RecoveryStore
 from warmly.auth.dependency import CurrentOwner
 from warmly.auth.device import (
@@ -91,11 +92,17 @@ async def list_devices(caller: CurrentCaller, devices: Devices) -> DeviceList:
     return DeviceList(devices=await devices.list(caller.owner.id, caller.device_id))
 
 
+# Registering and renaming need a Workshop plan; listing and revoking never
+# do (ADR-0018).
+_PLAN = [Depends(require_plan)]
+
+
 @router.post(
     "",
     status_code=status.HTTP_201_CREATED,
     summary="Register the calling device",
-    responses=_CONFLICT,
+    responses=_CONFLICT | PLAN_REQUIRED_RESPONSES,
+    dependencies=_PLAN,
 )
 async def register_device(
     request: RegisterDeviceRequest,
@@ -152,7 +159,12 @@ async def register_device(
     return device
 
 
-@router.patch("/{device_id}", summary="Rename a device", responses=_NOT_FOUND)
+@router.patch(
+    "/{device_id}",
+    summary="Rename a device",
+    responses=_NOT_FOUND | PLAN_REQUIRED_RESPONSES,
+    dependencies=_PLAN,
+)
 async def rename_device(
     device_id: UUID,
     request: RenameDeviceRequest,
@@ -193,8 +205,10 @@ async def revoke_device(
     """Revoke a device so that nothing it sends is accepted again.
 
     The request must be signed by one of the account's devices, and the
-    session must show that the password was entered in the last few minutes:
-    someone who picks up an unlocked device cannot revoke the owner's others.
+    session must show that the first factor (for Warmly's own accounts, the
+    password) was entered in the last few minutes: someone who picks up an
+    unlocked device cannot revoke the owner's others. It never needs a
+    Workshop plan.
     A device may revoke itself. A revoked device ID can never be used again.
 
     Args:
@@ -207,12 +221,12 @@ async def revoke_device(
         The device with ``revoked_at`` set.
 
     Raises:
-        ProblemError: 403 if the password was not entered recently; 404 if
+        ProblemError: 403 if the first factor was not entered recently; 404 if
             the device is not one of the caller's, whether or not it exists
             on another account.
     """
     now: float = http_request.app.state.clock()
-    entered_at = caller.owner.password_entered_at
+    entered_at = caller.owner.first_factor_at
     if (
         entered_at is None
         or not -LEEWAY_SECONDS <= now - entered_at <= REAUTHENTICATION_SECONDS
