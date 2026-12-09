@@ -8,6 +8,7 @@ import {
   securityHeaders,
   type ConnectSources,
 } from "./config/security-headers.ts";
+import { hostFilesPlugin } from "./deploy/pages/host-files.ts";
 
 // Design references from the PRD (UI-001). These are brand colours, not
 // guaranteed-accessible text colours; text contrast is handled in CSS tokens.
@@ -51,6 +52,9 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       cspMetaPlugin(connectSources),
+      // Cloudflare Pages' `_headers` and `_routes.json`, production builds
+      // only (ADR-0011). The headers are these very ones, never a copy.
+      hostFilesPlugin(securityHeaders(connectSources)),
       VitePWA({
         // "prompt" rather than "autoUpdate": the PRD requires a non-destructive
         // upgrade path for mixed frontend versions and offline clients, so the
@@ -126,7 +130,7 @@ export default defineConfig(({ mode }) => {
       css: true,
       coverage: {
         provider: "v8",
-        include: ["src/**/*.{ts,tsx}", "config/**/*.ts"],
+        include: ["src/**/*.{ts,tsx}", "config/**/*.ts", "deploy/**/*.ts"],
         // main.tsx is the browser bootstrap (DOM lookup + SW registration) and is
         // exercised by the Playwright E2E suite instead of unit tests.
         exclude: ["src/**/*.d.ts", "src/main.tsx"],
