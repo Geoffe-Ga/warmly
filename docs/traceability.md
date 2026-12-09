@@ -337,6 +337,11 @@ Automated accessibility checks pass on home, journal, Reflect, collections, teac
 Production CI fails closed on security regression; health failure automatically reverts compatible code; incompatible rollback halts and preserves data.
 
 - Backend (pytest):
+  - `tests/deploy/test_artefact.py`
+  - `tests/deploy/test_pipeline.py`
+  - `tests/deploy/test_plan.py`
+  - `tests/deploy/test_release_steps.py`
+  - `tests/deploy/test_smoke.py`
   - `tests/release/test_bandit_report.py`
   - `tests/release/test_gate.py`
   - `tests/release/test_policy.py`

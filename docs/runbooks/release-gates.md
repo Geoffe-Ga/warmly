@@ -18,6 +18,11 @@ that decision safely (PRD §10; AC-24).
 are a separate, later change. When it is added, the production deploy
 must depend on the Release Gate, for the commit being deployed.
 
+The deploy pipeline ([environments runbook](environments.md)) now
+runs the same gate, for the commit it is about to deploy, before every
+production deploy. Production stays switched off until a person sets the
+repository variable `production_enabled` to `true`.
+
 ## What "fail closed" means here
 
 A gate that only looks for failures lets through anything that did not
