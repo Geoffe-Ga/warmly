@@ -126,6 +126,32 @@ describe("coming back from the account app", () => {
     expect(browser.requests[0]).toBe(true);
   });
 
+  it("runs once when asked to finish twice at the same time", async () => {
+    const { account, browser, load } = setup();
+    account.begin();
+
+    const [first, second] = await Promise.all([
+      account.finish(),
+      account.finish(),
+    ]);
+
+    expect([first, second]).toEqual([true, true]);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(browser.requests).toEqual([true]);
+    expect(account.active()).toBe(true);
+  });
+
+  it("can finish again after an attempt that could not reach Clerk", async () => {
+    const { account, browser } = setup();
+    account.begin();
+    browser.tokenError = new Error("network");
+    await expect(account.finish()).rejects.toThrow();
+
+    browser.tokenError = undefined;
+
+    await expect(account.finish()).resolves.toBe(true);
+  });
+
   it("does nothing unless this browser started a Creekmasons sign-in", async () => {
     const { account, load } = setup();
 

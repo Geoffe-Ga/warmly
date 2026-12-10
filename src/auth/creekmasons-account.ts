@@ -109,6 +109,7 @@ export class CreekmasonsAccount {
   readonly #deps: CreekmasonsDeps;
   #browser: Promise<ClerkBrowser> | undefined;
   #freshNext = false;
+  #finishing: Promise<boolean> | undefined;
 
   constructor(deps: CreekmasonsDeps) {
     this.#deps = deps;
@@ -145,7 +146,16 @@ export class CreekmasonsAccount {
    * @throws AuthError `offline` if Clerk cannot be reached; the sign-in
    *   stays pending, so it can be tried again.
    */
-  async finish(): Promise<boolean> {
+  finish(): Promise<boolean> {
+    // A return page can ask twice (a re-run effect, a double mount); both
+    // callers share one attempt, so two refusals never race to sign out.
+    this.#finishing ??= this.#finish().finally(() => {
+      this.#finishing = undefined;
+    });
+    return this.#finishing;
+  }
+
+  async #finish(): Promise<boolean> {
     if (!this.pending()) {
       return false;
     }
