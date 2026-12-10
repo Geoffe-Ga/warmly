@@ -77,6 +77,8 @@ Keys come from `<issuer>/.well-known/jwks.json`. They are cached for ten
 minutes. A token naming an unknown key triggers one fresh fetch, so key
 rotation works without a wait, but fetches are never less than 30 seconds
 apart, so a flood of made-up key IDs cannot make the API hammer the provider.
+With Creekmasons switched on, a key ID is looked up in both issuers' sets,
+each under its own 30-second floor.
 During a provider outage, keys already cached keep working for up to an
 hour, then are dropped, so a key the provider withdrew cannot stay trusted
 for the whole of a long outage. For up to 30 seconds after a successful fetch,
@@ -108,12 +110,22 @@ The Workshop at geoffe-gallinger.com has one account for all its apps, run
 on a Clerk instance. Clerk is identity only: nothing about keys or
 encryption changes.
 
-**Choosing the verifier.** `warmly/auth/issuers.py` reads the token's `iss`
-without trusting it, only to choose which verifier runs. A token naming an
-issuer that is not configured is refused (`401 auth.invalid_token`) before
-any key is fetched. Both verifiers share the same signature checks
-(`verified_claims` in `warmly/auth/verifier.py`) and the same key cache
-rules (keys from `<issuer>/.well-known/jwks.json`).
+**Choosing the verifier.** No claim is read before a signature is checked.
+`warmly/auth/issuers.py` reads only the token's header: the algorithm must
+be `RS256` or `ES256` and the key ID a string, or the token is refused
+before any key is looked up. The key ID is then looked up in each trusted
+issuer's key set, under the cache rules below, and the token goes to the
+one issuer that publishes it. A key ID that both issuers publish, or
+neither, is refused (`401 auth.invalid_token`). When one issuer's keys
+cannot be fetched, a token whose key the other issuer publishes still goes
+to the other, so one provider's outage does not lock out the other's
+accounts; a token whose key no reachable issuer publishes is a `503
+auth.unavailable`, since the API cannot tell whose it is. The chosen
+verifier checks the signature with that key and the exact `iss`, so a
+token signed by one issuer but naming the other is refused. Both verifiers
+share the same signature checks (`verified_claims` in
+`warmly/auth/verifier.py`) and the same key cache rules (keys from
+`<issuer>/.well-known/jwks.json`).
 
 **What `warmly/auth/clerk.py` checks**, on top of the signature:
 

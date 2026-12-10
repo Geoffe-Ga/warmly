@@ -185,6 +185,11 @@ class TokenVerifier:
         self._audience = audience
         self._keys = keys
 
+    @property
+    def keys(self) -> KeySource:
+        """Return the keys this verifier checks signatures with."""
+        return self._keys
+
     async def verify(self, token: str) -> Owner:
         """Verify a token and return the account it belongs to.
 

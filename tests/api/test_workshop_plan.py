@@ -23,6 +23,7 @@ from tests.api.conftest import (
     InMemorySyncStore,
 )
 from tests.auth.devices import DEVICE_ID, OTHER_DEVICE_ID, DeviceAuth, TestDevice
+from tests.auth.jwks_server import serving
 from tests.auth.tokens import (
     AUDIENCE,
     CLERK_FEATURE,
@@ -93,17 +94,17 @@ def clerk_app(
     devices.add(CLERK_OWNER, owner_device)
     devices.add(CLERK_OWNER, TestDevice(device_id=OTHER_DEVICE_ID))
     verifier = IssuerVerifiers(
-        {
-            ISSUER: TokenVerifier(
+        [
+            TokenVerifier(
                 issuer=ISSUER, audience=AUDIENCE, keys=StaticKeySource([signer.jwk()])
             ),
-            CLERK_ISSUER: ClerkTokenVerifier(
+            ClerkTokenVerifier(
                 issuer=CLERK_ISSUER,
                 authorized_parties=(CLERK_PARTY,),
                 required_feature=CLERK_FEATURE,
                 keys=StaticKeySource([CLERK.jwk()]),
             ),
-        }
+        ]
     )
     return create_app(
         database=FakeDatabase(),
@@ -214,9 +215,9 @@ def test_revoking_needs_a_first_factor_in_the_last_five_minutes(
 
     Judged when the token is issued; ``fva`` counts whole minutes.
     """
-    client = _client(clerk_app, owner_device, clock, fva=[minutes, -1])
-
-    response = client.post(f"/v1/devices/{OTHER_DEVICE_ID}/revoke")
+    response = _client(clerk_app, owner_device, clock, fva=[minutes, -1]).post(
+        f"/v1/devices/{OTHER_DEVICE_ID}/revoke"
+    )
 
     assert response.status_code == status, response.text
     if status == 403:
@@ -228,9 +229,9 @@ def test_the_window_runs_on_from_when_the_token_was_issued(
 ) -> None:
     """Five minutes at issue plus one second later is too late."""
     clock[0] += 1
-    client = _client(clerk_app, owner_device, clock, fva=[5, -1])
-
-    response = client.post(f"/v1/devices/{OTHER_DEVICE_ID}/revoke")
+    response = _client(clerk_app, owner_device, clock, fva=[5, -1]).post(
+        f"/v1/devices/{OTHER_DEVICE_ID}/revoke"
+    )
 
     assert response.json()["code"] == "auth.reauthentication_required"
 
@@ -239,9 +240,9 @@ def test_an_unverified_factor_age_cannot_revoke(
     clerk_app: FastAPI, owner_device: TestDevice
 ) -> None:
     """``-1`` means the factor was never verified, so it is never recent."""
-    client = _client(clerk_app, owner_device, fva=[-1, -1])
-
-    response = client.post(f"/v1/devices/{OTHER_DEVICE_ID}/revoke")
+    response = _client(clerk_app, owner_device, fva=[-1, -1]).post(
+        f"/v1/devices/{OTHER_DEVICE_ID}/revoke"
+    )
 
     assert response.json()["code"] == "auth.reauthentication_required"
 
@@ -259,7 +260,7 @@ def test_the_configured_api_trusts_the_clerk_issuer_and_fails_closed() -> None:
     """Built from settings, a Clerk token reaches the Clerk instance's keys.
 
     No instance is reachable here, so the answer is 503: the keys could not
-    be fetched. A token from an issuer that is not configured is a 401.
+    be fetched.
     """
     settings = load_settings(
         {
@@ -272,23 +273,51 @@ def test_the_configured_api_trusts_the_clerk_issuer_and_fails_closed() -> None:
     token = CLERK.token(iss="http://127.0.0.1:9")
 
     response = client.get("/v1/devices", headers={"Authorization": f"Bearer {token}"})
-    unknown = client.get(
-        "/v1/devices", headers={"Authorization": f"Bearer {CLERK.token()}"}
-    )
 
     assert response.status_code == 503
     assert response.json()["code"] == "auth.unavailable"
-    assert unknown.status_code == 401
+
+
+def test_the_configured_api_refuses_a_clerk_token_naming_another_instance() -> None:
+    """A key the configured instance publishes does not vouch for another.
+
+    Both issuers' key sets are really fetched, from a loopback server. The
+    token is signed with the configured instance's key but names an
+    instance that is not configured.
+    """
+    # A Clerk issuer is a bare origin, so its key set is at the root.
+    published = {"/auth/v1": [Signer().jwk()], "": [CLERK.jwk()]}
+    with serving(published) as origin:
+        settings = load_settings(
+            {
+                "WARMLY_AUTH_ISSUER": origin + "/auth/v1",
+                "WARMLY_CLERK_ISSUER": origin,
+                "WARMLY_CLERK_AUTHORIZED_PARTIES": CLERK_PARTY,
+            }
+        )
+        client = TestClient(create_app(settings, database=FakeDatabase()))
+
+        response = client.get(
+            "/v1/devices", headers={"Authorization": f"Bearer {CLERK.token()}"}
+        )
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "auth.invalid_token"
 
 
 def test_without_clerk_settings_a_clerk_token_is_refused() -> None:
-    """Unset means off: a Clerk token is never tried against any key."""
-    settings = load_settings({"WARMLY_AUTH_ISSUER": "http://127.0.0.1:9/auth/v1"})
-    client = TestClient(create_app(settings, database=FakeDatabase()))
+    """Unset means off: no key set of the instance is ever consulted.
 
-    response = client.get(
-        "/v1/devices", headers={"Authorization": f"Bearer {CLERK.token()}"}
-    )
+    The Supabase key set is really fetched, from a loopback server; it does
+    not publish the Clerk key, so the token is refused.
+    """
+    with serving({"/auth/v1": [Signer().jwk()]}) as origin:
+        settings = load_settings({"WARMLY_AUTH_ISSUER": origin + "/auth/v1"})
+        client = TestClient(create_app(settings, database=FakeDatabase()))
+
+        response = client.get(
+            "/v1/devices", headers={"Authorization": f"Bearer {CLERK.token()}"}
+        )
 
     assert response.status_code == 401
     assert response.json()["code"] == "auth.invalid_token"

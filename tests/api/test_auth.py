@@ -16,6 +16,7 @@ from tests.api.conftest import (
     InMemoryEnrollmentStore,
     InMemoryRequestCounters,
 )
+from tests.auth.jwks_server import serving
 from tests.auth.tokens import AUDIENCE, ISSUER, OTHER_OWNER_ID, OWNER_ID, Signer
 from warmly.api.errors import PROBLEM_MEDIA_TYPE
 from warmly.app import create_app
@@ -255,15 +256,44 @@ class _NoKeys:
         raise KeysUnavailableError
 
 
-def test_a_token_from_an_issuer_that_is_not_configured_fetches_no_keys() -> None:
-    """Naming an unknown issuer is refused at once, never sent to a key set."""
+@pytest.mark.parametrize(
+    "token",
+    [
+        Signer(key_id="unpublished-key").token(),
+        Signer().token(iss="https://unknown.example.test"),
+    ],
+    ids=["a key the issuer does not publish", "an issuer that is not configured"],
+)
+def test_a_token_the_configured_issuer_did_not_sign_is_refused(token: str) -> None:
+    """Built from settings, a token is judged only by the issuer's published keys.
+
+    The key set is really fetched, from a loopback server. A key it does not
+    publish, or a published key on a token naming another issuer, is a 401.
+    """
+    with serving({"/auth/v1": [Signer().jwk()]}) as origin:
+        settings = load_settings({"WARMLY_AUTH_ISSUER": origin + "/auth/v1"})
+        app = create_app(settings, database=FakeDatabase())
+
+        response = TestClient(app).get("/v1/devices", headers=_bearer(token))
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "auth.invalid_token"
+
+
+def test_a_token_naming_another_issuer_is_a_503_while_keys_are_unreachable() -> None:
+    """Which issuer signed a token is read from the keys, never from a claim.
+
+    So while the configured issuer's keys cannot be fetched, even a token
+    naming an issuer that is not configured cannot be told apart from one
+    of its own: the answer is 503, and the client keeps its session.
+    """
     settings = load_settings({"WARMLY_AUTH_ISSUER": "http://127.0.0.1:9/auth/v1"})
     app = create_app(settings, database=FakeDatabase())
 
     response = TestClient(app).get("/v1/devices", headers=_bearer(Signer().token()))
 
-    assert response.status_code == 401
-    assert response.json()["code"] == "auth.invalid_token"
+    assert response.status_code == 503
+    assert response.json()["code"] == "auth.unavailable"
 
 
 def test_unreachable_signing_keys_are_a_503_not_a_401(signer: Signer) -> None:

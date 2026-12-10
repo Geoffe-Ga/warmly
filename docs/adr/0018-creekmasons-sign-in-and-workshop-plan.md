@@ -105,10 +105,17 @@ every Clerk token is refused. An issuer without an allowlist of parties
 stops the API at startup. In production the issuer and every party must
 be https, and the issuer must not be on the same machine.
 
-A token's unverified `iss` only chooses which verifier runs
-(`warmly/auth/issuers.py`); a token naming an issuer that is not
-configured is refused before any key is fetched. The Clerk verifier then
-refuses the token unless all of these hold:
+No claim is read before a signature is checked. The verifier is chosen
+from the token's header alone (`warmly/auth/issuers.py`): its key ID is
+looked up in each trusted issuer's key set, under that set's own caching
+and refresh limits, and the token goes to the one issuer that publishes
+it. A key ID both issuers publish, or neither, is refused. If one issuer's
+keys cannot be fetched, a token whose key the other publishes still goes
+to the other; a token whose key no reachable issuer publishes is a `503
+auth.unavailable`, because the API cannot tell whose it is. That issuer's
+verifier then checks the signature with that key and the exact `iss`, so a
+token signed by one issuer but naming the other is refused. The Clerk
+verifier refuses the token unless all of these hold:
 
 | Check | Source |
 | --- | --- |
