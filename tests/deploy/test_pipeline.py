@@ -28,6 +28,9 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
 DEPLOY = WORKFLOWS / "deploy.yml"
 ENVIRONMENT = WORKFLOWS / "deploy-environment.yml"
+CI = WORKFLOWS / "ci.yml"
+MANIFEST = ROOT / "release" / "required-checks.yml"
+IMAGE_JOB = "API Image (Docker build)"
 DOCKERFILE = ROOT / "deploy" / "api" / "Dockerfile"
 FLY_SETTINGS = [
     ROOT / "deploy" / "fly" / f"{name}.toml" for name in ("development", "production")
@@ -387,3 +390,46 @@ class TestTheApiImage:
         assert service["internal_port"] == 8080
         assert service["force_https"] is True
         assert [check["path"] for check in service["checks"]] == ["/v1/health"]
+
+
+class TestTheImageIsBuiltBeforeMerge:
+    """Every pull request builds the API image, so main is never its first build."""
+
+    @pytest.fixture(scope="class")
+    def job(self) -> dict[str, Any]:
+        """The CI job that builds the image."""
+        jobs = load(CI)["jobs"]
+        found = [job for job in jobs.values() if job.get("name") == IMAGE_JOB]
+        assert len(found) == 1
+        job: dict[str, Any] = found[0]
+        return job
+
+    def test_builds_the_dockerfile_the_deploy_uses(self, job: dict[str, Any]) -> None:
+        """The check builds deploy/api/Dockerfile from the repository root."""
+        commands = " ".join(step.get("run", "") for step in steps(job))
+        assert "docker build" in commands
+        assert "-f deploy/api/Dockerfile" in commands
+
+    def test_pushes_nothing_and_reads_no_secrets(self, job: dict[str, Any]) -> None:
+        """It only builds: no registry, no token, no environment."""
+        text = yaml.safe_dump(job)
+        assert "docker push" not in text
+        assert "--push" not in text
+        assert "secrets." not in text
+        assert "environment" not in job
+
+    def test_checks_the_image_runs_as_a_plain_user(self, job: dict[str, Any]) -> None:
+        """The built image, not only the Dockerfile's text, is not root."""
+        commands = " ".join(step.get("run", "") for step in steps(job))
+        assert "Config.User" in commands
+
+    def test_pins_its_actions_by_commit(self, job: dict[str, Any]) -> None:
+        """A moved tag cannot change what runs."""
+        for step in steps(job):
+            if "uses" in step:
+                assert PINNED.match(step["uses"].split(" ")[0])
+
+    def test_is_a_required_check(self) -> None:
+        """A broken image blocks a release, as a failing test does."""
+        checks = load(MANIFEST)["checks"]
+        assert any(check["job"] == IMAGE_JOB for check in checks)

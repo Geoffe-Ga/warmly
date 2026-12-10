@@ -125,7 +125,7 @@ def test_no_required_job_can_be_skipped_or_allowed_to_fail(
     """
     found = required_jobs(manifest, workflow)
 
-    assert len(found) == 5
+    assert len(found) == 6
     assert not [key for key, job in found.items() if "if" in job]
     assert not [key for key, job in found.items() if tolerates_failure(job)]
     assert not [

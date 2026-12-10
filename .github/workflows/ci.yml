@@ -464,6 +464,33 @@ jobs:
         env:
           SEMGREP_RULES: ${{ github.workspace }}/.semgrep-rules
 
+  api-image:
+    # The deploy builds this image once from main and releases it to both
+    # environments. Building it on every pull request means main is never
+    # its first build: a stale base digest or a broken hash-locked install
+    # fails here, before merge. Build only: no registry, no secrets.
+    name: API Image (Docker build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Build the API image (no push)
+        run: docker build --pull -f deploy/api/Dockerfile -t warmly-api:ci .
+
+      - name: Check the image runs as a plain user
+        run: |
+          user="$(docker image inspect --format '{{.Config.User}}' warmly-api:ci)"
+          echo "Image user: ${user:-<none>}"
+          case "$user" in
+            ""|root|0|0:*|root:*) echo "::error::The API image runs as root"; exit 1 ;;
+          esac
+
   release-gate:
     # The one answer to "may this commit be released?" (PRD §10; AC-24).
     # It runs whatever happened to the jobs before it, reads their results
@@ -473,7 +500,7 @@ jobs:
     # change, and it must depend on this job.
     name: Release Gate
     runs-on: ubuntu-latest
-    needs: [quality, frontend, e2e, secret-scan, sast]
+    needs: [quality, frontend, e2e, secret-scan, sast, api-image]
     if: ${{ always() }}
     timeout-minutes: 10
     permissions:

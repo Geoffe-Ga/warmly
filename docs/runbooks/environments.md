@@ -40,7 +40,22 @@ from the Actions tab (**Deploy → Run workflow**, on `main`).
 4. **Release Gate** for the same commit (only if production is on).
 5. **Production**: the same steps as development.
 6. **Rollback or halt**: if a production step fails, the run fails and
-   nothing more changes (automatic rollback is #64).
+   nothing more changes (automatic rollback is #64). It runs only for
+   production: a failed development deploy already stops the run before
+   the gate, so production never starts.
+
+**Migrations run before the API is released, and the two are not one
+step.** If the release fails after a migration, the database is ahead of
+the API that is still running. So every migration must work with the
+release before it: add first (a new column, table or index the old API
+ignores), switch the API over in a later release, and only then remove
+what is no longer read. Never rename or drop something the running
+release still uses in the same change. The rollback rule in #64 builds on
+this.
+
+Every pull request also builds the API image (CI job **API Image (Docker
+build)**, a required check), so the first build is never the one main
+deploys.
 
 The smoke check (`scripts/smoke.sh`) asks `/v1/health` and `/v1/ready`
 for a good answer and checks that `/` carries the security headers. It is
