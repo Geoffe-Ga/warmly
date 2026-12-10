@@ -315,6 +315,58 @@ describe("proving the first factor again", () => {
       code: "invalid_credentials",
     });
   });
+
+  it("still asks for a fresh token next time when the first try could not reach Clerk", async () => {
+    const { account, browser } = await signedIn();
+    await account.reauthenticate("correct horse");
+    browser.tokenError = new Error("network");
+    await expect(account.session()).resolves.toMatchObject({ accessToken: "" });
+
+    browser.tokenError = undefined;
+    browser.requests.length = 0;
+    await account.session();
+
+    expect(browser.requests).toEqual([true]);
+  });
+});
+
+describe("reading the account a token names", () => {
+  function utf8Token(claims: Record<string, unknown>): string {
+    const bytes = new TextEncoder().encode(JSON.stringify(claims));
+    const body = btoa(String.fromCodePoint(...bytes))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replace(/=+$/, "");
+    return [encode({ alg: "RS256" }), body, "signature"].join(".");
+  }
+
+  it.each([
+    ["no padding", "user_abc", {}],
+    ["one padding character", "user_abcd", {}],
+    ["two padding characters", "user_abcde", {}],
+    ["non-ASCII text in another claim", "user_abc", { name: "José 漢字" }],
+  ])(
+    "derives the owner the API does from a payload with %s",
+    async (_, sub, extra) => {
+      const { account, browser } = setup();
+      browser.current = utf8Token({ iss: ISSUER, sub, ...extra });
+      account.begin();
+
+      await expect(account.finish()).resolves.toBe(true);
+
+      await expect(account.session()).resolves.toMatchObject({
+        userId: await creekmasonsOwnerId(ISSUER, sub),
+      });
+    },
+  );
+
+  it("refuses a subject that is not a Clerk user ID", async () => {
+    const { account, browser } = setup();
+    browser.current = utf8Token({ iss: ISSUER, sub: "user_é漢字" });
+    account.begin();
+
+    await expect(account.finish()).resolves.toBe(false);
+  });
 });
 
 describe("signing out", () => {

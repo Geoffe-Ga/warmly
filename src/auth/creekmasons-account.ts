@@ -95,7 +95,12 @@ function claims(token: string): Record<string, unknown> | undefined {
   }
   try {
     const base64 = (parts[1] ?? "").replaceAll("-", "+").replaceAll("_", "/");
-    const value: unknown = JSON.parse(atob(base64));
+    // The payload is UTF-8 JSON in unpadded base64url; atob gives bytes,
+    // so decode them as UTF-8 or a non-ASCII claim names the wrong owner.
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const value: unknown = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+    );
     return typeof value === "object" && value !== null
       ? (value as Record<string, unknown>)
       : undefined;
