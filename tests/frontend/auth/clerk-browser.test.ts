@@ -150,6 +150,15 @@ describe("Clerk's browser SDK, behind the little Warmly uses (ADR-0018)", () => 
       "rate_limited",
     ],
     [
+      "a Clerk server error",
+      () => {
+        clerk.session?.attemptFirstFactorVerification.mockRejectedValueOnce(
+          new ClerkAPIResponseError(503),
+        );
+      },
+      "offline",
+    ],
+    [
       "a network failure",
       () => {
         clerk.session?.startVerification.mockRejectedValueOnce(

@@ -12,19 +12,20 @@ import { AuthError } from "./auth-client";
 import type { ClerkBrowser } from "./creekmasons-account";
 
 const TOO_MANY_REQUESTS = 429;
+const FIRST_SERVER_ERROR = 500;
 
 function authError(error: unknown): AuthError {
   if (error instanceof AuthError) {
     return error;
   }
-  if (isClerkAPIResponseError(error)) {
-    return new AuthError(
-      error.status === TOO_MANY_REQUESTS
-        ? "rate_limited"
-        : "invalid_credentials",
-    );
+  if (!isClerkAPIResponseError(error) || error.status >= FIRST_SERVER_ERROR) {
+    // Clerk could not be reached or could not answer: the password was
+    // never judged, so it must not be reported as wrong.
+    return new AuthError("offline");
   }
-  return new AuthError("offline");
+  return new AuthError(
+    error.status === TOO_MANY_REQUESTS ? "rate_limited" : "invalid_credentials",
+  );
 }
 
 /**
