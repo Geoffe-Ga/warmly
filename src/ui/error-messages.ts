@@ -70,6 +70,8 @@ const MESSAGES: Readonly<
     "This device has been removed from your account, so it can no longer sync or open your journal.",
   reauthentication_required:
     "Your password needs to be entered again for this. Type it and try once more. Nothing was changed.",
+  plan_required:
+    "Your Creekmasons plan doesn't include Warmly, so this can't be done. Everything is still saved on this device.",
   clock_wrong:
     "This device's clock looks wrong, so the request was refused. Set the date and time to automatic, then try again. Nothing was changed.",
   unexpected:

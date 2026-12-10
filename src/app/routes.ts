@@ -34,6 +34,7 @@ export type RouteId =
   | "verify-email"
   | "recovery-key"
   | "sign-in"
+  | "sign-in-creekmasons"
   | "reset-password"
   | "new-password"
   | "recover"
@@ -42,7 +43,8 @@ export type RouteId =
   | "trust-device"
   | "locked"
   | "help"
-  | "privacy";
+  | "privacy"
+  | "workshop-plan";
 
 /**
  * Who may see a screen:
@@ -246,6 +248,13 @@ export const ROUTES: readonly RouteDef[] = [
     access: "public",
   },
   {
+    id: "sign-in-creekmasons",
+    path: "/sign-in/creekmasons",
+    title: "Sign in with Creekmasons",
+    summary: "Finish signing in with your Creekmasons account.",
+    access: "public",
+  },
+  {
     id: "reset-password",
     path: "/sign-in/reset",
     title: "Reset your password",
@@ -310,6 +319,14 @@ export const ROUTES: readonly RouteDef[] = [
     title: "Privacy and its limits",
     summary:
       "What Warmly keeps private, what it cannot, and what happens to what you write.",
+    access: "open",
+  },
+  {
+    id: "workshop-plan",
+    path: "/plan",
+    title: "Your plan doesn't include Warmly",
+    summary:
+      "A Creekmasons account syncs with Warmly when its plan includes it.",
     access: "open",
   },
 ];

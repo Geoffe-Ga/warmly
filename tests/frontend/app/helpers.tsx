@@ -13,6 +13,7 @@ import { browserPersistence } from "../../../src/storage/persistence";
 import type { JournalEntry } from "../../../src/domain/journal/types";
 import { MemoryRecordStore } from "../../../src/storage/record-store";
 import { createGateway } from "../../../src/ai/gateway";
+import { createPlanSignal } from "../../../src/api/plan-signal";
 import { createUpdates } from "../../../src/app/updates";
 import { SyncEngine } from "../../../src/sync/engine";
 import { SyncScheduler } from "../../../src/sync/scheduler";
@@ -79,6 +80,8 @@ export function testServices(state: SessionState = "signed_out"): TestServices {
   devices.onThisDeviceRevoked = revocation.report;
   return {
     auth: new FakeAuthClient(),
+    creekmasons: undefined,
+    plan: createPlanSignal(),
     vault,
     devices,
     revocation,

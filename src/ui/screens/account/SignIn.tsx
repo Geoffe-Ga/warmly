@@ -8,6 +8,7 @@ import { pathFor } from "../../../app/routes";
 import { useServices } from "../../../app/services";
 import type { KeyVault } from "../../../crypto/key-vault";
 import { Button } from "../../components/Button";
+import { Card } from "../../components/Card";
 import { TextField } from "../../components/Field";
 import { PageLayout } from "../../components/PageLayout";
 import { ActionForm, useAction } from "../../components/ActionForm";
@@ -51,7 +52,7 @@ export async function afterSignIn(
  * @returns The sign-in screen.
  */
 export function SignIn(): JSX.Element {
-  const { auth, vault, session, onboarding } = useServices();
+  const { auth, creekmasons, vault, session, onboarding } = useServices();
   const { navigate } = useContext(NavigationContext);
   const action = useAction();
   const [email, setEmail] = useState("");
@@ -116,6 +117,24 @@ export function SignIn(): JSX.Element {
         New to Warmly?{" "}
         <Link href={pathFor("onboarding")}>Create an account</Link>
       </p>
+      {creekmasons !== undefined && (
+        <Card heading="Or use your Creekmasons account">
+          <p>
+            Sign in on the Creekmasons account page, then come back here. It is
+            separate from a Warmly account made with an email above, with its
+            own journal and recovery key.
+          </p>
+          <div class="button-row">
+            <Button
+              onClick={() => {
+                creekmasons.begin();
+              }}
+            >
+              Continue with your Creekmasons account
+            </Button>
+          </div>
+        </Card>
+      )}
     </PageLayout>
   );
 }

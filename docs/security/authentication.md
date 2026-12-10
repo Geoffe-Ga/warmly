@@ -195,6 +195,45 @@ route is gated unless it is added to the exempt list on purpose.
   normal case.
 - Never shows or logs the provider's error text.
 
+### Creekmasons in the browser
+
+`src/auth/creekmasons-account.ts` and `src/auth/clerk-browser.ts`:
+
+- **Continue with your Creekmasons account** sends the person to
+  `<account app>/sign-in?redirect_url=<Warmly origin>/sign-in/creekmasons`.
+  Back there, Warmly asks Clerk for a fresh session token. It reads the
+  token's `iss` and `sub` only to name the account's local databases with
+  the same owner ID as the API; it proves nothing. The API verifies it.
+- **No `state` value on the return trip, deliberately.** Warmly finishes a
+  sign-in only when this browser asked for one: the click stores
+  `pending` in its own `localStorage`, which another site cannot set, and
+  a visit to `/sign-in/creekmasons` without it does nothing. What it then
+  reads is the Clerk session that already exists in this browser, kept by
+  Clerk on the account app's origin. A `state` value would only prove that
+  the trip began here, which `pending` already proves. It could not show
+  which Clerk account signed in: that session is set on the account app,
+  not on this redirect. Keeping someone else's account out of a browser is
+  the account app's own sign-in protection. Even then, a journal started
+  under another person's account is encrypted with keys made on this
+  device, so that person cannot read it without this device's approval or
+  the recovery key shown here.
+- Clerk's SDK (`@clerk/clerk-js`, its `no-rhc` build, which loads no code
+  from another origin) is a separate file fetched only by someone who uses
+  this option. It is left out of the service worker's cache, so the
+  first-visit budget is unchanged. Clerk's telemetry is off.
+- `localStorage` keeps which account signed in this way under
+  `warmly.creekmasons`: an owner ID, never a token. Clerk keeps its own
+  session.
+- While Clerk cannot be reached, the owner is still known, so the journal
+  unlocks offline; requests to the API are not sent until a token is
+  available.
+- Signing out of Warmly also ends the Creekmasons session in this browser.
+- Proving the first factor again, before revoking a device, uses Clerk's
+  reverification with the account's password.
+- When the API answers `billing.plan_required`, sync stops and a line under
+  the header says why, with a link to `/plan`, which links to `<account
+  app>/pricing`. Warmly names no plan and no price.
+
 The session (access and refresh token) is kept by the client library in
 `localStorage` under `warmly.auth`. That is a credential for the account, not
 for the journal: without a device key or the recovery key it decrypts nothing.
@@ -212,9 +251,14 @@ read it. Binding each request to a device key is planned in #21.
 | `WARMLY_CLERK_ISSUER` | API | The Clerk instance's Frontend API origin, e.g. `https://clerk.geoffe-gallinger.com`. Unset: every Clerk token is refused. In production it must be `https` on another machine, and must differ from `WARMLY_AUTH_ISSUER`. |
 | `WARMLY_CLERK_AUTHORIZED_PARTIES` | API | Comma-separated origins allowed in `azp`, e.g. `https://warmly.geoffe-gallinger.com`. Required when the issuer is set; `https` only in production. |
 | `WARMLY_CLERK_REQUIRED_FEATURE` | API | The Clerk Billing feature slug that grants Warmly. Defaults to `warmly`. |
+| `VITE_CREEKMASONS_ACCOUNT_URL` | Frontend build | The account app's origin, e.g. `https://auth.geoffe-gallinger.com`. Sign-in and pricing pages are there. |
+| `VITE_CLERK_FRONTEND_API` | Frontend build | The Clerk Frontend API origin, the same value as `WARMLY_CLERK_ISSUER`. Also adds it to `connect-src`. |
+| `VITE_CLERK_PUBLISHABLE_KEY` | Frontend build | The instance's publishable key (`pk_live_…`). Public by design. Never a secret key. |
 
-Without the two `VITE_` variables, a production build says accounts are not
-available, and every other build uses the in-memory double.
+Without the two Supabase `VITE_` variables, a production build says accounts
+are not available, and every other build uses the in-memory double. Without
+all three Creekmasons variables, a production build does not offer
+Creekmasons, and every other build uses its in-memory double.
 
 ## Before real users: tracked follow-ups
 

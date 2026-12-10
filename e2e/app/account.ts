@@ -136,3 +136,28 @@ export async function openInApp(page: Page, path: string): Promise<void> {
 export async function openMenu(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Menu" }).click();
 }
+
+/**
+ * Sign in with the stand-in Creekmasons account (ADR-0018), which comes
+ * straight back from the "account app", then save the new account's
+ * recovery key and trust this device.
+ *
+ * @param page - The page.
+ * @returns The recovery key shown.
+ */
+export async function onboardWithCreekmasons(page: Page): Promise<string> {
+  await page.goto("/sign-in");
+  await page
+    .getByRole("button", { name: "Continue with your Creekmasons account" })
+    .click();
+  const recoveryKey = (
+    await page.getByTestId("recovery-key").innerText()
+  ).trim();
+  await page
+    .getByLabel("Type the last group of your key")
+    .fill(lastGroup(recoveryKey));
+  await page.getByRole("button", { name: "I've saved my key" }).click();
+  await trustThisDevice(page);
+  await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
+  return recoveryKey;
+}

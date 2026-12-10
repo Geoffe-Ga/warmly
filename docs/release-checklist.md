@@ -43,6 +43,14 @@ Only if `WARMLY_CLERK_ISSUER` is set. Unset, every Clerk token is refused.
       Warmly, and production Billing is connected to Stripe.
 - [ ] **`WARMLY_CLERK_AUTHORIZED_PARTIES` is exactly Warmly's origin**, and
       the instance allows redirects back to it.
+- [ ] **Clerk loads under the production Content Security Policy.** Before
+      `VITE_CLERK_PUBLISHABLE_KEY` is set in any deployed environment, open
+      the deployed sign-in page with the browser console open, sign in with
+      a Creekmasons account and confirm that no CSP violation is reported
+      (`connect-src`, `img-src`, `frame-src`, `style-src`, `worker-src`).
+      The automated tests use a stand-in for Clerk, so they cannot show
+      this. If Clerk needs another origin, add it to
+      `config/security-headers.ts` narrowly, never as a wildcard.
 - [ ] **The live smoke test has passed** against the Production instance:
       sign in, sync with the plan, `403 billing.plan_required` without it,
       revoke a device after a recent sign-in, sign out. Until it has, the
