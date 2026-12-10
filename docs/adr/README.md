@@ -22,6 +22,7 @@ else was considered, and why. Write one before the code that depends on it.
 | [0015](0015-unsaved-edits.md) | Unsaved edits to a finished entry: kept on the device as an encrypted row of their own, never the entry, never synced | Accepted |
 | [0016](0016-write-based-on-a-read.md) | A write names the copy it was made to, and the store compares it as part of the write | Accepted |
 | [0017](0017-tabs-tell-each-other.md) | Tabs tell each other that something changed: a fixed word on a channel, and each tab reads the stored rows itself | Accepted |
+| [0018](0018-creekmasons-sign-in-and-workshop-plan.md) | Creekmasons (Clerk) sign-in beside Warmly's own: a second verified issuer, a derived owner ID, and sync gated on the Workshop plan | Accepted |
 
 ## How to add one
 

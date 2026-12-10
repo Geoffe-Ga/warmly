@@ -87,7 +87,7 @@ async def test_the_owner_carries_when_the_password_was_last_entered(
     """Only a timed password entry counts; anything else is "unknown"."""
     owner = await verifier.verify(signer.token(amr=amr))
 
-    assert owner.password_entered_at == expected
+    assert owner.first_factor_at == expected
 
 
 async def test_a_token_without_the_claim_says_nothing_about_the_password(
@@ -96,7 +96,7 @@ async def test_a_token_without_the_claim_says_nothing_about_the_password(
     """A token without the claim says nothing about the password."""
     owner = await verifier.verify(signer.token(amr=REMOVE))
 
-    assert owner == Owner(id=UUID(OWNER_ID), password_entered_at=None)
+    assert owner == Owner(id=UUID(OWNER_ID), first_factor_at=None)
 
 
 async def test_the_owner_is_whoever_the_subject_names(

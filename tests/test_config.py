@@ -115,7 +115,8 @@ def test_settings_repr_never_shows_the_database_url() -> None:
     assert "db.internal.example" not in repr(settings)
     assert repr(settings) == (
         "Settings(environment='development', "
-        f"auth_issuer='{DEV_AUTH_ISSUER}', auth_audience='authenticated')"
+        f"auth_issuer='{DEV_AUTH_ISSUER}', auth_audience='authenticated', "
+        "clerk=None)"
     )
 
 

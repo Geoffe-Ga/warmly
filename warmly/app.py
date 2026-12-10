@@ -12,9 +12,11 @@ from warmly.api import API_PREFIX, build_api_router
 from warmly.api.errors import install_error_handlers
 from warmly.api.ports import DeviceStore, EnrollmentStore, RecoveryStore, SyncStore
 from warmly.api.rate_limit import RateLimiter, RateLimits, RequestCounters
+from warmly.auth.clerk import ClerkTokenVerifier
 from warmly.auth.device import DeviceVerifier
+from warmly.auth.issuers import IssuerVerifier, IssuerVerifiers
 from warmly.auth.keys import remote_key_source
-from warmly.auth.verifier import TokenVerifier
+from warmly.auth.verifier import AccessTokenVerifier, TokenVerifier
 from warmly.config import Settings, load_settings
 from warmly.db.database import Database
 from warmly.db.device_store import PostgresDeviceStore
@@ -47,16 +49,32 @@ class DatabaseLike(OwnerTransactions, Protocol):
         """Report whether a query can be run."""
 
 
-def _verifier_from(settings: Settings) -> TokenVerifier:
-    """Build the verifier for the configured auth provider.
+def _verifier_from(settings: Settings) -> AccessTokenVerifier:
+    """Build the verifier for the configured issuers.
 
-    No key is fetched here; that happens when the first token arrives.
+    Supabase Auth is always trusted; the Creekmasons Clerk instance only when
+    it is configured (ADR-0018). A token goes to the issuer that publishes
+    its key ID, and a key ID that both issuers publish, or neither, is
+    refused. No key is fetched here; that happens when the first token
+    arrives.
     """
-    return TokenVerifier(
-        issuer=settings.auth_issuer,
-        audience=settings.auth_audience,
-        keys=remote_key_source(settings.auth_jwks_url),
-    )
+    verifiers: list[IssuerVerifier] = [
+        TokenVerifier(
+            issuer=settings.auth_issuer,
+            audience=settings.auth_audience,
+            keys=remote_key_source(settings.auth_jwks_url),
+        )
+    ]
+    if settings.clerk is not None:
+        verifiers.append(
+            ClerkTokenVerifier(
+                issuer=settings.clerk.issuer,
+                authorized_parties=settings.clerk.authorized_parties,
+                required_feature=settings.clerk.required_feature,
+                keys=remote_key_source(settings.clerk.jwks_url),
+            )
+        )
+    return IssuerVerifiers(verifiers)
 
 
 def _attach_stores(
@@ -88,7 +106,7 @@ def create_app(
     settings: Settings | None = None,
     *,
     database: DatabaseLike | None = None,
-    token_verifier: TokenVerifier | None = None,
+    token_verifier: AccessTokenVerifier | None = None,
     recovery_store: RecoveryStore | None = None,
     device_store: DeviceStore | None = None,
     enrollment_store: EnrollmentStore | None = None,
