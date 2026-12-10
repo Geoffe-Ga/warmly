@@ -78,6 +78,7 @@ Settings → Environments → the environment. Each name below is set in
 | `VITE_SUPABASE_URL` | variable | Supabase | The project URL, `https://<project ref>.supabase.co` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | variable | Supabase | The publishable key, starting `sb_publishable_`. Never the secret or service-role key |
 | `VITE_CLERK_FRONTEND_API` | variable, optional | Clerk | Added by the Creekmasons sign-in PR. Unset: that sign-in is off |
+| `VITE_CLERK_PUBLISHABLE_KEY` | variable, optional | Clerk | Added by the Creekmasons sign-in PR. The Production instance's publishable key, starting `pk_live_` (public, never the secret key). Unset: off |
 | `VITE_CREEKMASONS_ACCOUNT_URL` | variable, optional | Creekmasons | Added by the Creekmasons sign-in PR. Unset: off |
 | `WARMLY_CLERK_ISSUER` | variable, optional | Clerk | Added by the Creekmasons sign-in PR. Unset: off |
 | `WARMLY_CLERK_AUTHORIZED_PARTIES` | variable, optional | Clerk | Added by the Creekmasons sign-in PR. Unset: off |

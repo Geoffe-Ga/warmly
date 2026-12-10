@@ -277,6 +277,7 @@ class TestOneEnvironment:
         "name",
         [
             "VITE_CLERK_FRONTEND_API",
+            "VITE_CLERK_PUBLISHABLE_KEY",
             "VITE_CREEKMASONS_ACCOUNT_URL",
             "WARMLY_CLERK_ISSUER",
             "WARMLY_CLERK_AUTHORIZED_PARTIES",

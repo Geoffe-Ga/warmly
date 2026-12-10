@@ -118,6 +118,7 @@ jobs:
           VITE_API_ORIGIN: ${{ vars.WARMLY_ORIGIN }}
           # Added by the Creekmasons sign-in work; unset means off.
           VITE_CLERK_FRONTEND_API: ${{ vars.VITE_CLERK_FRONTEND_API }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
           VITE_CREEKMASONS_ACCOUNT_URL: ${{ vars.VITE_CREEKMASONS_ACCOUNT_URL }}
 
       - name: Check this environment may still be changed
