@@ -204,6 +204,19 @@ route is gated unless it is added to the exempt list on purpose.
   Back there, Warmly asks Clerk for a fresh session token. It reads the
   token's `iss` and `sub` only to name the account's local databases with
   the same owner ID as the API; it proves nothing. The API verifies it.
+- **No `state` value on the return trip, deliberately.** Warmly finishes a
+  sign-in only when this browser asked for one: the click stores
+  `pending` in its own `localStorage`, which another site cannot set, and
+  a visit to `/sign-in/creekmasons` without it does nothing. What it then
+  reads is the Clerk session that already exists in this browser, kept by
+  Clerk on the account app's origin. A `state` value would only prove that
+  the trip began here, which `pending` already proves. It could not show
+  which Clerk account signed in: that session is set on the account app,
+  not on this redirect. Keeping someone else's account out of a browser is
+  the account app's own sign-in protection. Even then, a journal started
+  under another person's account is encrypted with keys made on this
+  device, so that person cannot read it without this device's approval or
+  the recovery key shown here.
 - Clerk's SDK (`@clerk/clerk-js`, its `no-rhc` build, which loads no code
   from another origin) is a separate file fetched only by someone who uses
   this option. It is left out of the service worker's cache, so the
