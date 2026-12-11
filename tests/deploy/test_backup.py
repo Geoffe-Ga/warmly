@@ -234,14 +234,18 @@ class TestWhenItRefuses:
 
     @pytest.mark.parametrize(
         "arguments",
-        [(), ("production",), ("development", "kept"), ("production", "a", "b")],
+        [(), ("production",), ("development", "FOLDER"), ("production", "a", "b")],
     )
     def test_wrong_usage(self, backup: Bench, arguments: tuple[str, ...]) -> None:
         """Exit 64: production and a folder, nothing else."""
-        finished = backup.run(SCRIPT, *arguments, **SETTINGS)
+        folder = str(backup.root / "kept")
+        given = [folder if argument == "FOLDER" else argument for argument in arguments]
+
+        finished = backup.run(SCRIPT, *given, **SETTINGS)
 
         assert finished.returncode == 64
         assert not backup.calls("docker")
+        assert not (backup.root / "kept").exists()
 
     @pytest.mark.parametrize(
         "missing", ["WARMLY_DATABASE_URL", "WARMLY_BACKUP_PASSPHRASE"]
