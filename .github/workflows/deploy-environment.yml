@@ -1,0 +1,182 @@
+name: Deploy an environment
+
+# One environment's deploy, called by deploy.yml for production, the one
+# environment for now (issue 61; ADR-0011, amended 2026-12-11). Kept
+# separate so a development environment can come back without copying
+# it. The job declares its GitHub environment, so it alone can read that
+# environment's secrets; nothing is passed in from the caller but names
+# and the image.
+#
+# Order: back up the database, encrypted (Supabase Free keeps no backups),
+# keep the backup, migrate (forward-only, ADR-0002), release the API image,
+# publish the app, then smoke check the public origin. Every step that
+# touches the environment runs scripts/deploy/check-target.sh first, which
+# refuses production unless production_enabled is "true".
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: production, the one environment for now
+        type: string
+        required: true
+      sha:
+        description: The commit to deploy
+        type: string
+        required: true
+      image:
+        description: The API image the build job made, warmly-api:<commit>
+        type: string
+        required: true
+      image-id:
+        description: The ID the build job reported for that image
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  deploy:
+    name: Deploy (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.WARMLY_ORIGIN }}
+    permissions:
+      contents: read
+    outputs:
+      origin: ${{ vars.WARMLY_ORIGIN }}
+    env:
+      PRODUCTION_ENABLED: ${{ vars.production_enabled }}
+    steps:
+      - name: Checkout the commit to deploy
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+
+      - name: Check this environment may be changed
+        run: ./scripts/deploy/check-target.sh "$TARGET"
+        env:
+          TARGET: ${{ inputs.environment }}
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+
+      - name: Install the API's dependencies
+        run: python -m pip install --require-hashes --no-deps -r requirements.txt
+
+      - name: Back up the database, encrypted
+        run: ./scripts/deploy/backup-database.sh "$TARGET" database-backup
+        env:
+          TARGET: ${{ inputs.environment }}
+          WARMLY_DATABASE_URL: ${{ secrets.WARMLY_MIGRATION_DATABASE_URL }}
+          WARMLY_BACKUP_PASSPHRASE: ${{ secrets.WARMLY_BACKUP_PASSPHRASE }}
+
+      - name: Keep the backup
+        # Encrypted, so it is safe in a public repository's artifacts. 90
+        # days is the longest GitHub keeps them; download one from the run
+        # (docs/runbooks/environments.md, "Restoring a backup").
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: database-backup-${{ inputs.environment }}-${{ inputs.sha }}-${{ github.run_attempt }}
+          path: database-backup
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Migrate the database
+        run: ./scripts/deploy/migrate.sh "$TARGET"
+        env:
+          TARGET: ${{ inputs.environment }}
+          WARMLY_DATABASE_URL: ${{ secrets.WARMLY_MIGRATION_DATABASE_URL }}
+          WARMLY_AUTH_ISSUER: ${{ vars.WARMLY_AUTH_ISSUER }}
+
+      - name: Fetch the API image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: warmly-api-image
+
+      - name: Load the API image
+        run: gunzip -c warmly-api.tar.gz | docker load
+
+      - name: Set up flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+        with:
+          version: 0.5.29
+
+      - name: Release the API
+        run: ./scripts/deploy/deploy-api.sh "$TARGET"
+        env:
+          TARGET: ${{ inputs.environment }}
+          FLY_APP: ${{ vars.FLY_APP }}
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          IMAGE: ${{ inputs.image }}
+          IMAGE_ID: ${{ inputs.image-id }}
+          WARMLY_AUTH_ISSUER: ${{ vars.WARMLY_AUTH_ISSUER }}
+          # Added by the Creekmasons sign-in work; unset means off.
+          WARMLY_CLERK_ISSUER: ${{ vars.WARMLY_CLERK_ISSUER }}
+          WARMLY_CLERK_AUTHORIZED_PARTIES: ${{ vars.WARMLY_CLERK_AUTHORIZED_PARTIES }}
+          WARMLY_CLERK_REQUIRED_FEATURE: ${{ vars.WARMLY_CLERK_REQUIRED_FEATURE }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install the app's dependencies
+        run: npm ci
+
+      - name: Build and check the app
+        run: ./scripts/deploy/build-frontend.sh dist
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          # The API is reached through the app's own origin (the Pages proxy).
+          VITE_API_ORIGIN: ${{ vars.WARMLY_ORIGIN }}
+          # Added by the Creekmasons sign-in work; unset means off.
+          VITE_CLERK_FRONTEND_API: ${{ vars.VITE_CLERK_FRONTEND_API }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
+          VITE_CREEKMASONS_ACCOUNT_URL: ${{ vars.VITE_CREEKMASONS_ACCOUNT_URL }}
+
+      - name: Check this environment may still be changed
+        run: ./scripts/deploy/check-target.sh "$TARGET"
+        env:
+          TARGET: ${{ inputs.environment }}
+
+      - name: Publish the app
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.172.1'
+          # Run where the functions/ folder is, so the API proxy is
+          # compiled and uploaded with the app.
+          workingDirectory: deploy/pages
+          command: >-
+            pages deploy ../../dist
+            --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+            --branch=main
+            --commit-hash=${{ inputs.sha }}
+
+  smoke:
+    name: Smoke check (${{ inputs.environment }})
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+
+      - name: Check health, readiness and the app's headers
+        run: ./scripts/smoke.sh "$ORIGIN"
+        env:
+          ORIGIN: ${{ needs.deploy.outputs.origin }}

@@ -1,0 +1,179 @@
+name: Deploy
+
+# Warmly deploys to one environment, production (ADR-0011, amended
+# 2026-12-11: two users, so no development deploy for now). Only when a
+# person has switched production on, a green main is built once, passes
+# the Release Gate, and is deployed and smoke checked (issue 61; PRD §10,
+# REL-001 to REL-007; AC-24).
+#
+#   plan ─┬─▶ build ────────┬─▶ production (back up, migrate, API, app) ─▶ smoke
+#         └─▶ release-gate ─┘                                    │ on failure
+#                                                                ▼
+#                                                   rollback-or-halt (#64)
+#
+# What runs is decided by scripts/deploy/plan.sh, tested in
+# tests/deploy/test_plan.py; the shape of this file is tested in
+# tests/deploy/test_pipeline.py. Secrets come only from the GitHub
+# environment `production`, which only the job in deploy-environment.yml
+# can read. See docs/runbooks/environments.md.
+
+on:
+  # After CI finishes on main. The plan deploys only a push to main in this
+  # repository whose CI succeeded, never a pull request, and nothing at all
+  # while production is switched off.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # By hand, on main only (the plan refuses any other ref): the first
+  # deploy after the environments are set up, or a redeploy.
+  workflow_dispatch:
+
+# One deploy at a time. A newer run waits; a running deploy, which may be
+# half way through a migration, is never cancelled.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      deploy: ${{ steps.plan.outputs.deploy }}
+      sha: ${{ steps.plan.outputs.sha }}
+    steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Decide what to deploy
+        id: plan
+        run: ./scripts/deploy/plan.sh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PRODUCTION_ENABLED: ${{ vars.production_enabled }}
+
+  build:
+    # The API image is built here, once, and released unchanged: the deploy
+    # checks the image ID it was given. The app is built in the deploy job,
+    # because Vite writes the environment's public settings into it
+    # (ADR-0011).
+    name: Build the API image
+    needs: plan
+    if: needs.plan.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+      image-id: ${{ steps.image.outputs.image-id }}
+    steps:
+      - name: Checkout the commit to deploy
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+
+      - name: Build the image
+        id: image
+        run: |
+          image="warmly-api:${SHA}"
+          docker build --pull -f deploy/api/Dockerfile -t "$image" .
+          docker save "$image" | gzip > warmly-api.tar.gz
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "image-id=$(docker image inspect --format '{{.Id}}' "$image")" >> "$GITHUB_OUTPUT"
+        env:
+          SHA: ${{ needs.plan.outputs.sha }}
+
+      - name: Keep the image for the deploy jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warmly-api-image
+          path: warmly-api.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+  release-gate:
+    # Production deploys only a commit the Release Gate passes: every check
+    # in release/required-checks.yml there, finished and successful (#63).
+    # The same script and manifest as CI's Release Gate job.
+    name: Release Gate (production)
+    needs: plan
+    if: needs.plan.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - name: Checkout the commit to deploy
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: Install the gate's one dependency
+        run: python -m pip install PyYAML==6.0.4
+
+      - name: Fetch the commit's check results
+        run: |
+          gh api --paginate --slurp \
+            "repos/${GITHUB_REPOSITORY}/commits/${COMMIT}/check-runs?per_page=100" \
+            > check-runs.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.plan.outputs.sha }}
+
+      - name: Evaluate the gate
+        run: python -m scripts.release.gate --manifest release/required-checks.yml --results check-runs.json
+
+  production:
+    name: Production
+    needs: [plan, build, release-gate]
+    if: needs.plan.outputs.deploy == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: production
+      sha: ${{ needs.plan.outputs.sha }}
+      image: ${{ needs.build.outputs.image }}
+      image-id: ${{ needs.build.outputs.image-id }}
+
+  rollback-or-halt:
+    # Placeholder for #64, which decides between redeploying the previous
+    # release (if it is data-compatible) and halting. Until then it halts:
+    # it fails the run, changes nothing, and points to the runbook.
+    name: Rollback or halt (production)
+    needs: [plan, build, release-gate, production]
+    if: failure() && needs.plan.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Halt
+        run: |
+          echo "::error::Production did not pass. Nothing is rolled back automatically yet (#64)."
+          echo "Follow 'When a production deploy fails' in docs/runbooks/environments.md."
+          exit 1

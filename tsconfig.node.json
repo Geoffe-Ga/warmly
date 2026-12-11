@@ -23,6 +23,7 @@
     "tests/live/**/*.ts",
     "tests/frontend/smoke/**/*.ts",
     "config/**/*.ts",
+    "deploy/pages/host-files.ts",
     "src/app/routes.ts"
   ]
 }

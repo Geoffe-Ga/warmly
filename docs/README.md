@@ -37,6 +37,10 @@ the working rules.
   [sync versions](runbooks/sync-versions.md), the
   [sign-in smoke test](runbooks/sign-in-smoke-test.md) against a real
   auth server.
+- **Hosting and deploys:** [ADR-0011](adr/0011-hosting-and-environments.md)
+  (what runs where, and why), the
+  [environments runbook](runbooks/environments.md) (every setting by name,
+  the one-time setup, and what to do when a deploy fails).
 - **Accessibility:** [accessibility.md](accessibility.md): what is checked
   by machine and what no person has checked.
 - **Browsers and devices:** [support/browsers.md](support/browsers.md),

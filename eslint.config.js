@@ -45,6 +45,12 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
+    // Cloudflare Pages: the build plugin runs in Node, the API proxy runs
+    // in a Worker, which has the browser's fetch, Request and Response.
+    files: ["deploy/**/*.ts"],
+    languageOptions: { globals: globals.serviceworker },
+  },
+  {
     // The sign-in smoke test runs the app's browser code under Node, and
     // reads files and the environment to find the server it talks to.
     files: ["tests/live/**/*.ts"],

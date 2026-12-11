@@ -157,6 +157,15 @@ checks:
     title: Static security analysis of all the app's code (Semgrep)
     job: SAST (Semgrep)
     prd: [REL-002]
+  - id: deploy-pipeline
+    title: The deploy keeps production gated and publishes only a production build
+    job: Quality Checks (Python 3.12)
+    prd: [REL-001, AC-24]
+    paths: [tests/deploy]
+  - id: api-image
+    title: The API image builds and runs as a plain user
+    job: API Image (Docker build)
+    prd: [REL-001, AC-24]
 
 # Numbers that may go up freely and may come down only with the label.
 # `pattern` is a regular expression with one group, the number. `keep`
