@@ -2,24 +2,24 @@
 # May this run change this environment? (issue 61; ADR-0011; PRD §8, §10)
 #
 # Usage:
-#   scripts/deploy/check-target.sh development|production
+#   scripts/deploy/check-target.sh production
 #
-# Development: always. Production: only when PRODUCTION_ENABLED, the
-# repository variable production_enabled, is exactly "true". Every step
-# that writes to an environment (the migration, the API deploy) runs this
-# first, so production stays out of reach while it is switched off even if
-# a workflow condition were wrong.
+# Warmly has one environment, production (ADR-0011, amended 2026-12-11).
+# It may be changed only when PRODUCTION_ENABLED, the repository variable
+# production_enabled, is exactly "true". Every step that touches it (the
+# backup, the migration, the API deploy) runs this first, so production
+# stays out of reach while it is switched off even if a workflow condition
+# were wrong.
 #
 # Exit codes: 0 may go ahead, 1 refused, 64 wrong usage.
 set -euo pipefail
 
 [[ $# -eq 1 ]] || {
-    echo "Usage: $0 development|production" >&2
+    echo "Usage: $0 production" >&2
     exit 64
 }
 
 case "$1" in
-development) ;;
 production)
     if [[ "${PRODUCTION_ENABLED:-}" != "true" ]]; then
         echo "deploy target: refused. production is switched off" \
@@ -28,7 +28,7 @@ production)
     fi
     ;;
 *)
-    echo "Usage: $0 development|production" >&2
+    echo "Usage: $0 production" >&2
     exit 64
     ;;
 esac

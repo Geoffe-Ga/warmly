@@ -4,13 +4,14 @@ These tests read `.github/workflows/deploy.yml`, the reusable
 `deploy-environment.yml`, the API's Dockerfile and its Fly settings, and
 hold them to the promises in ADR-0011 and docs/runbooks/environments.md:
 
-- every merge to main that CI passed deploys to development and is smoke
-  checked there;
-- production is reached only through the Release Gate, only when the
-  repository variable `production_enabled` is switched on, and only after
-  development passed;
-- each environment migrates its database before it releases the API, and
-  releases the API before it publishes the app;
+- Warmly has one environment, production (amended 2026-12-11); there is
+  no development deploy;
+- a merge to main that CI passed deploys to production only when the
+  repository variable `production_enabled` is switched on, and only
+  through the Release Gate, and is smoke checked there;
+- the database is backed up, encrypted, before every migration; it
+  migrates before the API is released, and the API is released before the
+  app is published;
 - secrets are read only by jobs that name their GitHub environment, and
   never written into a shell command;
 - every action is pinned by commit, and an e2e build is never made here.
@@ -32,11 +33,9 @@ CI = WORKFLOWS / "ci.yml"
 MANIFEST = ROOT / "release" / "required-checks.yml"
 IMAGE_JOB = "API Image (Docker build)"
 DOCKERFILE = ROOT / "deploy" / "api" / "Dockerfile"
-FLY_SETTINGS = [
-    ROOT / "deploy" / "fly" / f"{name}.toml" for name in ("development", "production")
-]
+FLY_SETTINGS = [ROOT / "deploy" / "fly" / "production.toml"]
 PINNED = re.compile(r"^[\w.-]+/[\w.-]+(/[\w./-]+)?@[0-9a-f]{40}$")
-PRODUCTION_ONLY = "needs.plan.outputs.production == 'true'"
+DEPLOYING = "needs.plan.outputs.deploy == 'true'"
 
 
 def load(path: Path) -> dict[Any, Any]:
@@ -90,7 +89,7 @@ class TestWhenItRuns:
     """A deploy follows CI on main, or is started by hand."""
 
     def test_follows_ci_finishing_on_main(self, deploy: dict[Any, Any]) -> None:
-        """Every merge to main that CI passed deploys to development (AC-24)."""
+        """A merge to main that CI passed can deploy (AC-24)."""
         run = triggers(deploy)["workflow_run"]
         assert run["workflows"] == ["CI"]
         assert run["types"] == ["completed"]
@@ -119,7 +118,7 @@ class TestWhenItRuns:
             "./scripts/deploy/plan.sh"
             in steps(plan)[step_index(plan, "plan.sh")]["run"]
         )
-        assert set(plan["outputs"]) == {"deploy", "sha", "production"}
+        assert set(plan["outputs"]) == {"deploy", "sha"}
 
     def test_the_plan_is_told_about_the_ci_run(self, deploy: dict[Any, Any]) -> None:
         """The plan sees the run's event and head repository.
@@ -136,15 +135,28 @@ class TestWhenItRuns:
 
 
 class TestTheOrder:
-    """Build, development, gate, production: each waits for the one before."""
+    """Plan, then the build and the gate, then production."""
 
-    def test_development_waits_for_the_build(self, deploy: dict[Any, Any]) -> None:
-        """Development deploys the image the build made."""
-        assert set(needs(deploy["jobs"]["development"])) == {"plan", "build"}
+    def test_there_is_no_development_deploy(self, deploy: dict[Any, Any]) -> None:
+        """Production is the one environment for now (ADR-0011, 2026-12-11)."""
+        assert set(deploy["jobs"]) == {
+            "plan",
+            "build",
+            "release-gate",
+            "production",
+            "rollback-or-halt",
+        }
+        text = DEPLOY.read_text(encoding="utf-8") + ENVIRONMENT.read_text(
+            encoding="utf-8"
+        )
+        assert "environment: development" not in text
 
-    def test_the_gate_waits_for_development(self, deploy: dict[Any, Any]) -> None:
-        """Production is never tried before development passed its smoke check."""
-        assert "development" in needs(deploy["jobs"]["release-gate"])
+    def test_the_build_and_the_gate_follow_the_plan(
+        self, deploy: dict[Any, Any]
+    ) -> None:
+        """Neither waits for the other, so a failing gate stops before deploying."""
+        assert needs(deploy["jobs"]["build"]) == ["plan"]
+        assert needs(deploy["jobs"]["release-gate"]) == ["plan"]
 
     def test_production_waits_for_the_gate(self, deploy: dict[Any, Any]) -> None:
         """The production deploy depends on the Release Gate for its commit (#63)."""
@@ -162,12 +174,14 @@ class TestTheOrder:
         evaluate = steps(gate)[step_index(gate, "scripts.release.gate")]["run"]
         assert "--manifest release/required-checks.yml" in evaluate
 
-    @pytest.mark.parametrize("job", ["release-gate", "production", "rollback-or-halt"])
-    def test_production_jobs_run_only_when_switched_on(
+    @pytest.mark.parametrize(
+        "job", ["build", "release-gate", "production", "rollback-or-halt"]
+    )
+    def test_jobs_after_the_plan_run_only_when_it_deploys(
         self, deploy: dict[Any, Any], job: str
     ) -> None:
-        """Nothing touches production unless production_enabled is "true"."""
-        assert PRODUCTION_ONLY in deploy["jobs"][job]["if"]
+        """The plan deploys only a green main with production_enabled "true"."""
+        assert DEPLOYING in deploy["jobs"][job]["if"]
 
     def test_a_failed_production_deploy_halts(self, deploy: dict[Any, Any]) -> None:
         """Until #64 decides rollback, a failure stops the run and changes nothing."""
@@ -177,22 +191,19 @@ class TestTheOrder:
         assert halt["permissions"] == {}
         assert "exit 1" in steps(halt)[-1]["run"]
 
-    @pytest.mark.parametrize(
-        ("job", "name"), [("development", "development"), ("production", "production")]
-    )
-    def test_each_environment_uses_the_one_deploy(
-        self, deploy: dict[Any, Any], job: str, name: str
+    def test_production_uses_the_environment_deploy(
+        self, deploy: dict[Any, Any]
     ) -> None:
-        """Both environments run the same steps, from deploy-environment.yml."""
-        call = deploy["jobs"][job]
+        """Production runs the steps in deploy-environment.yml."""
+        call = deploy["jobs"]["production"]
         assert call["uses"] == "./.github/workflows/deploy-environment.yml"
-        assert call["with"]["environment"] == name
+        assert call["with"]["environment"] == "production"
         assert call["with"]["image-id"] == "${{ needs.build.outputs.image-id }}"
         assert "secrets" not in call
 
 
 class TestOneEnvironment:
-    """Migrate, release the API, publish the app, then smoke check."""
+    """Back up, migrate, release the API, publish the app, then smoke check."""
 
     def test_is_called_not_triggered(self, environment: dict[Any, Any]) -> None:
         """It runs only as part of deploy.yml."""
@@ -214,6 +225,8 @@ class TestOneEnvironment:
         job = environment["jobs"]["deploy"]
         order = [
             step_index(job, "check-target.sh"),
+            step_index(job, "backup-database.sh"),
+            step_index(job, "actions/upload-artifact"),
             step_index(job, "migrate.sh"),
             step_index(job, "deploy-api.sh"),
             step_index(job, "build-frontend.sh"),
@@ -245,6 +258,31 @@ class TestOneEnvironment:
             migrate["env"]["WARMLY_DATABASE_URL"]
             == "${{ secrets.WARMLY_MIGRATION_DATABASE_URL }}"
         )
+
+    def test_backs_up_with_the_migration_credentials_and_its_own_key(
+        self, environment: dict[Any, Any]
+    ) -> None:
+        """The backup reads as the migration does and is encrypted with its key."""
+        job = environment["jobs"]["deploy"]
+        backup = steps(job)[step_index(job, "backup-database.sh")]
+        assert backup["env"]["WARMLY_DATABASE_URL"] == (
+            "${{ secrets.WARMLY_MIGRATION_DATABASE_URL }}"
+        )
+        assert backup["env"]["WARMLY_BACKUP_PASSPHRASE"] == (
+            "${{ secrets.WARMLY_BACKUP_PASSPHRASE }}"
+        )
+
+    def test_keeps_the_backup_before_migrating(
+        self, environment: dict[Any, Any]
+    ) -> None:
+        """The encrypted backup is stored, or the migration does not run."""
+        job = environment["jobs"]["deploy"]
+        backup = steps(job)[step_index(job, "backup-database.sh")]
+        upload = steps(job)[step_index(job, "actions/upload-artifact")]["with"]
+        assert backup["run"].split()[-1] == upload["path"]
+        assert upload["if-no-files-found"] == "error"
+        assert upload["retention-days"] == 90
+        assert "${{ inputs.sha }}" in upload["name"]
 
     def test_the_app_reaches_the_api_through_its_own_origin(
         self, environment: dict[Any, Any]
@@ -378,7 +416,7 @@ class TestTheApiImage:
 
     @pytest.mark.parametrize("path", FLY_SETTINGS, ids=lambda path: path.stem)
     def test_each_fly_app_runs_in_production_mode(self, path: Path) -> None:
-        """Development runs the API as production does, with its own data."""
+        """The API refuses unsafe settings, as production must."""
         settings = tomllib.loads(path.read_text(encoding="utf-8"))
         assert settings["env"]["WARMLY_ENV"] == "production"
         assert "app" not in settings

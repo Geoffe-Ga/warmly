@@ -1,6 +1,7 @@
 # ADR-0011: Hosting and environments: Cloudflare Pages for the app, Fly.io for the API, Supabase for accounts and data, two isolated environments
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-11 (production only for now, and
+  an encrypted backup before every migration; see "Amendment" below)
 - **Date:** 2026-12-09
 - **PRD references:** §10 [REL-001..012], §11 [AC-24], §9 (backups,
   tracked in ADR-0012 and #65), §13
@@ -170,7 +171,7 @@ and prepared statements ([connecting to Postgres][sb-connect]).
    `connect-src` explicitly; it is the same origin as `'self'`, so it
    trusts nothing new.
 
-3. **The development origin is `https://dev.warmly.geoffe-gallinger.com`**,
+3. **(Removed 2026-12-11, see "Amendment".) The development origin was `https://dev.warmly.geoffe-gallinger.com`**,
    not the Pages project's `*.pages.dev` address.
 
    - It is stable. A `pages.dev` name is taken first come, first served
@@ -194,23 +195,26 @@ and prepared statements ([connecting to Postgres][sb-connect]).
 
    - **Plan** (`scripts/deploy/plan.sh`) deploys only a push to main in
      this repository whose CI succeeded, or a run started by hand on main.
-   - **Build** makes the API image once. Both environments release that
-     image, and each checks its ID before pushing it.
-   - **Each environment** (`deploy-environment.yml`): migrate the database,
-     release the API, build and verify the app, publish it, then smoke
-     check the public origin (`scripts/smoke.sh`).
-   - **Production** runs only after development passed, only after the
-     Release Gate passes for the same commit, and only when the repository
-     variable `production_enabled` is `true`. Until the owner sets it,
-     production cannot be reached.
+   - **Build** makes the API image once. The deploy releases that image
+     and checks its ID before pushing it.
+   - **The environment** (`deploy-environment.yml`): back up the database
+     (amended 2026-12-11), migrate it, release the API, build and verify
+     the app, publish it, then smoke check the public origin
+     (`scripts/smoke.sh`).
+   - **Production** runs only after the Release Gate passes for the same
+     commit, and only when the repository variable `production_enabled`
+     is `true`. Until the owner sets it, nothing is deployed. (Before the
+     amendment it also waited for development to pass.)
 
 6. **Production is locked three ways**, so a single mistake cannot reach
    it:
 
-   1. the plan's `production` output;
+   1. the plan's `deploy` output, `true` only when production is switched
+      on;
    2. each production job's `if:`;
-   3. `scripts/deploy/check-target.sh`, run by the migration step, the API
-      release step and again just before the app is published.
+   3. `scripts/deploy/check-target.sh`, run by the backup, the migration
+      step, the API release step and again just before the app is
+      published.
 
    Production's credentials also exist only in the GitHub `production`
    environment.
@@ -220,6 +224,40 @@ and prepared statements ([connecting to Postgres][sb-connect]).
    production build, and `scripts/deploy/verify-artefact.sh` refuses a
    folder without them, with a source map, or with any of the test
    doubles' marks.
+
+## Amendment: production only, and a backup before every migration (2026-12-11)
+
+The owner decided that Warmly deploys to production only for now. Two
+people use it, so a second Supabase project, Fly app, Pages project and
+GitHub environment cost more upkeep than they catch.
+
+- **Removed:** the `development` deploy job, `deploy/fly/development.toml`,
+  the development origin (decision 3) and the GitHub `development`
+  environment. `scripts/deploy/check-target.sh` accepts only
+  `production`. The Clerk development instance stays: production is
+  cloned from it, and it serves local sign-in work.
+- **What is lost:** a deploy is no longer rehearsed before it reaches
+  production. The Release Gate, the smoke check after the deploy and the
+  halt on failure still apply, and migrations still must expand first
+  (ADR-0002).
+- **Added:** `scripts/deploy/backup-database.sh` runs before every
+  migration, because production is on Supabase's Free plan, which keeps
+  no backups. It dumps `warmly_private` (every table the migrations
+  create) with `pg_dump` from a Postgres 17 image pinned by digest, checks
+  `pg_restore` can read the dump, encrypts it with AES-256 using the
+  GitHub secret `WARMLY_BACKUP_PASSPHRASE`, and keeps it as a workflow
+  artifact for 90 days. The repository is public and so are its
+  artifacts, which is why only the encrypted file is kept. If any of this
+  fails, nothing is migrated. Before the first migration the schema does
+  not exist; the script leaves a note and lets the migration run.
+- **Still open:** this is a backup before each change, not the verified
+  30-day window AC-25 asks for. Accounts (Supabase's `auth` schema) are
+  not in it. Daily backups, by Supabase Pro or a scheduled dump, are
+  still needed before more people use Warmly (`docs/release-checklist.md`).
+- **Bring development back** by adding a `development` job that calls
+  `deploy-environment.yml` before the Release Gate, its Fly settings file,
+  and `development` in `check-target.sh`; the reusable workflow was kept
+  for that.
 
 ## Consequences
 

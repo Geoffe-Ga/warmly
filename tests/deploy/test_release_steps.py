@@ -1,13 +1,15 @@
-"""The steps that change an environment (issue 61; ADR-0011; PRD §10).
+"""The steps that change production (issue 61; ADR-0011; PRD §10).
 
-Two steps write to an environment: the database migration and the API
-deploy. Both go through `scripts/deploy/check-target.sh` first, which lets
-production through only when the repository variable `production_enabled`
-is exactly `true`. That is the third lock on production: the workflow's
-plan and the job's condition are the first two, and the production
-credentials live only in the GitHub `production` environment.
+Warmly deploys to one environment, production (ADR-0011, amended
+2026-12-11). Three steps touch it: the database backup, the migration and
+the API deploy. Each goes through `scripts/deploy/check-target.sh` first,
+which lets production through only when the repository variable
+`production_enabled` is exactly `true`. That is the third lock on
+production: the workflow's plan and the job's condition are the first two,
+and the production credentials live only in the GitHub `production`
+environment.
 
-`python`, `docker` and `flyctl` are stand-ins that write down how they were
+`python`, `docker`, `gpg` and `flyctl` are stand-ins that write down how they were
 called; nothing here reaches a database, a registry or Fly.io.
 """
 
@@ -23,8 +25,9 @@ IMAGE_ID = "sha256:" + "ab" * 32
 TOKEN = "FlyV1 fm2_not-a-real-token"
 DATABASE_URL = "postgresql://warmly_admin.ref@pooler.example:5432/postgres"
 ISSUER = "https://abcdefgh.supabase.co/auth/v1"
+ON = {"PRODUCTION_ENABLED": "true"}
 DEPLOY_SETTINGS = {
-    "FLY_APP": "warmly-api-dev",
+    "FLY_APP": "warmly-api",
     "FLY_API_TOKEN": TOKEN,
     "IMAGE": f"warmly-api:{COMMIT}",
     "IMAGE_ID": IMAGE_ID,
@@ -33,11 +36,7 @@ DEPLOY_SETTINGS = {
 
 
 class TestCheckTarget:
-    """Development is always in reach; production only when switched on."""
-
-    def test_development_is_always_in_reach(self, bench: Bench) -> None:
-        """Every green merge to main deploys to development (AC-24)."""
-        assert bench.run(TARGET, "development").returncode == 0
+    """Production is the one environment, in reach only when switched on."""
 
     def test_production_is_in_reach_when_switched_on(self, bench: Bench) -> None:
         """`production_enabled` = `true` lets production through."""
@@ -58,13 +57,14 @@ class TestCheckTarget:
         assert "production is switched off" in result.stderr
 
     @pytest.mark.parametrize(
-        "arguments", [(), ("staging",), ("Production",), ("a", "b")]
+        "arguments",
+        [(), ("development",), ("staging",), ("Production",), ("a", "b")],
     )
     def test_any_other_environment_is_wrong_usage(
         self, bench: Bench, arguments: tuple[str, ...]
     ) -> None:
-        """There are exactly two environments and no staging (PRD §8)."""
-        assert bench.run(TARGET, *arguments).returncode == 64
+        """Production is the only environment for now (ADR-0011, 2026-12-11)."""
+        assert bench.run(TARGET, *arguments, **ON).returncode == 64
 
 
 @pytest.fixture
@@ -77,15 +77,16 @@ def migrator(bench: Bench) -> Bench:
 class TestMigrate:
     """Migrations run against the environment's database, production locked."""
 
-    def test_development_migrates_with_production_settings(
+    def test_production_migrates_with_production_settings(
         self, migrator: Bench
     ) -> None:
-        """The runner checks the URL as production does: TLS, not local."""
+        """Switched on, the runner checks the URL as production does: TLS."""
         result = migrator.run(
             MIGRATE,
-            "development",
+            "production",
             WARMLY_DATABASE_URL=DATABASE_URL,
             WARMLY_AUTH_ISSUER=ISSUER,
+            **ON,
         )
 
         assert result.returncode == 0, result.stderr
@@ -107,19 +108,6 @@ class TestMigrate:
         assert result.returncode == 1
         assert not migrator.calls("python")
 
-    def test_production_migrates_when_switched_on(self, migrator: Bench) -> None:
-        """Switched on, production migrates like development."""
-        result = migrator.run(
-            MIGRATE,
-            "production",
-            WARMLY_DATABASE_URL=DATABASE_URL,
-            WARMLY_AUTH_ISSUER=ISSUER,
-            PRODUCTION_ENABLED="true",
-        )
-
-        assert result.returncode == 0
-        assert migrator.calls("python") == ["-m warmly.db.migrate"]
-
     @pytest.mark.parametrize("missing", ["WARMLY_DATABASE_URL", "WARMLY_AUTH_ISSUER"])
     def test_could_not_run_without_its_settings(
         self, migrator: Bench, missing: str
@@ -128,7 +116,7 @@ class TestMigrate:
         settings = {"WARMLY_DATABASE_URL": DATABASE_URL, "WARMLY_AUTH_ISSUER": ISSUER}
         del settings[missing]
 
-        result = migrator.run(MIGRATE, "development", **settings)
+        result = migrator.run(MIGRATE, "production", **settings, **ON)
 
         assert result.returncode == 2
         assert missing in result.stderr
@@ -141,9 +129,10 @@ class TestMigrate:
 
         result = migrator.run(
             MIGRATE,
-            "development",
+            "production",
             WARMLY_DATABASE_URL=DATABASE_URL,
             WARMLY_AUTH_ISSUER=ISSUER,
+            **ON,
         )
 
         assert result.returncode == 1
@@ -161,16 +150,16 @@ def fly(bench: Bench) -> Bench:
 
 
 class TestDeployApi:
-    """The image the build made is the image each environment runs."""
+    """The image the build made is the image production runs."""
 
     def test_pushes_and_deploys_the_built_image_to_the_environment_s_app(
         self, fly: Bench
     ) -> None:
         """Same image ID, the app's own registry path, the app's own config."""
-        result = fly.run(DEPLOY_API, "development", **DEPLOY_SETTINGS)
+        result = fly.run(DEPLOY_API, "production", **DEPLOY_SETTINGS, **ON)
 
         assert result.returncode == 0, result.stderr
-        remote = f"registry.fly.io/warmly-api-dev:{COMMIT}"
+        remote = f"registry.fly.io/warmly-api:{COMMIT}"
         assert fly.calls("docker") == [
             "image inspect --format {{.Id}} " + DEPLOY_SETTINGS["IMAGE"],
             f"tag {DEPLOY_SETTINGS['IMAGE']} {remote}",
@@ -178,13 +167,13 @@ class TestDeployApi:
         ]
         assert fly.calls("flyctl") == [
             "auth docker",
-            "deploy --app warmly-api-dev --config deploy/fly/development.toml "
+            "deploy --app warmly-api --config deploy/fly/production.toml "
             f"--image {remote} --env WARMLY_AUTH_ISSUER={ISSUER}",
         ]
 
     def test_never_prints_or_passes_on_the_token(self, fly: Bench) -> None:
         """The token is read by flyctl from its environment, nowhere else."""
-        result = fly.run(DEPLOY_API, "development", **DEPLOY_SETTINGS)
+        result = fly.run(DEPLOY_API, "production", **DEPLOY_SETTINGS, **ON)
 
         assert TOKEN not in result.stdout + result.stderr
         assert all(TOKEN not in call for call in fly.calls("flyctl"))
@@ -193,8 +182,9 @@ class TestDeployApi:
         """Build once, promote the same artefact: a different ID stops it."""
         result = fly.run(
             DEPLOY_API,
-            "development",
+            "production",
             **(DEPLOY_SETTINGS | {"IMAGE_ID": "sha256:" + "cd" * 32}),
+            **ON,
         )
 
         assert result.returncode == 1
@@ -207,49 +197,34 @@ class TestDeployApi:
         """Unset means the feature is off; empty ones are not passed either."""
         result = fly.run(
             DEPLOY_API,
-            "development",
+            "production",
             **DEPLOY_SETTINGS,
+            **ON,
             WARMLY_CLERK_ISSUER="https://clerk.example.com",
-            WARMLY_CLERK_AUTHORIZED_PARTIES="https://dev.warmly.example",
+            WARMLY_CLERK_AUTHORIZED_PARTIES="https://warmly.example",
             WARMLY_CLERK_REQUIRED_FEATURE="",
         )
 
         assert result.returncode == 0, result.stderr
         deploy = fly.calls("flyctl")[-1]
         assert "--env WARMLY_CLERK_ISSUER=https://clerk.example.com" in deploy
-        assert (
-            "--env WARMLY_CLERK_AUTHORIZED_PARTIES=https://dev.warmly.example" in deploy
-        )
+        assert "--env WARMLY_CLERK_AUTHORIZED_PARTIES=https://warmly.example" in deploy
         assert "WARMLY_CLERK_REQUIRED_FEATURE" not in deploy
 
     def test_production_is_never_deployed_while_switched_off(self, fly: Bench) -> None:
         """Nothing is pushed and nothing is deployed (AC-24)."""
-        result = fly.run(
-            DEPLOY_API, "production", **(DEPLOY_SETTINGS | {"FLY_APP": "warmly-api"})
-        )
+        result = fly.run(DEPLOY_API, "production", **DEPLOY_SETTINGS)
 
         assert result.returncode == 1
         assert not fly.calls("docker")
         assert not fly.calls("flyctl")
-
-    def test_production_uses_its_own_config(self, fly: Bench) -> None:
-        """Switched on, production gets deploy/fly/production.toml."""
-        result = fly.run(
-            DEPLOY_API,
-            "production",
-            **(DEPLOY_SETTINGS | {"FLY_APP": "warmly-api"}),
-            PRODUCTION_ENABLED="true",
-        )
-
-        assert result.returncode == 0, result.stderr
-        assert "--config deploy/fly/production.toml" in fly.calls("flyctl")[-1]
 
     @pytest.mark.parametrize("missing", sorted(DEPLOY_SETTINGS))
     def test_could_not_run_without_its_settings(self, fly: Bench, missing: str) -> None:
         """Exit 2, naming what is missing, before anything is pushed."""
         settings = {k: v for k, v in DEPLOY_SETTINGS.items() if k != missing}
 
-        result = fly.run(DEPLOY_API, "development", **settings)
+        result = fly.run(DEPLOY_API, "production", **settings, **ON)
 
         assert result.returncode == 2
         assert missing in result.stderr
@@ -268,7 +243,9 @@ class TestDeployApi:
         self, fly: Bench, name: str, value: str
     ) -> None:
         """The image is tagged with the commit; the app is a Fly app name."""
-        result = fly.run(DEPLOY_API, "development", **(DEPLOY_SETTINGS | {name: value}))
+        result = fly.run(
+            DEPLOY_API, "production", **(DEPLOY_SETTINGS | {name: value}), **ON
+        )
 
         assert result.returncode == 2
         assert not fly.calls("flyctl")

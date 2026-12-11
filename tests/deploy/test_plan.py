@@ -1,7 +1,8 @@
 """What the pipeline deploys, and where: `scripts/deploy/plan.sh` (issue 61).
 
-The deploy workflow's first job asks this script whether to deploy at all,
-which commit, and whether production is in reach. Every later job follows
+The deploy workflow's first job asks this script whether to deploy at all
+and which commit. Warmly has one environment, production (ADR-0011,
+amended 2026-12-11), so deploying means deploying to production. Every later job follows
 its answer, so the order of the gates is decided here and tested here,
 not checked by hand (ADR-0011; PRD §10).
 
@@ -10,9 +11,9 @@ The rules:
 - Deploy only a commit on this repository's `main`: after CI on a push to
   `main` has succeeded, or when someone starts the workflow on `main`.
   Never for a pull request, a fork or another branch.
-- Production is in reach only when the repository variable
+- Even then, deploy only when the repository variable
   `production_enabled` is exactly `true`. Anything else, including unset,
-  `True` or `yes`, keeps it off.
+  `True` or `yes`, deploys nothing.
 """
 
 import pytest
@@ -34,6 +35,7 @@ GREEN_PUSH_TO_MAIN = {
     "REPOSITORY": REPOSITORY,
     "REF": "refs/heads/main",
     "SHA": OTHER_COMMIT,
+    "PRODUCTION_ENABLED": "true",
 }
 
 DISPATCH_ON_MAIN = {
@@ -41,6 +43,7 @@ DISPATCH_ON_MAIN = {
     "REPOSITORY": REPOSITORY,
     "REF": "refs/heads/main",
     "SHA": COMMIT,
+    "PRODUCTION_ENABLED": "true",
 }
 
 
@@ -64,7 +67,7 @@ class TestWhatIsDeployed:
 
         assert result["deploy"] == "true"
         assert result["sha"] == COMMIT
-        assert result["production"] == "false"
+        assert set(result) == {"deploy", "sha", "reason"}
 
     def test_a_run_started_by_hand_on_main_deploys_main(self, bench: Bench) -> None:
         """Starting the workflow on main deploys main's current commit."""
@@ -96,7 +99,7 @@ class TestWhatIsDeployed:
         result = plan(bench, **(GREEN_PUSH_TO_MAIN | {name: value}))
 
         assert result["deploy"] == "false"
-        assert result["production"] == "false"
+        assert result["sha"] == ""
         assert result["reason"]
 
     @pytest.mark.parametrize("ref", ["refs/heads/develop", "refs/tags/v1", ""])
@@ -130,40 +133,35 @@ class TestWhatIsDeployed:
 
 
 class TestProductionIsGatedOff:
-    """Production is in reach only when a person has switched it on."""
-
-    def test_production_follows_a_green_main_when_switched_on(
-        self, bench: Bench
-    ) -> None:
-        """`production_enabled` = `true` puts production in reach (AC-24)."""
-        result = plan(bench, **GREEN_PUSH_TO_MAIN, PRODUCTION_ENABLED="true")
-
-        assert result["deploy"] == "true"
-        assert result["production"] == "true"
+    """Nothing is deployed until a person has switched production on."""
 
     @pytest.mark.parametrize(
-        "value", ["", "True", "TRUE", "yes", "1", "true ", "false"]
+        "value", [None, "", "True", "TRUE", "yes", "1", "true ", "false"]
     )
-    def test_anything_but_exactly_true_keeps_production_off(
-        self, bench: Bench, value: str
+    def test_anything_but_exactly_true_deploys_nothing(
+        self, bench: Bench, value: str | None
     ) -> None:
         """Unset, misspelt or capitalised all mean off: the gate fails closed."""
-        result = plan(bench, **GREEN_PUSH_TO_MAIN, PRODUCTION_ENABLED=value)
+        settings = dict(GREEN_PUSH_TO_MAIN)
+        if value is None:
+            del settings["PRODUCTION_ENABLED"]
+        else:
+            settings["PRODUCTION_ENABLED"] = value
 
-        assert result["production"] == "false"
-
-    def test_production_is_never_in_reach_when_nothing_is_deployed(
-        self, bench: Bench
-    ) -> None:
-        """Switching production on does not deploy a red or foreign commit."""
-        result = plan(
-            bench,
-            **(GREEN_PUSH_TO_MAIN | {"RUN_CONCLUSION": "failure"}),
-            PRODUCTION_ENABLED="true",
-        )
+        result = plan(bench, **settings)
 
         assert result["deploy"] == "false"
-        assert result["production"] == "false"
+        assert result["sha"] == ""
+        assert result["reason"] == "production is switched off"
+
+    def test_switching_production_on_does_not_deploy_a_red_commit(
+        self, bench: Bench
+    ) -> None:
+        """A red or foreign commit is refused for its own reason."""
+        result = plan(bench, **(GREEN_PUSH_TO_MAIN | {"RUN_CONCLUSION": "failure"}))
+
+        assert result["deploy"] == "false"
+        assert result["reason"] == "CI did not succeed"
 
 
 def test_could_not_run_without_a_place_for_its_answer(bench: Bench) -> None:

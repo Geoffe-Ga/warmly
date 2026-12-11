@@ -1,27 +1,26 @@
 name: Deploy
 
-# Build once, deploy to development, smoke check it, then (only when a
-# person has switched production on) pass the Release Gate, deploy the
-# same build to production and smoke check that (issue 61; ADR-0011;
-# PRD §10, REL-001 to REL-007; AC-24).
+# Warmly deploys to one environment, production (ADR-0011, amended
+# 2026-12-11: two users, so no development deploy for now). Only when a
+# person has switched production on, a green main is built once, passes
+# the Release Gate, and is deployed and smoke checked (issue 61; PRD §10,
+# REL-001 to REL-007; AC-24).
 #
-#   plan ─▶ build ─▶ development (migrate, API, app) ─▶ smoke
-#                          │
-#                          ▼  only if production_enabled is "true"
-#         release-gate ─▶ production (migrate, API, app) ─▶ smoke
-#                                                          │ on failure
-#                                                          ▼
-#                                             rollback-or-halt (#64)
+#   plan ─┬─▶ build ────────┬─▶ production (back up, migrate, API, app) ─▶ smoke
+#         └─▶ release-gate ─┘                                    │ on failure
+#                                                                ▼
+#                                                   rollback-or-halt (#64)
 #
 # What runs is decided by scripts/deploy/plan.sh, tested in
 # tests/deploy/test_plan.py; the shape of this file is tested in
 # tests/deploy/test_pipeline.py. Secrets come only from the GitHub
-# environments `development` and `production`, which only the jobs in
-# deploy-environment.yml can read. See docs/runbooks/environments.md.
+# environment `production`, which only the job in deploy-environment.yml
+# can read. See docs/runbooks/environments.md.
 
 on:
   # After CI finishes on main. The plan deploys only a push to main in this
-  # repository whose CI succeeded, never a pull request.
+  # repository whose CI succeeded, never a pull request, and nothing at all
+  # while production is switched off.
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -48,7 +47,6 @@ jobs:
     outputs:
       deploy: ${{ steps.plan.outputs.deploy }}
       sha: ${{ steps.plan.outputs.sha }}
-      production: ${{ steps.plan.outputs.production }}
     steps:
       - name: Checkout the scripts
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -71,10 +69,10 @@ jobs:
           PRODUCTION_ENABLED: ${{ vars.production_enabled }}
 
   build:
-    # The API image is built here, once, and released unchanged to both
-    # environments: each deploy checks the image ID it was given. The app
-    # is built in each environment's job, because Vite writes the
-    # environment's public settings into it (ADR-0011).
+    # The API image is built here, once, and released unchanged: the deploy
+    # checks the image ID it was given. The app is built in the deploy job,
+    # because Vite writes the environment's public settings into it
+    # (ADR-0011).
     name: Build the API image
     needs: plan
     if: needs.plan.outputs.deploy == 'true'
@@ -111,26 +109,13 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  development:
-    name: Development
-    needs: [plan, build]
-    if: needs.plan.outputs.deploy == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/deploy-environment.yml
-    with:
-      environment: development
-      sha: ${{ needs.plan.outputs.sha }}
-      image: ${{ needs.build.outputs.image }}
-      image-id: ${{ needs.build.outputs.image-id }}
-
   release-gate:
     # Production deploys only a commit the Release Gate passes: every check
     # in release/required-checks.yml there, finished and successful (#63).
     # The same script and manifest as CI's Release Gate job.
     name: Release Gate (production)
-    needs: [plan, development]
-    if: needs.plan.outputs.production == 'true'
+    needs: plan
+    if: needs.plan.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -166,7 +151,7 @@ jobs:
   production:
     name: Production
     needs: [plan, build, release-gate]
-    if: needs.plan.outputs.production == 'true'
+    if: needs.plan.outputs.deploy == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/deploy-environment.yml
@@ -181,8 +166,8 @@ jobs:
     # release (if it is data-compatible) and halting. Until then it halts:
     # it fails the run, changes nothing, and points to the runbook.
     name: Rollback or halt (production)
-    needs: [plan, release-gate, production]
-    if: failure() && needs.plan.outputs.production == 'true'
+    needs: [plan, build, release-gate, production]
+    if: failure() && needs.plan.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

@@ -3,7 +3,7 @@
 # ADR-0011).
 #
 # Usage:
-#   scripts/deploy/migrate.sh development|production
+#   scripts/deploy/migrate.sh production
 #
 # Needs:
 #   WARMLY_DATABASE_URL  the environment's administrative connection (the

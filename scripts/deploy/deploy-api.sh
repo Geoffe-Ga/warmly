@@ -3,7 +3,7 @@
 # ADR-0011).
 #
 # Usage:
-#   scripts/deploy/deploy-api.sh development|production
+#   scripts/deploy/deploy-api.sh production
 #
 # Needs:
 #   FLY_APP             the environment's Fly app (GitHub variable)

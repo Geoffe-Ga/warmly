@@ -3,18 +3,19 @@
 #
 # The workflow's first job runs this, and every later job follows its
 # answer, written to $GITHUB_OUTPUT:
-#   deploy=true|false      whether to deploy at all
-#   sha=<commit>           the commit to build and deploy
-#   production=true|false  whether production is in reach
-#   reason=<text>          why, in words, for the run's log
+#   deploy=true|false  whether to deploy to production
+#   sha=<commit>       the commit to build and deploy, empty if none
+#   reason=<text>      why, in words, for the run's log
+#
+# Warmly has one environment, production (ADR-0011, amended 2026-12-11).
 #
 # Deploy only a commit on this repository's main:
 #   - workflow_run: CI ran for a push to main in this repository and
 #     succeeded. The commit is the one CI tested.
 #   - workflow_dispatch: the workflow was started by hand on main.
 # Anything else (a pull request, a fork, another branch, a red CI) deploys
-# nothing. Production is in reach only when PRODUCTION_ENABLED, the
-# repository variable production_enabled, is exactly "true".
+# nothing, and so does every run until PRODUCTION_ENABLED, the repository
+# variable production_enabled, is exactly "true".
 #
 # Inputs, from the workflow's context: EVENT_NAME, REPOSITORY, REF, SHA,
 # and for workflow_run RUN_EVENT, RUN_CONCLUSION, RUN_HEAD_BRANCH,
@@ -65,22 +66,22 @@ workflow_dispatch)
     ;;
 esac
 
+if [[ "$deploy" == "true" && "${PRODUCTION_ENABLED:-}" != "true" ]]; then
+    deploy="false"
+    reason="production is switched off"
+fi
+
 # Only values this script checked are written: GITHUB_OUTPUT is read as
 # lines, so nothing taken from the event goes in unless it is a hash.
-production="false"
 if [[ "$deploy" != "true" ]]; then
     sha=""
 else
     [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || could_not_run "The commit is not a full hash."
-    if [[ "${PRODUCTION_ENABLED:-}" == "true" ]]; then
-        production="true"
-    fi
 fi
 
 {
     echo "deploy=$deploy"
     echo "sha=$sha"
-    echo "production=$production"
     echo "reason=$reason"
 } >> "$GITHUB_OUTPUT"
-echo "Deploy: $deploy; production: $production ($reason)."
+echo "Deploy to production: $deploy ($reason)."

@@ -28,6 +28,18 @@ the whole product; items are added here as the work that creates them lands.
 - [ ] **A build made with `--mode e2e` cannot be published.** It contains the
       in-memory test doubles. Tracked in #61.
 
+## Backups (ADR-0011 amendment, 2026-12-11)
+
+- [ ] **Daily backups with a 30-day window (AC-25).** Production is on
+      Supabase's Free plan, which keeps none. The deploy keeps an encrypted
+      backup of `warmly_private` before every migration, for 90 days, but
+      that is not a daily window and does not include accounts. Needed
+      before more people than the owners use Warmly: Supabase Pro, or a
+      scheduled encrypted dump. Tracked in #65.
+- [ ] **A backup has been restored once**, following "Restoring a backup"
+      in `docs/runbooks/environments.md`, so the passphrase and the steps
+      are known to work.
+
 ## Creekmasons accounts (`docs/adr/0018-creekmasons-sign-in-and-workshop-plan.md`)
 
 Only if `WARMLY_CLERK_ISSUER` is set. Unset, every Clerk token is refused.

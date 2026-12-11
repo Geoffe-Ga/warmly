@@ -1,20 +1,23 @@
 name: Deploy an environment
 
-# One environment's deploy, called by deploy.yml for development and then
-# production (issue 61; ADR-0011). The job declares its GitHub
-# environment, so it alone can read that environment's secrets; nothing is
-# passed in from the caller but names and the image.
+# One environment's deploy, called by deploy.yml for production, the one
+# environment for now (issue 61; ADR-0011, amended 2026-12-11). Kept
+# separate so a development environment can come back without copying
+# it. The job declares its GitHub environment, so it alone can read that
+# environment's secrets; nothing is passed in from the caller but names
+# and the image.
 #
-# Order: migrate the database (forward-only, ADR-0002), release the API
-# image, publish the app, then smoke check the public origin. Every step
-# that writes to the environment runs scripts/deploy/check-target.sh
-# first, which refuses production unless production_enabled is "true".
+# Order: back up the database, encrypted (Supabase Free keeps no backups),
+# keep the backup, migrate (forward-only, ADR-0002), release the API image,
+# publish the app, then smoke check the public origin. Every step that
+# touches the environment runs scripts/deploy/check-target.sh first, which
+# refuses production unless production_enabled is "true".
 
 on:
   workflow_call:
     inputs:
       environment:
-        description: development or production
+        description: production, the one environment for now
         type: string
         required: true
       sha:
@@ -65,6 +68,24 @@ jobs:
 
       - name: Install the API's dependencies
         run: python -m pip install --require-hashes --no-deps -r requirements.txt
+
+      - name: Back up the database, encrypted
+        run: ./scripts/deploy/backup-database.sh "$TARGET" database-backup
+        env:
+          TARGET: ${{ inputs.environment }}
+          WARMLY_DATABASE_URL: ${{ secrets.WARMLY_MIGRATION_DATABASE_URL }}
+          WARMLY_BACKUP_PASSPHRASE: ${{ secrets.WARMLY_BACKUP_PASSPHRASE }}
+
+      - name: Keep the backup
+        # Encrypted, so it is safe in a public repository's artifacts. 90
+        # days is the longest GitHub keeps them; download one from the run
+        # (docs/runbooks/environments.md, "Restoring a backup").
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: database-backup-${{ inputs.environment }}-${{ inputs.sha }}-${{ github.run_attempt }}
+          path: database-backup
+          retention-days: 90
+          if-no-files-found: error
 
       - name: Migrate the database
         run: ./scripts/deploy/migrate.sh "$TARGET"
