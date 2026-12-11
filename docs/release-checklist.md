@@ -28,6 +28,35 @@ the whole product; items are added here as the work that creates them lands.
 - [ ] **A build made with `--mode e2e` cannot be published.** It contains the
       in-memory test doubles. Tracked in #61.
 
+## Creekmasons accounts (`docs/adr/0018-creekmasons-sign-in-and-workshop-plan.md`)
+
+Only if `WARMLY_CLERK_ISSUER` is set. Unset, every Clerk token is refused.
+
+- [ ] **The Clerk Production instance requires a verified email address** at
+      sign-up. That is the control; the API's `email_verified` check is
+      defence in depth.
+- [ ] **The session token carries `"email_verified": "{{user.email_verified}}"`**
+      (Dashboard, Sessions, Customize session token). Without it every
+      Creekmasons token is refused.
+- [ ] **A feature with the slug in `WARMLY_CLERK_REQUIRED_FEATURE`**
+      (default `warmly`) is attached to each Workshop plan that includes
+      Warmly, and production Billing is connected to Stripe.
+- [ ] **`WARMLY_CLERK_AUTHORIZED_PARTIES` is exactly Warmly's origin**, and
+      the instance allows redirects back to it.
+- [ ] **Clerk loads under the production Content Security Policy.** Before
+      `VITE_CLERK_PUBLISHABLE_KEY` is set in any deployed environment, open
+      the deployed sign-in page with the browser console open, sign in with
+      a Creekmasons account and confirm that no CSP violation is reported
+      (`connect-src`, `img-src`, `frame-src`, `style-src`, `worker-src`).
+      The automated tests use a stand-in for Clerk, so they cannot show
+      this. If Clerk needs another origin, add it to
+      `config/security-headers.ts` narrowly, never as a wildcard.
+- [ ] **The live smoke test has passed** against the Production instance:
+      sign in, sync with the plan, `403 billing.plan_required` without it,
+      revoke a device after a recent sign-in, sign out. Until it has, the
+      claim names and values (`sts`, `fva`, `fea`) rest on Clerk's
+      documentation.
+
 ## Trusted-device unlock (issue #20, `docs/adr/0004-trusted-device-unlock.md`)
 
 - [ ] **Checked on a real iPhone**, in Safari and as an installed app: set a

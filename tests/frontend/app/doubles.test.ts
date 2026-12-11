@@ -51,6 +51,8 @@ import {
   normaliseRecoveryKey,
 } from "../../../src/testing/fake-key-vault";
 import { describeError } from "../../../src/ui/error-messages";
+import { CombinedAuthClient } from "../../../src/auth/combined-auth-client";
+import { FAKE_CREEKMASONS_ACCOUNT } from "../../../src/testing/fake-creekmasons";
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -695,7 +697,12 @@ describe("createServices", () => {
   it("uses the in-memory doubles outside production builds", () => {
     const services = createServices();
 
-    expect(services.auth).toBeInstanceOf(FakeAuthClient);
+    // Warmly's own double and the Creekmasons double, behind one client.
+    expect(services.auth).toBeInstanceOf(CombinedAuthClient);
+    expect(services.creekmasons?.pricingUrl).toBe(
+      `${FAKE_CREEKMASONS_ACCOUNT}/pricing`,
+    );
+    expect(services.plan.required()).toBe(false);
     expect(services.vault).toBeInstanceOf(AccountVault);
     expect(services.devices).toBeInstanceOf(AccountDevices);
     expect(services.session.state).toBe("signed_out");
@@ -742,6 +749,7 @@ describe("describeError", () => {
       "isn't registered with your account",
     ],
     [new ApiError("clock_wrong"), "Set the date and time to automatic"],
+    [new ApiError("plan_required"), "doesn't include Warmly"],
     [new ApiError("unexpected"), "Something went wrong"],
     [new ApiError("device_revoked"), "has been removed from your account"],
     [new ApiError("reauthentication_required"), "entered again"],

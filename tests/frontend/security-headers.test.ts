@@ -116,3 +116,48 @@ describe("connect sources from the build environment", () => {
     ).toThrow(TypeError);
   });
 });
+
+describe("the Creekmasons Clerk instance (ADR-0018)", () => {
+  it("adds the Clerk Frontend API to connect-src, and nothing to script-src", () => {
+    const sources = connectSourcesFromEnv({
+      VITE_CLERK_FRONTEND_API: "https://clerk.warmly.example",
+    });
+
+    expect(sources).toEqual({ clerkOrigin: "https://clerk.warmly.example" });
+    const directives = cspDirectives(sources);
+    expect(directives.get("connect-src")).toEqual([
+      "'self'",
+      "https://clerk.warmly.example",
+    ]);
+    expect(directives.get("script-src")).toEqual(["'self'"]);
+    expect(directives.get("style-src")).toEqual(["'self'"]);
+    expect(cspHeader(sources)).not.toMatch(
+      /unsafe-inline|unsafe-eval|\*|data:|blob:/,
+    );
+  });
+
+  it("allows exactly the origin, whatever path the variable carries", () => {
+    expect(
+      connectSourcesFromEnv({
+        VITE_CLERK_FRONTEND_API: "https://clerk.warmly.example/v1?x=1",
+      }),
+    ).toEqual({ clerkOrigin: "https://clerk.warmly.example" });
+  });
+
+  it("refuses a plain-http Clerk host", () => {
+    const sources = connectSourcesFromEnv({
+      VITE_CLERK_FRONTEND_API: "http://clerk.warmly.example",
+    });
+    expect(() => cspHeader(sources)).toThrow(/https origins/);
+  });
+
+  it("refuses a value that is not a URL", () => {
+    expect(() =>
+      connectSourcesFromEnv({ VITE_CLERK_FRONTEND_API: "clerk" }),
+    ).toThrow(TypeError);
+  });
+
+  it("allows nothing extra when it is empty", () => {
+    expect(connectSourcesFromEnv({ VITE_CLERK_FRONTEND_API: "" })).toEqual({});
+  });
+});

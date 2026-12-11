@@ -28,6 +28,8 @@ the working rules.
 ## Everything else
 
 - **Decisions:** [adr/](adr/README.md).
+- **Creekmasons sign-in and the Workshop plan:**
+  [ADR-0018](adr/0018-creekmasons-sign-in-and-workshop-plan.md).
 - **Security:** [authentication](security/authentication.md), the
   [isolation test matrix](security/isolation-test-matrix.md) (generated),
   the [threat model](security/threat-model.md).

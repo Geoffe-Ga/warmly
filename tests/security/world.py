@@ -86,9 +86,14 @@ class World:
     database_url: str
     a: Account
     b: Account
+    # The Creekmasons (Clerk) instance's key pair, which the application also
+    # trusts (ADR-0018).
+    clerk: Signer
 
     @staticmethod
-    def build(client: TestClient, signer: Signer, database_url: str) -> "World":
+    def build(
+        client: TestClient, signer: Signer, database_url: str, clerk: Signer
+    ) -> "World":
         """Set both accounts up through the API."""
         world = World(
             client,
@@ -96,6 +101,7 @@ class World:
             database_url,
             _account(client, signer, "A"),
             _account(client, signer, "B"),
+            clerk,
         )
         return world
 

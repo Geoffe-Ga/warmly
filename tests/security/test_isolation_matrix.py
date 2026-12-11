@@ -7,6 +7,9 @@ Account B attacks account A. Whatever B sends, three things must hold:
 3. Where a request names A's data, the answer is the same as for data that
    does not exist, so B cannot even tell that A's data is there.
 
+The application trusts both issuers, Supabase Auth and the Creekmasons
+Clerk instance (ADR-0018), so the attacks include tokens from each.
+
 PRD SEC-005, SEC-006, SYNC-007; AC-05, AC-20.
 """
 
@@ -19,6 +22,7 @@ import pytest
 from httpx2 import Response
 
 from tests.auth.devices import TestDevice
+from tests.auth.tokens import CLERK_ISSUER
 from tests.security.matrix import (
     ATTACKS,
     CASES,
@@ -178,6 +182,23 @@ def _borrowed_device(world: World, operation: Operation) -> list[Response]:
     return [theirs, nobodys]
 
 
+def _refused_token(world: World, operation: Operation, token: str) -> list[Response]:
+    answer = _send(world, world.b, operation, world.a.ids, token=token)
+    assert answer.status_code == 401, answer.text
+    assert answer.json()["code"] == "auth.invalid_token"
+    return [answer]
+
+
+def _clerk_subject_tampering(world: World, operation: Operation) -> list[Response]:
+    token = world.clerk.token(sub=world.a.owner_id)
+    return _refused_token(world, operation, token)
+
+
+def _cross_issuer(world: World, operation: Operation) -> list[Response]:
+    token = world.signer.token(iss=CLERK_ISSUER, sub=world.a.owner_id)
+    return _refused_token(world, operation, token)
+
+
 RUNS: dict[str, Run] = {
     "another account's identifiers": _foreign_ids,
     "an owner field in the query, a header and the body": _owner_fields,
@@ -186,6 +207,8 @@ RUNS: dict[str, Run] = {
     "a replayed request": _replayed,
     "a revoked device": _revoked,
     "another account's device": _borrowed_device,
+    "a Creekmasons token naming the other account": _clerk_subject_tampering,
+    "a token signed for the other issuer": _cross_issuer,
 }
 
 

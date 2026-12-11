@@ -77,6 +77,8 @@ User A's authenticated client cannot list, decrypt, mutate, or discover User B's
   - `tests/api/test_recovery.py`
   - `tests/api/test_revocation.py`
   - `tests/api/test_sync_changes.py`
+  - `tests/auth/test_clerk_verifier.py`
+  - `tests/auth/test_issuers.py`
   - `tests/auth/test_verifier.py`
   - `tests/db/test_device_store.py`
   - `tests/db/test_ownership.py`

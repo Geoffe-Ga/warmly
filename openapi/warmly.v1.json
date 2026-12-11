@@ -900,6 +900,16 @@
             },
             "description": "Missing or unacceptable access token, or a request not signed by one of the account's devices"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly"
+          },
           "409": {
             "content": {
               "application/json": {
@@ -999,6 +1009,16 @@
             },
             "description": "Missing or unacceptable access token, or a request not signed by one of the account's devices"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -1053,7 +1073,7 @@
     },
     "/v1/devices/{device_id}/revoke": {
       "post": {
-        "description": "Revoke a device so that nothing it sends is accepted again.\n\nThe request must be signed by one of the account's devices, and the\nsession must show that the password was entered in the last few minutes:\nsomeone who picks up an unlocked device cannot revoke the owner's others.\nA device may revoke itself. A revoked device ID can never be used again.\n\nArgs:\n    device_id: The device to revoke.\n    http_request: The request, for the application's clock.\n    caller: The verified account and device.\n    devices: Where devices are kept.\n\nReturns:\n    The device with ``revoked_at`` set.\n\nRaises:\n    ProblemError: 403 if the password was not entered recently; 404 if\n        the device is not one of the caller's, whether or not it exists\n        on another account.",
+        "description": "Revoke a device so that nothing it sends is accepted again.\n\nThe request must be signed by one of the account's devices, and the\nsession must show that the first factor (for Warmly's own accounts, the\npassword) was entered in the last few minutes: someone who picks up an\nunlocked device cannot revoke the owner's others. It never needs a\nWorkshop plan.\nA device may revoke itself. A revoked device ID can never be used again.\n\nArgs:\n    device_id: The device to revoke.\n    http_request: The request, for the application's clock.\n    caller: The verified account and device.\n    devices: Where devices are kept.\n\nReturns:\n    The device with ``revoked_at`` set.\n\nRaises:\n    ProblemError: 403 if the first factor was not entered recently; 404 if\n        the device is not one of the caller's, whether or not it exists\n        on another account.",
         "operationId": "revoke_device_v1_devices__device_id__revoke_post",
         "parameters": [
           {
@@ -1185,6 +1205,16 @@
             },
             "description": "Missing or unacceptable access token, or a request not signed by one of the account's devices"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1251,6 +1281,16 @@
               }
             },
             "description": "Missing or unacceptable access token, or a request not signed by one of the account's devices"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly"
           },
           "404": {
             "content": {
@@ -1340,6 +1380,16 @@
               }
             },
             "description": "Missing or unacceptable access token, or a request not signed by one of the account's devices"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly"
           },
           "404": {
             "content": {
@@ -1440,6 +1490,16 @@
             },
             "description": "Missing or unacceptable access token, or a request not signed by one of the account's devices"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -1538,6 +1598,16 @@
               }
             },
             "description": "Missing or unacceptable access token, or a request not signed by one of the account's devices"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly"
           },
           "404": {
             "content": {
@@ -1638,6 +1708,16 @@
             },
             "description": "Missing or unacceptable access token, or a request not signed by one of the account's devices"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -1736,6 +1816,16 @@
               }
             },
             "description": "Missing or unacceptable access token, or a request not signed by one of the account's devices"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly"
           },
           "404": {
             "content": {
@@ -1845,6 +1935,16 @@
               }
             },
             "description": "Missing or unacceptable access token, or a request not signed by one of the account's devices"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly"
           },
           "404": {
             "content": {
@@ -1987,6 +2087,16 @@
             },
             "description": "Missing or unacceptable access token, or a request not signed by one of the account's devices"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -2071,6 +2181,16 @@
               }
             },
             "description": "Missing or unacceptable access token, or a request not signed by one of the account's devices"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly"
           },
           "409": {
             "content": {
@@ -2182,6 +2302,16 @@
               }
             },
             "description": "Missing or unacceptable access token, or a request not signed by one of the account's devices"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly"
           },
           "409": {
             "content": {
@@ -2299,6 +2429,16 @@
               }
             },
             "description": "Missing or unacceptable access token, or a request not signed by one of the account's devices"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly"
           },
           "422": {
             "content": {
