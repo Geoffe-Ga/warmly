@@ -144,8 +144,9 @@ well; it is not set.
 Railway gives a Website an address of its own as well
 (`warmly-web-production.up.railway.app`). It is not the app's origin: Clerk
 and the API's CORS name only the custom domain, so nobody can sign in
-there. Remove it under Settings → Networking once the custom domain serves
-the app.
+there. It cannot be removed: Railway refuses, because a Website must keep
+a Railway domain. What Railway sends from that address has not been looked
+at.
 
 The build writes `dist/_headers` with the Content Security Policy and the
 other security headers from `config/security-headers.ts`. Railway's Website
@@ -288,7 +289,8 @@ Still to see or do:
 - that Railway's edge serves a new build's files as soon as it is
   deployed. Its copy may be kept for a year, and the second build's files
   were the first it ever served, so no deploy has yet replaced one;
-- Railway's own address for the Website
-  (`warmly-web-production.up.railway.app`) is still there
-  ([`warmly-web`](#warmly-web) says why to remove it);
+- whether to send Railway's own address for the Website to the custom
+  domain. Railway refused to remove it ("A Website needs a Railway
+  domain"), so a copy of the app that nobody can sign in to stays
+  reachable there ([`warmly-web`](#warmly-web));
 - backups ([above](#backups)), and a rollback, which has not been tried.
