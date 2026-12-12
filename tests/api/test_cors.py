@@ -361,3 +361,27 @@ def test_an_options_request_that_is_not_a_preflight_reaches_the_router(
 
     assert response.status_code == 405
     assert response.headers["access-control-allow-origin"] == APP
+
+
+def test_the_app_still_starts_and_stops_with_cors_in_front(
+    signer: Signer,
+    device_store: InMemoryDeviceStore,
+    request_counters: InMemoryRequestCounters,
+) -> None:
+    """Startup and shutdown pass through untouched: the pool opens and closes."""
+    database = FakeDatabase()
+    app = create_app(
+        _settings(APP),
+        database=database,
+        token_verifier=verifier(signer),
+        recovery_store=InMemoryRecoveryStore(),
+        device_store=device_store,
+        enrollment_store=InMemoryEnrollmentStore(),
+        sync_store=InMemorySyncStore(),
+        request_counters=request_counters,
+    )
+
+    with TestClient(app) as client:
+        assert client.get("/v1/health").status_code == httpx.codes.OK
+
+    assert database.events == ["open", "close"]
