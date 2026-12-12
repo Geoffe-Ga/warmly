@@ -34,6 +34,18 @@ CLERK_ISSUER_VAR = "WARMLY_CLERK_ISSUER"
 CLERK_PARTIES_VAR = "WARMLY_CLERK_AUTHORIZED_PARTIES"
 CLERK_FEATURE_VAR = "WARMLY_CLERK_REQUIRED_FEATURE"
 
+# Read only by the pre-deploy release step (``warmly.db.release``): the
+# administrative connection that applies migrations, and the password it
+# gives the API's login role (ADR-0020). The running API must never hold
+# either, so ``warmly.entrypoint`` removes them before the server starts and
+# ``warmly.main.serve`` refuses to start while one is set.
+MIGRATION_DATABASE_URL_VAR = "WARMLY_MIGRATION_DATABASE_URL"
+API_LOGIN_CREDENTIAL_VAR = "WARMLY_API_LOGIN_PASSWORD"
+RELEASE_ONLY_VARS: tuple[str, ...] = (
+    MIGRATION_DATABASE_URL_VAR,
+    API_LOGIN_CREDENTIAL_VAR,
+)
+
 # The Clerk Billing feature a Creekmasons account needs to use Warmly
 # (ADR-0018). A session token lists it in ``fea`` as ``u:warmly``.
 DEFAULT_CLERK_REQUIRED_FEATURE = "warmly"
