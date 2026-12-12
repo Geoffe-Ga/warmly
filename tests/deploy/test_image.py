@@ -27,7 +27,9 @@ def test_no_file_at_the_root_decides_how_railway_builds() -> None:
 
     Railway's config-as-code files are not used: ``railway.json`` and
     ``railway.toml`` stop working on 2027-01-01, and the settings live in
-    one table in docs/runbooks/railway.md instead.
+    one table in docs/runbooks/railway.md instead. Railpack's own file is
+    ``deploy/website/railpack.json``, named by a service variable, so it
+    applies to the Website alone.
     """
     for name in (
         "Dockerfile",
@@ -35,6 +37,7 @@ def test_no_file_at_the_root_decides_how_railway_builds() -> None:
         "railway.toml",
         ".railway",
         "nixpacks.toml",
+        "railpack.json",
     ):
         assert not (ROOT / name).exists(), name
 
