@@ -1,6 +1,8 @@
 # ADR-0002: Backend data access, roles and migrations
 
-- **Status:** Accepted
+- **Status:** Accepted; the browser no longer signs in with Supabase Auth
+  (superseded by [ADR-0019](0019-creekmasons-only-sign-in.md)). The schema,
+  roles, owner scope and migrations still stand.
 - **Date:** 2026-11-24
 - **PRD references:** §4.2 [SEC-005, SEC-006], §7 (migrations), §8, §10 [REL-006]
 

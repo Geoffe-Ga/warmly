@@ -87,7 +87,7 @@ The threat model, with the risks that remain, is in
 | ----------- | -------------------------------- | ------------------------------------------------------- |
 | Frontend    | TypeScript PWA (Preact, Vite)    | UI, encryption, local storage and search, sync, AI gate |
 | Backend     | Python FastAPI                   | Sync of ciphertext, devices, recovery envelopes         |
-| Data / Auth | PostgreSQL, Supabase Auth        | Owner-only rows of ciphertext; identity                 |
+| Data / Auth | PostgreSQL, Clerk (Creekmasons)  | Owner-only rows of ciphertext; identity                 |
 | CI          | GitHub Actions                   | Quality gates, security scans, the release gate         |
 
 - **Frontend.** Encryption uses WebCrypto only. Records are kept in IndexedDB, the
@@ -97,7 +97,7 @@ The threat model, with the risks that remain, is in
   owner only, and are rate limited per account and per device. It never sees
   plaintext.
 - **Data / Auth.** Every table denies by default and allows a row to its owner
-  alone. A Creekmasons account (Clerk) is an optional second way to sign in.
+  alone. A Creekmasons account (Clerk) is the only way to sign in.
 - **CI.** Every gate listed below, a secret scan and static analysis. The release
   gate passes only when every required check has succeeded.
 
@@ -113,13 +113,12 @@ warmly/
 ├── DESIGN.md              # Design system; mirrors the tokens in src/styles.css
 ├── warmly/                # FastAPI backend: api/, auth/, schemas/, middleware/, db/
 ├── supabase/migrations/   # Forward-only SQL migrations, applied by `python -m warmly.db.migrate`
-├── supabase/local-auth/   # A local auth server for the sign-in smoke test
 ├── openapi/               # Committed API contract, exported from the code
 ├── src/                   # TypeScript PWA: app/, ui/, domain/, storage/, sync/, crypto/,
 │                          #   devices/, auth/, ai/, api/ (generated types)
 ├── config/                # Build-time config shared with tests (security headers, CSP)
 ├── public/, index.html    # PWA icons and entry; vite.config.ts holds build, manifest and SW
-├── tests/                 # pytest (test_*.py); tests/frontend/ Vitest; tests/live/ smoke test
+├── tests/                 # pytest (test_*.py); tests/frontend/ Vitest
 ├── e2e/                   # Playwright + axe: production/ (the real build), app/ (the build
 │                          #   with test doubles), pwa/ (installed and offline)
 ├── scripts/               # Quality gates; root scripts run both languages
@@ -195,52 +194,21 @@ dependencies are pinned with hashes: edit `requirements.in`, then run
 
 ### Accounts and sign-in
 
-By default `npm run dev` uses in-memory account doubles: nothing is sent anywhere and
-nothing you type is real. To use real accounts, point the app at a Supabase project.
-How the pieces fit is described in [docs/security/authentication.md](docs/security/authentication.md).
+Creekmasons is the only way to sign in
+([ADR-0019](docs/adr/0019-creekmasons-only-sign-in.md)). By default `npm run dev`
+uses an in-memory stand-in for the Creekmasons account: nothing is sent anywhere and
+nothing you type is real. How the pieces fit is described in
+[docs/security/authentication.md](docs/security/authentication.md).
 
-**Against the Supabase local stack** (needs Docker and the
-[Supabase CLI](https://supabase.com/docs/guides/local-development)):
-
-```bash
-supabase start          # prints the API URL and the publishable key
-supabase status         # shows them again later
-```
-
-Put the two values in `.env.local` (see `.env.example`), then:
-
-```bash
-npm run dev                                   # the frontend now uses the local stack
-python -m warmly.main                         # the API trusts http://127.0.0.1:54321/auth/v1 by default
-```
-
-The API only accepts tokens signed with an asymmetric key (ES256 or RS256). If the
-local stack signs with a shared secret, requests are refused with
-`auth.invalid_token`; give the stack a signing key as the CLI's documentation for
-JWT signing keys describes. Emails sent by the local stack appear in its mail viewer,
-whose address `supabase status` prints.
-
-**To try real sign-in without the CLI**, `./scripts/smoke-auth.sh` starts a real
-auth server and a mail catcher in Docker, runs the app's auth client and the API's
-token check against them, and removes them again. See
-[docs/runbooks/sign-in-smoke-test.md](docs/runbooks/sign-in-smoke-test.md).
-
-**Against a hosted project**, set the same two `VITE_` variables for the build and
-`WARMLY_AUTH_ISSUER=<project URL>/auth/v1` for the API. In the project's dashboard:
-
-- Keep **Confirm email** on. It is what stops an unverified address from getting a
-  token at all.
-- Use an asymmetric JWT signing key.
-- Add `<app origin>/welcome/verify` and `<app origin>/sign-in/new-password` to the
-  allowed redirect URLs.
-- Use only the **publishable** key in the frontend. The secret key never goes in a
-  `VITE_` variable or in this repository.
-
-**A Creekmasons account** is a second, optional way to sign in, through a Clerk
-instance. It is off unless configured: the variables are listed, commented out, in
-`.env.example`, and [ADR-0018](docs/adr/0018-creekmasons-sign-in-and-workshop-plan.md)
-says what the API checks and how a plan decides access. Clerk is identity only and
-never holds a key.
+To sign in with a real Creekmasons account, set the variables listed, commented out,
+in `.env.example`: three `VITE_` values for the build, and `WARMLY_CLERK_ISSUER` and
+`WARMLY_CLERK_AUTHORIZED_PARTIES` for the API. In production the API does not start
+without them; elsewhere, leaving them unset makes it refuse every token. Every
+account needs the Workshop plan's `warmly` feature to sync, and
+[ADR-0018](docs/adr/0018-creekmasons-sign-in-and-workshop-plan.md) says what the API
+checks. Use only the **publishable** key in the frontend: a Clerk secret key never
+goes in a `VITE_` variable or in this repository. Clerk is identity only and never
+holds a key.
 
 ## License
 

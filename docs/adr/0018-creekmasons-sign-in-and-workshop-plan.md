@@ -1,6 +1,9 @@
 # ADR-0018: Creekmasons sign-in beside Warmly's own, and the Workshop plan
 
-- **Status:** Accepted
+- **Status:** Accepted; the two-issuer part (Warmly's own accounts beside
+  Creekmasons, and the router between them) is superseded by
+  [ADR-0019](0019-creekmasons-only-sign-in.md). The Clerk checks, the owner
+  ID and the Workshop plan still stand.
 - **Date:** 2026-12-09
 - **PRD references:** §2.1 (accounts), §4.2 [SEC-006], §8 (API and
   operational boundaries); §0 invariants 1 and 3

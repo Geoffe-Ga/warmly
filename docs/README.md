@@ -29,14 +29,14 @@ the working rules.
 
 - **Decisions:** [adr/](adr/README.md).
 - **Creekmasons sign-in and the Workshop plan:**
-  [ADR-0018](adr/0018-creekmasons-sign-in-and-workshop-plan.md).
+  [ADR-0018](adr/0018-creekmasons-sign-in-and-workshop-plan.md);
+  Creekmasons is the only sign-in:
+  [ADR-0019](adr/0019-creekmasons-only-sign-in.md).
 - **Security:** [authentication](security/authentication.md), the
   [isolation test matrix](security/isolation-test-matrix.md) (generated),
   the [threat model](security/threat-model.md).
 - **Runbooks:** [release gates](runbooks/release-gates.md),
-  [sync versions](runbooks/sync-versions.md), the
-  [sign-in smoke test](runbooks/sign-in-smoke-test.md) against a real
-  auth server.
+  [sync versions](runbooks/sync-versions.md).
 - **Accessibility:** [accessibility.md](accessibility.md): what is checked
   by machine and what no person has checked.
 - **Browsers and devices:** [support/browsers.md](support/browsers.md),
