@@ -9,22 +9,12 @@ Read the relevant PRD section (IDs such as `JR-`, `RF-`, `CC-`, `SEC-`, `SYNC-`,
 `AI-`, `AC-`) before implementing anything, and cite those IDs in issues, PRs and tests.
 Human-facing overview: [README.md](README.md).
 
-**Status:** walking skeleton in progress. `warmly/` (Python) verifies access
-tokens and device signatures on every `/v1` route but health, stores recovery
-envelopes and device identities, accepts sync operations (compare-and-swap
-on the revision, applied once), and serves each account's change feed. No
-route is a stub. `src/` is a Preact shell with real account, recovery-key,
-Manage Devices, device-pairing and device-removal flows (real cryptography; in-memory doubles stand in for the
-servers outside production) and a journal that can be written, listed, read,
-searched, edited in place and deleted for good, with drafts saved as they
-are typed and unsaved edits kept apart from their entry, stored encrypted in IndexedDB. The AI seam exists (gateway,
-consent dialog, checked answers, a stand-in provider outside production) and no real
-provider is connected. A sync engine sends the outbox
-and fetches changes on its own, with backoff, one tab at a time (ADR-0006). Collections and manual conversation cards can be made, edited, reordered,
-printed, presented and deleted; they are encrypted records that sync like
-journal entries. Reflect has its landing and session screens, answered by
-the stand-in provider outside production; sessions are encrypted records
-that sync, can be finished into a read-only state and can be deleted, and are removed when an entry they were built from changes. Cards can also be drafted by AI from journal entries the person ticks; they are stored with their provenance and removed when one of those entries changes. A note can be written after a conversation, only when the person chooses to; it is a record of its own kind that syncs and can be asked about in Reflect. Other routes render accessible placeholders.
+**What is built:** [README.md](README.md) says what the app does, and is
+kept to what is on `main`. A change that adds or removes something a person
+can do updates its "What it does" list in the same pull request, and never
+adds a line about progress (`tests/docs/test_readme.py`). Two facts hold
+throughout this file: no API route is a stub, and no real AI provider is
+connected (a stand-in answers outside production builds).
 
 ---
 
@@ -94,7 +84,8 @@ docs/security/           Threat model and security notes
 docs/runbooks/           How to do risky operational changes safely
 config/                  Build-time config shared with tests (security headers, CSP)
 public/, index.html      PWA static assets and entry; vite.config.ts = build, manifest, SW, Vitest
-tests/                   pytest (test_*.py); tests/frontend/ Vitest unit tests
+tests/                   pytest (test_*.py); tests/frontend/ Vitest unit tests;
+                         tests/docs/ what a machine can check of the README
 e2e/                     Playwright E2E + axe: production/ (the real build),
                          app/ (the e2e build, with in-memory service doubles)
                          and pwa/ (that build as an installed app: install,

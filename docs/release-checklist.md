@@ -103,3 +103,15 @@ Only if `WARMLY_CLERK_ISSUER` is set. Unset, every Clerk token is refused.
       confirm the removed one is signed out on its next action and shows the
       explanation; remove the device in use and confirm it is signed out at
       once. Tracked in #66.
+
+## The README (`README.md`, `tests/docs/test_readme.py`)
+
+A test checks that the README's links point at files that exist and that it
+carries no line about progress. Whether what it says is complete and true is
+a person's check.
+
+- [ ] **"What it does" has been read against the app.** Everything a person
+      can do in the app is in the list, and nothing in the list is missing
+      from the app.
+- [ ] **The privacy model and the AI section promise only what the code
+      keeps**, in the same words as the privacy page where they overlap.

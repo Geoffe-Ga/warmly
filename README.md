@@ -83,12 +83,23 @@ The threat model, with the risks that remain, is in
 
 ## Architecture
 
-| Layer       | Technology                                     | Responsibility                                                                                                   |
-| ----------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Frontend    | TypeScript PWA (Preact, Vite, vite-plugin-pwa) | All UI, encryption (WebCrypto only), IndexedDB storage, local search, the sync engine, the AI gateway            |
-| Backend     | Python FastAPI                                 | Owner-scoped sync of ciphertext (`/v1/sync/*`), devices, recovery envelopes, rate limits. Never sees plaintext.  |
-| Data / Auth | PostgreSQL, Supabase Auth                      | Ciphertext with deny-by-default row-level ownership; identity. A Creekmasons account (Clerk) is an optional way in. |
-| CI          | GitHub Actions                                 | Every gate below, secret and static-analysis scans, and a release gate that passes only when every required check succeeded |
+| Layer       | Technology                       | Responsibility                                          |
+| ----------- | -------------------------------- | ------------------------------------------------------- |
+| Frontend    | TypeScript PWA (Preact, Vite)    | UI, encryption, local storage and search, sync, AI gate |
+| Backend     | Python FastAPI                   | Sync of ciphertext, devices, recovery envelopes         |
+| Data / Auth | PostgreSQL, Supabase Auth        | Owner-only rows of ciphertext; identity                 |
+| CI          | GitHub Actions                   | Quality gates, security scans, the release gate         |
+
+- **Frontend.** Encryption uses WebCrypto only. Records are kept in IndexedDB, the
+  app is installed through `vite-plugin-pwa`, and every AI request goes through one
+  gateway.
+- **Backend.** Routes under `/v1/sync/*` take and give ciphertext for the signed-in
+  owner only, and are rate limited per account and per device. It never sees
+  plaintext.
+- **Data / Auth.** Every table denies by default and allows a row to its owner
+  alone. A Creekmasons account (Clerk) is an optional second way to sign in.
+- **CI.** Every gate listed below, a secret scan and static analysis. The release
+  gate passes only when every required check has succeeded.
 
 Diagrams of the system, the keys, sync and deletion are in
 [`docs/architecture/overview.md`](docs/architecture/overview.md). Decisions are
