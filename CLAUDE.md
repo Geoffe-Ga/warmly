@@ -72,7 +72,8 @@ warmly/                  FastAPI backend: api/ (routers), schemas/ (wire models)
 supabase/migrations/     Forward-only SQL migrations (ADR-0002); never edit one that
                          has been applied
 deploy/                  api/Dockerfile (the API image Railway builds);
-                         website/host-files.ts (writes dist/_headers at build)
+                         website/host-files.ts (writes dist/_headers at build);
+                         website/railpack.json (makes Railway build the Node app)
 openapi/                 Committed API contract; src/api/schema.d.ts is generated from it
                          (regenerate both with ./scripts/contract.sh, never by hand)
 src/                     TypeScript PWA: app/ (route table, router, shell), ui/ (screens,
@@ -289,9 +290,12 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   creates a hosted project except the one the owner asked an agent to
   create: Warmly's Railway project, under the conditions in the next rule.
 - Hosting is Railway (ADR-0020). Add no `railway.json`, `railway.toml`,
-  `.railway/` or root `Dockerfile`: the settings live in
-  `docs/runbooks/railway.md`, and a root Dockerfile would change how the
-  Website builds. Add no deploy workflow, `pg_dump` job or Railway token.
+  `.railway/`, root `Dockerfile` or root `railpack.json`: the settings live
+  in `docs/runbooks/railway.md`, and a root Dockerfile would change how the
+  Website builds. The Website's builder reads `deploy/website/railpack.json`
+  (the variable `RAILPACK_CONFIG_FILE`), which only names the Node provider:
+  without it Railway builds this repository as a Python app. Add no deploy
+  workflow, `pg_dump` job or Railway token.
   An agent changes the Railway project only when the owner has said so
   for that change, never spends money there (the plan, backups) without a
   separate yes, and never prints, logs or stores the API token.

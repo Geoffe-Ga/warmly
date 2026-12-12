@@ -104,10 +104,10 @@ Why each one is the way it is:
 | Source | GitHub repository `Geoffe-Ga/warmly`, branch `main` |
 | Root directory | empty (the repository root) |
 | Wait for CI | On |
-| Builder | Railpack |
+| Builder | Railpack, told to build the Node app by the variable `RAILPACK_CONFIG_FILE` below |
 | Build command | empty (Railpack runs `npm run build`, which type-checks, builds and checks the artefact) |
-| Output directory | `dist` |
-| Fallback file | `index.html` |
+| Output directory | `dist`, from the variable `RAILPACK_SPA_OUTPUT_DIR` below |
+| Fallback file | `index.html`: Railpack's own rule for a single-page app, with nothing to set |
 | Public networking | Custom domain `warmly.geoffe-gallinger.com` |
 
 | Variable | Value |
@@ -117,14 +117,33 @@ Why each one is the way it is:
 | `VITE_CLERK_FRONTEND_API` | `https://clerk.geoffe-gallinger.com` |
 | `VITE_CLERK_PUBLISHABLE_KEY` | the Production instance's `pk_live_…` key, from the Clerk dashboard |
 | `RAILPACK_NODE_VERSION` | `24` (the version CI uses) |
+| `RAILPACK_CONFIG_FILE` | `deploy/website/railpack.json` |
+| `RAILPACK_SPA_OUTPUT_DIR` | `dist` |
 
 Every `VITE_` value is built into the app and readable by anyone. The
 publishable key is public by design; **never put a Clerk secret key
 (`sk_…`) or any password here.**
 
+**`RAILPACK_CONFIG_FILE`** is needed because Railpack picks one language
+for a repository and tries Python before Node. The root holds both
+(`requirements.txt` for the API, `package.json` for the app), so left alone
+Railpack installs the API's Python packages and never runs `npm run build`:
+the first deploy failed that way. The file names the Node provider and
+nothing else. If the path is wrong the build stops; it does not fall back.
+**`RAILPACK_SPA_OUTPUT_DIR`** is the folder Railpack serves, and setting it
+also makes Railpack treat the app as a single-page app whatever else it
+detects.
+
+Railway gives a Website an address of its own as well
+(`warmly-web-production.up.railway.app`). It is not the app's origin: Clerk
+and the API's CORS name only the custom domain, so nobody can sign in
+there. Remove it under Settings → Networking once the custom domain serves
+the app.
+
 The build writes `dist/_headers` with the Content Security Policy and the
-other security headers from `config/security-headers.ts`, and the Website
-serves them on every path. The build fails, and nothing is published, if
+other security headers from `config/security-headers.ts`. **Whether Railway
+serves them has not been seen yet** ([below](#what-the-first-deploy-showed-and-what-is-still-unchecked)).
+The build fails, and nothing is published, if
 the policy lacks `frame-ancestors 'none'`, does not name
 `VITE_API_ORIGIN` in `connect-src`, or the output holds source maps or
 test doubles. The service worker never answers `/.well-known/` or a path
@@ -135,7 +154,8 @@ that looks like a file with the app.
 1. **Project.** New empty project, named `warmly`. Its one environment is
    `production`.
 2. **Postgres.** Add Railway's PostgreSQL. Name the service `Postgres`.
-   Remove any TCP proxy.
+   Remove any TCP proxy, and every backup schedule the template turns on
+   ([Backups](#backups)).
 3. **API.** Add a service from the GitHub repository. Before its first
    deploy finishes, set every setting and variable in the
    [`warmly-api` table](#warmly-api). A deploy that starts before the
@@ -218,17 +238,32 @@ When he says yes:
    and replay the deletion ledger before anything is cut over (PRD §9,
    issue 65).
 
-## What has not been checked
+## What the first deploy showed, and what is still unchecked
 
-None of this has run against Railway yet. Before real users, check:
+The project was created on 2026-12-12. That deploy showed:
 
-- that `sslmode=require` connects on Railway's private network (if the
-  server offers no TLS, the pre-deploy step fails and nothing deploys);
-- that `secret()` takes the alphabet argument and keeps its value from
-  one deploy to the next: after a second deploy, `/v1/ready` must still
-  answer 200;
-- that Railpack builds the Website with Node 24, installs the development
-  dependencies `npm run build` needs, and has `bash` for the artefact
-  check (if not, the build fails; nothing wrong is published);
-- that the Website serves `_headers` on the fallback page, which the
-  smoke check's deep-link check shows.
+- `sslmode=require` connects on Railway's private network. Railway's
+  Postgres (18.7; the tests run on 16) makes its own certificate, and the
+  pre-deploy step applied all nine migrations over it.
+- `secret()` takes the alphabet argument. Railway replaces the expression
+  with a value when the variable is saved, so the password stays the same
+  from deploy to deploy until someone saves a new expression.
+- The API's image builds from `deploy/api/Dockerfile`, its pre-deploy step
+  made the login role, and Railway's healthcheck on `/v1/ready` passed.
+- Railpack takes this repository for a Python app, which is why
+  `RAILPACK_CONFIG_FILE` exists.
+
+Before real users, still check:
+
+- that Railpack, given `deploy/website/railpack.json`, builds the Website
+  with Node 24, installs the development dependencies `npm run build`
+  needs, and has `bash` for the artefact check (if not, the build fails;
+  nothing wrong is published);
+- that the Website serves `_headers`, on the fallback page too. Railpack's
+  own web server does not read that file and sets only
+  `X-Content-Type-Options`, so this holds only if Railway's Website does it.
+  The smoke check shows it: without the Content Security Policy it fails,
+  and the app must reach nobody until it passes;
+- that the API answers on its custom domain with no target port set on it
+  (it listens on 8080);
+- the smoke check itself, which needs the DNS records to exist.
