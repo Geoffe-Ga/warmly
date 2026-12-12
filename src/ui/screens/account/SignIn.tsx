@@ -66,8 +66,8 @@ export function SignIn(): JSX.Element {
       <p>
         Warmly uses your Creekmasons account: you sign in on the Creekmasons
         account page, then come back here. Your journal stays encrypted on this
-        device. Signing in proves who you are; only this device or your
-        recovery key can open your journal.
+        device. Signing in proves who you are; only this device or your recovery
+        key can open your journal.
       </p>
       <div class="button-row">
         <Button

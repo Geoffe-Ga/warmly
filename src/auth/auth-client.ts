@@ -12,10 +12,7 @@
 
 /** Why an authentication request failed. */
 export type AuthErrorCode =
-  | "invalid_credentials"
-  | "rate_limited"
-  | "offline"
-  | "unavailable";
+  "invalid_credentials" | "rate_limited" | "offline" | "unavailable";
 
 /** A failed authentication request, with a code the UI can explain. */
 export class AuthError extends Error {
