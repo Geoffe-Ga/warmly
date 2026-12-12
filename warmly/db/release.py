@@ -53,6 +53,25 @@ _CREDENTIAL = re.compile(r"[A-Za-z0-9]{32,128}")
 # Identifies this step among advisory locks, next to the migration lock.
 _PROVISION_LOCK_ID = 7_274_651_002
 
+# The role statements, as the fixed text before and after the role's name.
+# PostgreSQL takes no bound parameter in role DDL, so each statement is put
+# together from parts: this fixed text, the name as a quoted identifier and
+# the password verifier as a quoted literal. psycopg escapes each of those
+# two as what it is; nothing is formatted into the SQL text.
+_ALTER_LOGIN = (
+    sql.SQL("ALTER ROLE "),
+    sql.SQL(" LOGIN NOINHERIT NOCREATEDB NOCREATEROLE PASSWORD "),
+)
+_CREATE_LOGIN = (
+    sql.SQL("CREATE ROLE "),
+    sql.SQL(
+        " LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOREPLICATION "
+        "NOCREATEDB NOCREATEROLE PASSWORD "
+    ),
+)
+_GRANT = sql.SQL("GRANT ")
+_GRANT_TO = sql.SQL(" TO ")
+
 _MISSING = "{} is required by the release step"
 _BAD_CREDENTIAL = (
     f"{API_LOGIN_CREDENTIAL_VAR} must be 32 to 128 letters and digits, nothing else"
@@ -188,14 +207,9 @@ def provision_api_login(
         # Superuser, BYPASSRLS and REPLICATION are named only on creation:
         # PostgreSQL lets only a superuser mention them in ALTER ROLE, and
         # an existing role was just checked not to have them.
-        statement = (
-            "ALTER ROLE {} LOGIN NOINHERIT NOCREATEDB NOCREATEROLE PASSWORD {}"
-            if _exists(conn, role)
-            else "CREATE ROLE {} LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS "
-            "NOREPLICATION NOCREATEDB NOCREATEROLE PASSWORD {}"
-        )
-        conn.execute(sql.SQL(statement).format(name, sql.Literal(verifier)))
-        conn.execute(sql.SQL("GRANT {} TO {}").format(sql.Identifier(API_ROLE), name))
+        before, after = _ALTER_LOGIN if _exists(conn, role) else _CREATE_LOGIN
+        conn.execute(sql.Composed([before, name, after, sql.Literal(verifier)]))
+        conn.execute(sql.Composed([_GRANT, sql.Identifier(API_ROLE), _GRANT_TO, name]))
 
 
 def run(settings: ReleaseSettings, *, role: str = API_LOGIN_ROLE) -> list[str]:
