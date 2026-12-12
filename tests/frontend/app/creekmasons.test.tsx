@@ -5,19 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 
 import { AuthError } from "../../../src/auth/auth-client";
-import {
-  CREEKMASONS_RETURN_PATH,
-  type CreekmasonsAccount,
-} from "../../../src/auth/creekmasons-account";
-import { createFakeCreekmasons } from "../../../src/testing/fake-creekmasons";
+import { CREEKMASONS_RETURN_PATH } from "../../../src/auth/creekmasons-account";
 
 import {
   ACCOUNT,
+  creekmasonsServices,
   heading,
   renderApp,
   setUpKeys,
   testServices,
-  type TestServices,
 } from "./helpers";
 
 beforeEach(() => {
@@ -29,26 +25,9 @@ afterEach(() => {
   cleanup();
 });
 
-function withCreekmasons(): {
-  services: TestServices & { readonly creekmasons: CreekmasonsAccount };
-  left: string[];
-} {
-  const left: string[] = [];
-  const services = {
-    ...testServices(),
-    creekmasons: createFakeCreekmasons(sessionStorage, {
-      origin: "https://warmly.example.test",
-      assign: (url) => {
-        left.push(url);
-      },
-    }),
-  };
-  return { services, left };
-}
-
-describe("the sign-in screen offers Creekmasons (ADR-0018)", () => {
+describe("the sign-in screen signs in with Creekmasons only (ADR-0019)", () => {
   it("leaves for the account app when asked", async () => {
-    const { services, left } = withCreekmasons();
+    const { services, left } = creekmasonsServices();
     await renderApp("/sign-in", services);
 
     await userEvent.click(
@@ -60,16 +39,35 @@ describe("the sign-in screen offers Creekmasons (ADR-0018)", () => {
     expect(left).toEqual([CREEKMASONS_RETURN_PATH]);
   });
 
-  it("says a Creekmasons account is a separate Warmly account", async () => {
-    const { services } = withCreekmasons();
+  it("says Warmly uses the Creekmasons account and the journal stays encrypted here", async () => {
+    const { services } = creekmasonsServices();
     await renderApp("/sign-in", services);
+
     expect(
-      screen.getByText(/separate from a Warmly account made with an email/),
+      screen.getByText(/Warmly uses your Creekmasons account/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Your journal stays encrypted on this\s+device/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/only this device or your\s+recovery key can open/),
     ).toBeTruthy();
   });
 
-  it("does not offer it in a build where it is off", async () => {
+  it("asks for no email or password of its own", async () => {
+    const { services } = creekmasonsServices();
+    await renderApp("/sign-in", services);
+
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByLabelText(/Password/)).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("says signing in is unavailable in a build without it", async () => {
     await renderApp("/sign-in");
+
+    expect(heading().textContent).toBe("Sign in");
+    expect(screen.getByText(/isn't available in this version/)).toBeTruthy();
     expect(
       screen.queryByRole("button", {
         name: "Continue with your Creekmasons account",
@@ -80,7 +78,7 @@ describe("the sign-in screen offers Creekmasons (ADR-0018)", () => {
 
 describe("coming back from the account app", () => {
   it("signs in and, for a new account, makes its recovery key", async () => {
-    const { services } = withCreekmasons();
+    const { services } = creekmasonsServices();
     services.creekmasons.begin();
 
     await renderApp(CREEKMASONS_RETURN_PATH, services);
@@ -92,8 +90,7 @@ describe("coming back from the account app", () => {
   });
 
   it("goes to unlock on a device that already has the keys", async () => {
-    const { services } = withCreekmasons();
-    await services.auth.register(ACCOUNT.email, ACCOUNT.password);
+    const { services } = creekmasonsServices();
     await setUpKeys(services.vault);
     services.vault.lock();
     services.creekmasons.begin();
@@ -106,7 +103,7 @@ describe("coming back from the account app", () => {
   });
 
   it("has nothing to finish when this browser did not start a sign-in", async () => {
-    const { services } = withCreekmasons();
+    const { services } = creekmasonsServices();
 
     await renderApp(CREEKMASONS_RETURN_PATH, services);
 
@@ -117,7 +114,7 @@ describe("coming back from the account app", () => {
   });
 
   it("says so when the account app sent the person back signed out, and can try again", async () => {
-    const { services, left } = withCreekmasons();
+    const { services, left } = creekmasonsServices();
     services.creekmasons.begin();
     sessionStorage.removeItem("warmly.fake.creekmasons.session");
 
@@ -134,7 +131,7 @@ describe("coming back from the account app", () => {
   });
 
   it("explains a Clerk that cannot be reached", async () => {
-    const { services } = withCreekmasons();
+    const { services } = creekmasonsServices();
     services.creekmasons.begin();
     vi.spyOn(services.creekmasons, "finish").mockRejectedValue(
       new AuthError("offline"),
@@ -157,7 +154,7 @@ describe("coming back from the account app", () => {
 
 describe("a plan that leaves Warmly out", () => {
   it("has a page of fixed words that links to the plans, and names none", async () => {
-    const { services } = withCreekmasons();
+    const { services } = creekmasonsServices();
     await renderApp("/plan", services);
 
     expect(heading().textContent).toBe("Your plan doesn't include Warmly");
@@ -177,8 +174,7 @@ describe("a plan that leaves Warmly out", () => {
 
   it("is said on every screen while the server refuses the plan, and goes once it no longer does", async () => {
     const services = testServices("signed_out");
-    await services.auth.register(ACCOUNT.email, ACCOUNT.password);
-    await services.auth.completeVerification();
+    await services.auth.signIn(ACCOUNT.email, ACCOUNT.password);
     await setUpKeys(services.vault);
     services.session.signIn();
     services.session.unlock();

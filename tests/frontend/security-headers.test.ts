@@ -21,7 +21,7 @@ describe("Content Security Policy (SEC-007)", () => {
   it("never allows inline code, eval or wildcards", () => {
     const policy = cspHeader({
       apiOrigin: "https://api.warmly.example",
-      authOrigin: "https://auth.warmly.example",
+      clerkOrigin: "https://clerk.warmly.example",
     });
 
     expect(policy).not.toMatch(/unsafe-inline|unsafe-eval|\*|data:|blob:/);
@@ -30,13 +30,13 @@ describe("Content Security Policy (SEC-007)", () => {
   it("adds only the configured origins to connect-src", () => {
     const directives = cspDirectives({
       apiOrigin: "https://api.warmly.example",
-      authOrigin: "https://auth.warmly.example",
+      clerkOrigin: "https://clerk.warmly.example",
     });
 
     expect(directives.get("connect-src")).toEqual([
       "'self'",
       "https://api.warmly.example",
-      "https://auth.warmly.example",
+      "https://clerk.warmly.example",
     ]);
   });
 
@@ -81,39 +81,34 @@ describe("connect sources from the build environment", () => {
   it("allows nothing extra when nothing is configured", () => {
     expect(connectSourcesFromEnv({})).toEqual({});
     expect(
-      connectSourcesFromEnv({ VITE_API_ORIGIN: "", VITE_SUPABASE_URL: "" }),
+      connectSourcesFromEnv({
+        VITE_API_ORIGIN: "",
+        VITE_CLERK_FRONTEND_API: "",
+      }),
     ).toEqual({});
   });
 
-  it("allows exactly the origin of the configured Supabase project", () => {
+  it("allows exactly the origins of the configured API and Clerk instance", () => {
     const sources = connectSourcesFromEnv({
-      VITE_SUPABASE_URL: "https://abcd.supabase.example/some/path?x=1",
+      VITE_CLERK_FRONTEND_API: "https://clerk.warmly.example/some/path?x=1",
       VITE_API_ORIGIN: "https://api.warmly.example",
     });
 
     expect(sources).toEqual({
       apiOrigin: "https://api.warmly.example",
-      authOrigin: "https://abcd.supabase.example",
+      clerkOrigin: "https://clerk.warmly.example",
     });
     expect(cspDirectives(sources).get("connect-src")).toEqual([
       "'self'",
       "https://api.warmly.example",
-      "https://abcd.supabase.example",
+      "https://clerk.warmly.example",
     ]);
   });
 
-  it("refuses a production policy for a plain-http auth host", () => {
-    const sources = connectSourcesFromEnv({
-      VITE_SUPABASE_URL: "http://127.0.0.1:54321",
-    });
-
-    expect(() => cspHeader(sources)).toThrow(/https origins/);
-  });
-
-  it("refuses a Supabase URL that is not a URL", () => {
-    expect(() =>
-      connectSourcesFromEnv({ VITE_SUPABASE_URL: "not a url" }),
-    ).toThrow(TypeError);
+  it("ignores a sign-in service other than Creekmasons (ADR-0019)", () => {
+    expect(
+      connectSourcesFromEnv({ VITE_SUPABASE_URL: "https://auth.example" }),
+    ).toEqual({});
   });
 });
 

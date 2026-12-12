@@ -27,9 +27,7 @@ const MESSAGES: Readonly<
   >
 > = {
   invalid_credentials:
-    "That email and password don't match. Check both and try again, or reset your password.",
-  email_not_verified:
-    "Your email isn't verified yet. Open the link we sent you, then try again.",
+    "That isn't your Creekmasons password. Check it and try again. Nothing was changed.",
   wrong_recovery_key:
     "That recovery key didn't work. Check each group of characters and try again.",
   recovery_key_mistyped:
@@ -56,14 +54,10 @@ const MESSAGES: Readonly<
     "That step has expired, and nothing was changed. Start again.",
   signed_out:
     "You've been signed out. Sign in again to continue. Nothing was changed.",
-  weak_password:
-    "That password is too easy to guess. Choose a longer or less common one.",
   rate_limited:
     "Too many attempts in a short time. Wait a few minutes, then try again.",
   offline:
     "We couldn't reach Warmly. Check your connection and try again. Nothing was changed.",
-  reset_link_invalid:
-    "This reset link has expired or was already used. Ask for a new one and open it on this device.",
   device_not_authorized:
     "This device isn't registered with your account. Lock Warmly, unlock it with your recovery key, and try again. Nothing was changed.",
   device_revoked:

@@ -4,13 +4,15 @@
  * `services.tsx` selects it behind a compile-time condition.
  *
  * The real {@link CreekmasonsAccount} runs on top of it: only Clerk and the
- * account app are stood in for. "Leaving for the account app" signs the
- * one synthetic account in at once and comes straight back. Tokens are
- * shaped like Clerk's but signed by nothing: no server ever sees them.
+ * account app are stood in for. "Leaving for the account app" signs a
+ * synthetic user in at once and comes straight back. Tokens are shaped like
+ * Clerk's but signed by nothing: no server ever sees them.
  *
- * Signed-in state is kept in `sessionStorage`, like the auth double's, so a
- * second tab is a second device. Setting {@link FAKE_NO_PLAN_KEY} in
- * `localStorage` makes the account's plan leave Warmly out.
+ * Signed-in state is kept in `sessionStorage`, so a second tab is a second
+ * device. The user is {@link FAKE_CREEKMASONS_USER} unless
+ * {@link FAKE_CREEKMASONS_USER_KEY} names another, for a test with two
+ * accounts. Setting {@link FAKE_NO_PLAN_KEY} in `localStorage` makes the
+ * account's plan leave Warmly out.
  */
 import { ApiError } from "../api/client";
 import { AuthError } from "../auth/auth-client";
@@ -26,9 +28,14 @@ import type { SyncTransport } from "../sync/transport";
 export const FAKE_CREEKMASONS_ISSUER = "https://clerk.creekmasons.example";
 /** The stand-in account app. Never contacted. */
 export const FAKE_CREEKMASONS_ACCOUNT = "https://auth.creekmasons.example";
-/** The one synthetic Creekmasons user. */
+/** The synthetic Creekmasons user signed in unless a test names another. */
 export const FAKE_CREEKMASONS_USER = "user_fakeCreekmasons1";
-/** Its synthetic password, for proving the first factor again. */
+/**
+ * Set in `sessionStorage` to the Clerk user ID (`user_` and letters or
+ * digits) the account app should sign in as next.
+ */
+export const FAKE_CREEKMASONS_USER_KEY = "warmly.fake.creekmasons.user";
+/** Every synthetic user's password, for proving the first factor again. */
 export const FAKE_CREEKMASONS_PASSWORD = "creekmasons fake password";
 /** Set to "1" in `localStorage` to take Warmly out of the plan. */
 export const FAKE_NO_PLAN_KEY = "warmly.fake.creekmasons.no-plan";
@@ -42,11 +49,13 @@ function encode(value: unknown): string {
     .replace(/=+$/, "");
 }
 
-const FAKE_TOKEN = [
-  encode({ alg: "none", typ: "fake" }),
-  encode({ iss: FAKE_CREEKMASONS_ISSUER, sub: FAKE_CREEKMASONS_USER }),
-  "unsigned",
-].join(".");
+function fakeToken(user: string): string {
+  return [
+    encode({ alg: "none", typ: "fake" }),
+    encode({ iss: FAKE_CREEKMASONS_ISSUER, sub: user }),
+    "unsigned",
+  ].join(".");
+}
 
 /** Clerk's session, kept in `sessionStorage`. */
 class FakeClerkBrowser implements ClerkBrowser {
@@ -57,9 +66,8 @@ class FakeClerkBrowser implements ClerkBrowser {
   }
 
   token(): Promise<string | undefined> {
-    return Promise.resolve(
-      this.#session.getItem(SESSION_KEY) === null ? undefined : FAKE_TOKEN,
-    );
+    const user = this.#session.getItem(SESSION_KEY);
+    return Promise.resolve(user === null ? undefined : fakeToken(user));
   }
 
   reverify(password: string): Promise<void> {
@@ -97,7 +105,10 @@ export function createFakeCreekmasons(
       origin: location.origin,
       // The account app "signs in" at once and sends the person back.
       assign: () => {
-        session.setItem(SESSION_KEY, "1");
+        session.setItem(
+          SESSION_KEY,
+          session.getItem(FAKE_CREEKMASONS_USER_KEY) ?? FAKE_CREEKMASONS_USER,
+        );
         location.assign(CREEKMASONS_RETURN_PATH);
       },
     },

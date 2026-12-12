@@ -77,7 +77,7 @@ describe("the update notice (REL-004, AC-28)", () => {
     const services = testServices("signed_out");
     services.updates.offer(() => Promise.resolve());
 
-    await renderApp("/welcome", services);
+    await renderApp("/sign-in", services);
 
     await screen.findByText(READY);
   });

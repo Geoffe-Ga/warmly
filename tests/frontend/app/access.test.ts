@@ -30,13 +30,9 @@ describe("route guard (DEV-005, UI-008)", () => {
     expect(
       ROUTES.filter((r) => r.access !== "private").map((r) => r.id),
     ).toEqual([
-      "onboarding",
-      "verify-email",
       "recovery-key",
       "sign-in",
       "sign-in-creekmasons",
-      "reset-password",
-      "new-password",
       "recover",
       "add-device",
       "device-revoked",

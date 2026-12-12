@@ -43,8 +43,7 @@ async function transport(
   const auth = new FakeAuthClient();
   const identities = new MemoryIdentityStore();
   if (options.signedIn !== false) {
-    await auth.register("sam@example.com", PHRASE);
-    await auth.completeVerification();
+    await auth.signIn("sam@example.com", PHRASE);
     if (options.registered !== false) {
       const session = await auth.currentSession();
       await identities.getOrCreate(session?.userId ?? "");

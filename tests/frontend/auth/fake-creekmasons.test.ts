@@ -7,6 +7,7 @@ import {
   FAKE_CREEKMASONS_ISSUER,
   FAKE_CREEKMASONS_PASSWORD,
   FAKE_CREEKMASONS_USER,
+  FAKE_CREEKMASONS_USER_KEY,
   createFakeCreekmasons,
   fakePlanGate,
 } from "../../../src/testing/fake-creekmasons";
@@ -35,6 +36,28 @@ describe("the stand-in Creekmasons account", () => {
     expect(session?.userId).toBe(
       await creekmasonsOwnerId(FAKE_CREEKMASONS_ISSUER, FAKE_CREEKMASONS_USER),
     );
+  });
+
+  it("signs in as the user a test names, as a second account", async () => {
+    sessionStorage.clear();
+    sessionStorage.setItem(FAKE_CREEKMASONS_USER_KEY, "user_robin");
+    const { account } = setup();
+
+    account.begin();
+    await account.finish();
+
+    expect((await account.currentSession())?.userId).toBe(
+      await creekmasonsOwnerId(FAKE_CREEKMASONS_ISSUER, "user_robin"),
+    );
+    await expect(account.isSignedIn()).resolves.toBe(true);
+  });
+
+  it("is signed out until it has signed in", async () => {
+    sessionStorage.clear();
+    const { account } = setup();
+
+    await expect(account.isSignedIn()).resolves.toBe(false);
+    await expect(account.currentSession()).resolves.toBeUndefined();
   });
 
   it("checks its synthetic password, and signs out", async () => {

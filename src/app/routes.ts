@@ -30,13 +30,9 @@ export type RouteId =
   | "devices"
   | "approve-device"
   | "rotate-recovery-key"
-  | "onboarding"
-  | "verify-email"
   | "recovery-key"
   | "sign-in"
   | "sign-in-creekmasons"
-  | "reset-password"
-  | "new-password"
   | "recover"
   | "add-device"
   | "device-revoked"
@@ -48,7 +44,7 @@ export type RouteId =
 
 /**
  * Who may see a screen:
- * - `public`: signed-out visitors (sign-in and registration).
+ * - `public`: signed-out visitors (sign-in).
  * - `locked`: a signed-in user whose data is still locked (unlock, recovery).
  * - `private`: an unlocked user. Everything that can show private content.
  * - `open`: anyone, in any state. Only for screens of fixed words that
@@ -217,22 +213,6 @@ export const ROUTES: readonly RouteDef[] = [
     summary: "Swap your recovery key for a new one. The old key stops working.",
     access: "private",
   },
-
-  {
-    id: "onboarding",
-    path: "/welcome",
-    title: "Create your account",
-    summary:
-      "Your journal is private to you. Start with an email and a password.",
-    access: "public",
-  },
-  {
-    id: "verify-email",
-    path: "/welcome/verify",
-    title: "Check your email",
-    summary: "Confirm your email address to continue.",
-    access: "public",
-  },
   {
     id: "recovery-key",
     path: "/welcome/recovery-key",
@@ -244,7 +224,7 @@ export const ROUTES: readonly RouteDef[] = [
     id: "sign-in",
     path: "/sign-in",
     title: "Sign in",
-    summary: "Sign in to your own account.",
+    summary: "Sign in with your Creekmasons account.",
     access: "public",
   },
   {
@@ -252,20 +232,6 @@ export const ROUTES: readonly RouteDef[] = [
     path: "/sign-in/creekmasons",
     title: "Sign in with Creekmasons",
     summary: "Finish signing in with your Creekmasons account.",
-    access: "public",
-  },
-  {
-    id: "reset-password",
-    path: "/sign-in/reset",
-    title: "Reset your password",
-    summary: "Get a link to choose a new password.",
-    access: "public",
-  },
-  {
-    id: "new-password",
-    path: "/sign-in/new-password",
-    title: "Choose a new password",
-    summary: "Set a new password from the link we emailed you.",
     access: "public",
   },
   {

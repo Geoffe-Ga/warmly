@@ -10,10 +10,9 @@
 export interface ConnectSources {
   /** Origin of the Warmly API, when it is not served from the app's origin. */
   readonly apiOrigin?: string;
-  /** Origin of the Supabase Auth endpoint. */
-  readonly authOrigin?: string;
   /**
-   * Origin of the Creekmasons Clerk instance's Frontend API (ADR-0018).
+   * Origin of the Creekmasons Clerk instance's Frontend API (ADR-0018,
+   * ADR-0019), the only sign-in service.
    * Only `connect-src`: Clerk's code is served from the app's own origin.
    */
   readonly clerkOrigin?: string;
@@ -22,26 +21,21 @@ export interface ConnectSources {
 /**
  * Work out the extra origins from the build's environment variables.
  *
- * The auth origin is taken from `VITE_SUPABASE_URL`, the same variable the app
- * reads, so the policy can never allow a different host from the one the app
- * actually calls.
- *
- * The Clerk origin is taken from `VITE_CLERK_FRONTEND_API` the same way.
+ * The Clerk origin is taken from `VITE_CLERK_FRONTEND_API`, the same variable
+ * the app reads, so the policy can never allow a different host from the one
+ * the app actually calls.
  *
  * @param env - Build-time variables.
  * @returns The origins to allow. Unset variables allow nothing extra.
- * @throws TypeError if `VITE_SUPABASE_URL` or `VITE_CLERK_FRONTEND_API` is
- *   set but is not a URL.
+ * @throws TypeError if `VITE_CLERK_FRONTEND_API` is set but is not a URL.
  */
 export function connectSourcesFromEnv(
   env: Readonly<Record<string, string | undefined>>,
 ): ConnectSources {
   const apiOrigin = env["VITE_API_ORIGIN"];
-  const supabaseUrl = env["VITE_SUPABASE_URL"];
   const clerkUrl = env["VITE_CLERK_FRONTEND_API"];
   return {
     ...(apiOrigin ? { apiOrigin } : {}),
-    ...(supabaseUrl ? { authOrigin: new URL(supabaseUrl).origin } : {}),
     ...(clerkUrl ? { clerkOrigin: new URL(clerkUrl).origin } : {}),
   };
 }
@@ -72,11 +66,7 @@ function isOrigin(value: string): boolean {
 export function cspDirectives(
   sources: ConnectSources = {},
 ): ReadonlyMap<string, readonly string[]> {
-  const extra = [
-    sources.apiOrigin,
-    sources.authOrigin,
-    sources.clerkOrigin,
-  ].filter(
+  const extra = [sources.apiOrigin, sources.clerkOrigin].filter(
     (origin) => origin !== undefined,
   );
   for (const origin of extra) {

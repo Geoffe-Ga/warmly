@@ -17,13 +17,13 @@ vi.mock("../../../src/auth/clerk-browser", () => ({
 
 import { createPlanSignal } from "../../../src/api/plan-signal";
 import { AccountVault } from "../../../src/crypto/account-vault";
-import { CombinedAuthClient } from "../../../src/auth/combined-auth-client";
+import { UnavailableAuthClient } from "../../../src/auth/auth-client";
 import { CreekmasonsAccount } from "../../../src/auth/creekmasons-account";
 import {
+  authFor,
   clearPlanWhenSynced,
   createCreekmasons,
   createKeyServices,
-  withCreekmasons,
 } from "../../../src/app/services";
 import type { SyncState } from "../../../src/sync/engine";
 import { FakeAuthClient } from "../../../src/testing/fake-auth-client";
@@ -34,7 +34,7 @@ const CREEKMASONS = {
   VITE_CLERK_PUBLISHABLE_KEY: "pk_test_synthetic",
 };
 
-describe("createCreekmasons (ADR-0018)", () => {
+describe("createCreekmasons (ADR-0019)", () => {
   const double = vi.fn(
     () =>
       new CreekmasonsAccount({
@@ -85,27 +85,33 @@ describe("createCreekmasons (ADR-0018)", () => {
   });
 });
 
-describe("withCreekmasons", () => {
-  it("leaves Warmly's own accounts alone when Creekmasons is off", () => {
-    const own = new FakeAuthClient();
-    expect(withCreekmasons(own, undefined)).toBe(own);
+describe("authFor", () => {
+  it("signs in with the Creekmasons account when the build has one", () => {
+    const account = createCreekmasons({ ...CREEKMASONS, MODE: "production" });
+    expect(authFor(account)).toBe(account);
   });
 
-  it("puts both behind one client when it is on", () => {
-    const account = createCreekmasons({ ...CREEKMASONS, MODE: "production" });
-    expect(withCreekmasons(new FakeAuthClient(), account)).toBeInstanceOf(
-      CombinedAuthClient,
-    );
+  it("is the unavailable stand-in when nobody can sign in", () => {
+    expect(authFor(undefined)).toBeInstanceOf(UnavailableAuthClient);
   });
 });
 
-describe("createKeyServices with Creekmasons only", () => {
-  it("runs the real vault on the API when Creekmasons is the only way in", () => {
+describe("createKeyServices", () => {
+  it("runs the real vault on the API with Creekmasons and the API configured", () => {
     const services = createKeyServices(
       { ...CREEKMASONS, VITE_API_ORIGIN: "https://api.example" },
       new FakeAuthClient(),
     );
     expect(services.vault).toBeInstanceOf(AccountVault);
+  });
+
+  it.each([
+    ["no Creekmasons instance", { VITE_API_ORIGIN: "https://api.example" }],
+    ["no API origin", CREEKMASONS],
+    ["an empty API origin", { ...CREEKMASONS, VITE_API_ORIGIN: "" }],
+  ])("is unavailable with %s", (_, env) => {
+    const services = createKeyServices(env, new FakeAuthClient());
+    expect(services.vault).not.toBeInstanceOf(AccountVault);
   });
 });
 

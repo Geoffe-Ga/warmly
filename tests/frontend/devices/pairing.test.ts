@@ -93,8 +93,7 @@ beforeEach(async () => {
   localStorage.clear();
   clock = Date.parse("2026-11-25T10:00:00Z");
   auth = new FakeAuthClient();
-  await auth.register("sam@example.com", PHRASE);
-  await auth.completeVerification();
+  await auth.signIn("sam@example.com", PHRASE);
   envelopes = new FakeRecoveryEnvelopeStore();
   relay = new FakePairingRelay(localStorage, () => clock);
   const first = device();
@@ -844,8 +843,7 @@ describe("pairing never crosses accounts", () => {
     await requested(joining);
     const mine = (await auth.currentSession()) as AuthSession;
     await auth.signOut();
-    await auth.register("alex@example.com", PHRASE);
-    await auth.completeVerification();
+    await auth.signIn("alex@example.com", PHRASE);
     const stranger = device();
     await stranger.vault.createAccountKeys();
     await stranger.vault.confirmRecoveryKey();

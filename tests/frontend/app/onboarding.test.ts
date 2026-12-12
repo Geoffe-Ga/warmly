@@ -7,20 +7,16 @@ describe("onboarding state (DEV-006)", () => {
     const onboarding = createOnboarding();
 
     expect(onboarding.recoveryKey).toBeUndefined();
-    expect(onboarding.emailVerified).toBe(false);
   });
 
-  it("holds a recovery key and the verified flag until cleared", () => {
+  it("holds a recovery key until cleared", () => {
     const onboarding = createOnboarding();
 
-    onboarding.markEmailVerified();
     onboarding.holdRecoveryKey("KEY0-TEST");
     expect(onboarding.recoveryKey).toBe("KEY0-TEST");
-    expect(onboarding.emailVerified).toBe(true);
 
     onboarding.clear();
     expect(onboarding.recoveryKey).toBeUndefined();
-    expect(onboarding.emailVerified).toBe(false);
   });
 
   it("can be cleared repeatedly", () => {

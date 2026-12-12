@@ -10,17 +10,13 @@ import { NotFound } from "../ui/screens/NotFound";
 import { Placeholder } from "../ui/screens/Placeholder";
 import { Settings } from "../ui/screens/Settings";
 import { Locked } from "../ui/screens/account/Locked";
-import { NewPassword } from "../ui/screens/account/NewPassword";
 import { Recover } from "../ui/screens/account/Recover";
 import { RecoveryKey } from "../ui/screens/account/RecoveryKey";
-import { Register } from "../ui/screens/account/Register";
-import { ResetPassword } from "../ui/screens/account/ResetPassword";
 import { RotateRecoveryKey } from "../ui/screens/account/RotateRecoveryKey";
 import { CreekmasonsReturn } from "../ui/screens/account/CreekmasonsReturn";
 import { SignIn } from "../ui/screens/account/SignIn";
 import { WorkshopPlan } from "../ui/screens/account/WorkshopPlan";
 import { TrustDevice } from "../ui/screens/account/TrustDevice";
-import { VerifyEmail } from "../ui/screens/account/VerifyEmail";
 import { AddDevice } from "../ui/screens/devices/AddDevice";
 import { ApproveDevice } from "../ui/screens/devices/ApproveDevice";
 import { DeviceRevoked } from "../ui/screens/devices/DeviceRevoked";
@@ -88,14 +84,10 @@ const SCREENS: Readonly<
   "add-device": AddDevice,
   "device-revoked": DeviceRevoked,
   "rotate-recovery-key": RotateRecoveryKey,
-  onboarding: Register,
-  "verify-email": VerifyEmail,
   "recovery-key": RecoveryKey,
   "sign-in": SignIn,
   "sign-in-creekmasons": CreekmasonsReturn,
   "workshop-plan": WorkshopPlan,
-  "reset-password": ResetPassword,
-  "new-password": NewPassword,
   recover: Recover,
   "trust-device": TrustDevice,
   locked: Locked,

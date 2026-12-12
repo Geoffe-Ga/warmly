@@ -254,8 +254,7 @@ describe("App access control (DEV-005, UI-008)", () => {
 
   it("restores a signed-in session after a reload as locked, never unlocked", async () => {
     const services = testServices();
-    await services.auth.register(ACCOUNT.email, ACCOUNT.password);
-    await services.auth.completeVerification();
+    await services.auth.signIn(ACCOUNT.email, ACCOUNT.password);
 
     await renderApp("/journal", services);
 
@@ -289,8 +288,7 @@ describe("Lock and Sign out (DEV-005)", () => {
 
   it("Sign out ends the session and drops the keys", async () => {
     const services = testServices("unlocked");
-    await services.auth.register(ACCOUNT.email, ACCOUNT.password);
-    await services.auth.completeVerification();
+    await services.auth.signIn(ACCOUNT.email, ACCOUNT.password);
     await services.vault.createAccountKeys();
     await renderApp("/settings", services);
 
