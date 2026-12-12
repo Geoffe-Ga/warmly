@@ -124,10 +124,18 @@ exactly one origin, `WARMLY_APP_ORIGIN`.**
 - **What Railway holds.** Postgres stores only ciphertext and the
   metadata the API needs (owner IDs, device keys' public halves,
   revisions, timestamps). Railway's disk encryption and the TLS of its
-  edge are Railway's claims, not checked here. Whether `sslmode=require`
-  is encrypting traffic on Railway's private network has not been
-  checked against a live database; if the server offers no TLS, the
-  release step fails and nothing deploys.
+  edge are Railway's claims, not checked here. The release step
+  connected with `sslmode=require` on Railway's private network on the
+  first deploy (2026-12-12), so that connection is encrypted; `require`
+  does not check whose certificate the server shows. If the server ever
+  offers no TLS, the release step fails and nothing deploys.
+- **Railway's builder has to be told the Website is the Node app.**
+  Railway builds the Website with Railpack, which picks one language for
+  a repository and tries Python before Node; this repository's root holds
+  both, and the first deploy built the API's packages and failed.
+  `deploy/website/railpack.json` names the Node provider and the service
+  variable `RAILPACK_CONFIG_FILE` points Railpack at it (the
+  [runbook](../runbooks/railway.md#warmly-web) has the detail).
 - **No edge rate limiting.** Railway offers none in front of the API.
   The API's own limits per account and per device still apply; an
   unauthenticated flood reaches the process. Recorded in the threat
