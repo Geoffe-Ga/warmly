@@ -188,14 +188,27 @@ def provision_api_login(
         # Superuser, BYPASSRLS and REPLICATION are named only on creation:
         # PostgreSQL lets only a superuser mention them in ALTER ROLE, and
         # an existing role was just checked not to have them.
-        statement = (
-            "ALTER ROLE {} LOGIN NOINHERIT NOCREATEDB NOCREATEROLE PASSWORD {}"
+        # Built from psycopg's composition objects only: the name is quoted
+        # as an identifier and the verifier as a literal, never pasted in.
+        verb, attributes = (
+            ("ALTER ROLE ", " LOGIN NOINHERIT NOCREATEDB NOCREATEROLE PASSWORD ")
             if _exists(conn, role)
-            else "CREATE ROLE {} LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS "
-            "NOREPLICATION NOCREATEDB NOCREATEROLE PASSWORD {}"
+            else (
+                "CREATE ROLE ",
+                " LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOREPLICATION "
+                "NOCREATEDB NOCREATEROLE PASSWORD ",
+            )
         )
-        conn.execute(sql.SQL(statement).format(name, sql.Literal(verifier)))
-        conn.execute(sql.SQL("GRANT {} TO {}").format(sql.Identifier(API_ROLE), name))
+        conn.execute(
+            sql.Composed(
+                [sql.SQL(verb), name, sql.SQL(attributes), sql.Literal(verifier)]
+            )
+        )
+        conn.execute(
+            sql.Composed(
+                [sql.SQL("GRANT "), sql.Identifier(API_ROLE), sql.SQL(" TO "), name]
+            )
+        )
 
 
 def run(settings: ReleaseSettings, *, role: str = API_LOGIN_ROLE) -> list[str]:
