@@ -134,6 +134,18 @@ def test_production_accepts_a_remote_database() -> None:
     )
 
 
+def test_production_accepts_railway_s_private_network_host() -> None:
+    """The API reaches Railway Postgres by its private name (ADR-0020)."""
+    url = (
+        "postgresql://warmly_api_login@postgres.railway.internal:5432"
+        "/railway?sslmode=require"
+    )
+
+    settings = load_settings(PRODUCTION | {"WARMLY_DATABASE_URL": url})
+
+    assert settings.database_url == url
+
+
 def test_settings_error_messages_never_include_the_url() -> None:
     """A connection URL can hold a password, so errors must not echo it."""
     marker = "CANARYCREDENTIAL"

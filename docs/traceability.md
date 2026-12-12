@@ -339,6 +339,7 @@ Production CI fails closed on security regression; health failure automatically 
 
 - Backend (pytest):
   - `tests/deploy/test_artefact.py`
+  - `tests/deploy/test_smoke.py`
   - `tests/release/test_bandit_report.py`
   - `tests/release/test_gate.py`
   - `tests/release/test_policy.py`
