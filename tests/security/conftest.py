@@ -10,15 +10,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.auth.tokens import (
-    AUDIENCE,
-    CLERK_FEATURE,
-    CLERK_ISSUER,
-    CLERK_PARTY,
-    ISSUER,
-    Signer,
-    clerk_signer,
-)
+from tests.auth.tokens import Signer, verifier
 from tests.db.conftest import (
     admin_url,
     database_url,
@@ -28,10 +20,6 @@ from tests.db.conftest import (
 from tests.security.world import World, owned_tables
 from warmly.api.rate_limit import RateLimits
 from warmly.app import create_app
-from warmly.auth.clerk import ClerkTokenVerifier
-from warmly.auth.issuers import IssuerVerifiers
-from warmly.auth.keys import StaticKeySource
-from warmly.auth.verifier import TokenVerifier
 from warmly.db.database import Database
 
 # The database fixtures are shared with the storage tests.
@@ -40,18 +28,13 @@ __all__ = ["admin_url", "database_url", "empty_database_url", "throwaway_databas
 
 @pytest.fixture(scope="session")
 def signer() -> Signer:
-    """Return the key pair the test application trusts."""
-    return Signer()
-
-
-@pytest.fixture(scope="session")
-def clerk() -> Signer:
     """Return the key pair of the Creekmasons instance the application trusts."""
-    return clerk_signer()
+    # Clerk signs session tokens with RS256.
+    return Signer(algorithm="RS256")
 
 
 @pytest.fixture
-def world(database_url: str, signer: Signer, clerk: Signer) -> Iterator[World]:
+def world(database_url: str, signer: Signer) -> Iterator[World]:
     """Return an application on an empty database, with accounts A and B set up."""
     with psycopg.connect(database_url) as conn:
         tables = owned_tables(conn)
@@ -62,23 +45,9 @@ def world(database_url: str, signer: Signer, clerk: Signer) -> Iterator[World]:
         )
     app = create_app(
         database=Database(database_url),
-        token_verifier=IssuerVerifiers(
-            [
-                TokenVerifier(
-                    issuer=ISSUER,
-                    audience=AUDIENCE,
-                    keys=StaticKeySource([signer.jwk()]),
-                ),
-                ClerkTokenVerifier(
-                    issuer=CLERK_ISSUER,
-                    authorized_parties=(CLERK_PARTY,),
-                    required_feature=CLERK_FEATURE,
-                    keys=StaticKeySource([clerk.jwk()]),
-                ),
-            ]
-        ),
+        token_verifier=verifier(signer),
         # Generous, so that only the rate-limit tests ever meet the limit.
         rate_limits=RateLimits(per_account=100_000, per_device=100_000),
     )
     with TestClient(app) as client:
-        yield World.build(client, signer, database_url, clerk)
+        yield World.build(client, signer, database_url)

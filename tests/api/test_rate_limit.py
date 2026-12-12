@@ -20,12 +20,17 @@ from tests.api.conftest import (
     InMemorySyncStore,
 )
 from tests.auth.devices import DEVICE_ID, DeviceAuth, TestDevice
-from tests.auth.tokens import AUDIENCE, ISSUER, OTHER_OWNER_ID, OWNER_ID, Signer
+from tests.auth.tokens import (
+    OTHER_OWNER_ID,
+    OTHER_SUBJECT,
+    OWNER_ID,
+    SUBJECT,
+    Signer,
+    verifier,
+)
 from warmly.api.errors import PROBLEM_MEDIA_TYPE
 from warmly.api.rate_limit import RateLimits, device_scope
 from warmly.app import create_app
-from warmly.auth.keys import StaticKeySource
-from warmly.auth.verifier import TokenVerifier
 
 URL = "/v1/sync/changes"
 OTHER_DEVICE = "d0000000-0000-4000-8000-0000000000cc"
@@ -49,9 +54,7 @@ class _World:
         self.devices.add(OTHER_OWNER_ID, self.theirs)
         self.app = create_app(
             database=FakeDatabase(),
-            token_verifier=TokenVerifier(
-                issuer=ISSUER, audience=AUDIENCE, keys=StaticKeySource([signer.jwk()])
-            ),
+            token_verifier=verifier(signer),
             recovery_store=InMemoryRecoveryStore(),
             device_store=self.devices,
             enrollment_store=InMemoryEnrollmentStore(),
@@ -61,11 +64,11 @@ class _World:
             clock=lambda: self.now,
         )
 
-    def client(self, device: TestDevice, owner: str = OWNER_ID) -> TestClient:
-        """Return a client signed in as ``owner`` on ``device``."""
+    def client(self, device: TestDevice, subject: str = SUBJECT) -> TestClient:
+        """Return a client signed in as the Clerk user ``subject`` on ``device``."""
         # The token is issued long enough ago and lasts long enough for the
         # moved clock; the signature is stamped with the same clock.
-        token = self.signer.token(sub=owner)
+        token = self.signer.token(sub=subject)
         made = TestClient(self.app, headers={"Authorization": f"Bearer {token}"})
         made.auth = _ClockedAuth(device, self)
         return made
@@ -162,7 +165,7 @@ def test_another_device_of_the_account_has_its_own_allowance_up_to_the_accounts(
 def test_one_account_cannot_use_up_anothers_allowance(world: _World) -> None:
     """Counters are per account: a noisy account does not slow another."""
     mine = world.client(world.device)
-    theirs = world.client(world.theirs, OTHER_OWNER_ID)
+    theirs = world.client(world.theirs, OTHER_SUBJECT)
     assert _statuses(mine, 4)[-1] == 429
 
     assert _statuses(theirs, 3) == [200, 200, 200]

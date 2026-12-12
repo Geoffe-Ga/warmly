@@ -24,7 +24,7 @@ from tests.api.conftest import (
     InMemoryEnrollmentStore,
 )
 from tests.auth.devices import OTHER_DEVICE_ID, DeviceAuth, TestDevice
-from tests.auth.tokens import OTHER_OWNER_ID, OWNER_ID, Signer
+from tests.auth.tokens import OTHER_OWNER_ID, OTHER_SUBJECT, OWNER_ID, Signer
 from warmly.api.enrollment import commitment_matches
 from warmly.api.errors import PROBLEM_MEDIA_TYPE
 from warmly.schemas.enrollment import Enrollment
@@ -95,7 +95,7 @@ def other_owner(
     theirs = TestDevice(device_id="d0000000-0000-4000-8000-0000000000ee")
     device_store.add(OTHER_OWNER_ID, theirs)
     client = TestClient(
-        app, headers={"Authorization": f"Bearer {signer.token(sub=OTHER_OWNER_ID)}"}
+        app, headers={"Authorization": f"Bearer {signer.token(sub=OTHER_SUBJECT)}"}
     )
     client.auth = DeviceAuth(theirs)
     return client

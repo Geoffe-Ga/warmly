@@ -1,5 +1,7 @@
 """Creekmasons (Clerk) session tokens are verified and fail closed (ADR-0018).
 
+The Creekmasons Clerk instance is the API's only issuer (ADR-0019).
+
 PRD §8, SEC-006. Every check here is one Clerk's session-token reference and
 manual-verification guide describe, plus the ones Warmly adds: a known
 authorized party, no impersonation and a verified email address.
@@ -12,14 +14,13 @@ import jwt
 import pytest
 
 from tests.auth.tokens import (
-    CLERK_FEATURE,
-    CLERK_ISSUER,
-    CLERK_PARTY,
-    CLERK_USER_ID,
-    OTHER_CLERK_USER_ID,
+    FEATURE,
+    ISSUER,
+    OTHER_SUBJECT,
+    PARTY,
     REMOVE,
+    SUBJECT,
     Signer,
-    clerk_signer,
 )
 from warmly.auth.clerk import ClerkTokenVerifier, clerk_owner_id
 from warmly.auth.keys import StaticKeySource
@@ -36,16 +37,16 @@ pytestmark = pytest.mark.asyncio
 @pytest.fixture(scope="module")
 def signer() -> Signer:
     """Return the key pair the verifier trusts."""
-    return clerk_signer()
+    return Signer(algorithm="RS256")
 
 
 @pytest.fixture
 def verifier(signer: Signer) -> ClerkTokenVerifier:
     """Return a verifier that trusts ``signer`` for the test origin."""
     return ClerkTokenVerifier(
-        issuer=CLERK_ISSUER,
-        authorized_parties=(CLERK_PARTY,),
-        required_feature=CLERK_FEATURE,
+        issuer=ISSUER,
+        authorized_parties=(PARTY,),
+        required_feature=FEATURE,
         keys=StaticKeySource([signer.jwk()]),
     )
 
@@ -63,7 +64,7 @@ async def test_a_valid_token_names_the_derived_owner(
     """The owner comes from the verified issuer and subject only."""
     owner = await verifier.verify(signer.token())
 
-    assert owner.id == clerk_owner_id(CLERK_ISSUER, CLERK_USER_ID)
+    assert owner.id == clerk_owner_id(ISSUER, SUBJECT)
     assert owner.has_plan is True
 
 
@@ -71,10 +72,10 @@ async def test_another_user_is_another_owner(
     verifier: ClerkTokenVerifier, signer: Signer
 ) -> None:
     """Two Clerk users never share an account (AC-05)."""
-    other = await verifier.verify(signer.token(sub=OTHER_CLERK_USER_ID))
+    other = await verifier.verify(signer.token(sub=OTHER_SUBJECT))
 
-    assert other.id == clerk_owner_id(CLERK_ISSUER, OTHER_CLERK_USER_ID)
-    assert other.id != clerk_owner_id(CLERK_ISSUER, CLERK_USER_ID)
+    assert other.id == clerk_owner_id(ISSUER, OTHER_SUBJECT)
+    assert other.id != clerk_owner_id(ISSUER, SUBJECT)
 
 
 async def test_the_same_user_on_another_instance_is_another_owner(
@@ -84,30 +85,30 @@ async def test_the_same_user_on_another_instance_is_another_owner(
     other_issuer = "https://clerk.other.example.test"
     verifier = ClerkTokenVerifier(
         issuer=other_issuer,
-        authorized_parties=(CLERK_PARTY,),
-        required_feature=CLERK_FEATURE,
+        authorized_parties=(PARTY,),
+        required_feature=FEATURE,
         keys=StaticKeySource([signer.jwk()]),
     )
 
     owner = await verifier.verify(signer.token(iss=other_issuer))
 
-    assert owner.id == clerk_owner_id(other_issuer, CLERK_USER_ID)
-    assert owner.id != clerk_owner_id(CLERK_ISSUER, CLERK_USER_ID)
+    assert owner.id == clerk_owner_id(other_issuer, SUBJECT)
+    assert owner.id != clerk_owner_id(ISSUER, SUBJECT)
 
 
 @pytest.mark.parametrize(
     ("fea", "expected"),
     [
-        (f"u:{CLERK_FEATURE}", True),
-        (f"u:other,u:{CLERK_FEATURE}", True),
-        (f"u:other, u:{CLERK_FEATURE}", True),
+        (f"u:{FEATURE}", True),
+        (f"u:other,u:{FEATURE}", True),
+        (f"u:other, u:{FEATURE}", True),
         ("u:other", False),
-        (f"o:{CLERK_FEATURE}", False),
-        (CLERK_FEATURE, False),
-        (f"u:{CLERK_FEATURE}_extra", False),
-        (f"u:{CLERK_FEATURE.upper()}", False),
+        (f"o:{FEATURE}", False),
+        (FEATURE, False),
+        (f"u:{FEATURE}_extra", False),
+        (f"u:{FEATURE.upper()}", False),
         ("", False),
-        ([f"u:{CLERK_FEATURE}"], False),
+        ([f"u:{FEATURE}"], False),
         (REMOVE, False),
     ],
 )
@@ -166,33 +167,33 @@ async def test_a_full_owner_is_returned(
     owner = await verifier.verify(signer.token(iat=issued_at))
 
     assert owner == Owner(
-        id=clerk_owner_id(CLERK_ISSUER, CLERK_USER_ID),
+        id=clerk_owner_id(ISSUER, SUBJECT),
         first_factor_at=issued_at,
         has_plan=True,
     )
 
 
 async def test_an_es256_token_is_accepted(signer: Signer) -> None:
-    """Both asymmetric algorithms are supported, as for the other issuer."""
+    """Both asymmetric algorithms are supported."""
     es_signer = Signer(key_id="es", algorithm="ES256", claims=signer.claims)
     verifier = ClerkTokenVerifier(
-        issuer=CLERK_ISSUER,
-        authorized_parties=(CLERK_PARTY,),
-        required_feature=CLERK_FEATURE,
+        issuer=ISSUER,
+        authorized_parties=(PARTY,),
+        required_feature=FEATURE,
         keys=StaticKeySource([es_signer.jwk()]),
     )
 
     owner = await verifier.verify(es_signer.token())
 
-    assert owner.id == clerk_owner_id(CLERK_ISSUER, CLERK_USER_ID)
+    assert owner.id == clerk_owner_id(ISSUER, SUBJECT)
 
 
 async def test_a_second_authorized_party_is_accepted(signer: Signer) -> None:
     """Every configured origin is allowed, exactly."""
     verifier = ClerkTokenVerifier(
-        issuer=CLERK_ISSUER,
-        authorized_parties=("https://a.example.test", CLERK_PARTY),
-        required_feature=CLERK_FEATURE,
+        issuer=ISSUER,
+        authorized_parties=("https://a.example.test", PARTY),
+        required_feature=FEATURE,
         keys=StaticKeySource([signer.jwk()]),
     )
 
@@ -221,7 +222,7 @@ NOW = int(time.time())
         pytest.param({"nbf": REMOVE}, id="no not-before"),
         pytest.param({"iss": REMOVE}, id="no issuer"),
         pytest.param({"iss": "https://clerk.evil.example"}, id="wrong issuer"),
-        pytest.param({"iss": CLERK_ISSUER + "/"}, id="issuer with a trailing slash"),
+        pytest.param({"iss": ISSUER + "/"}, id="issuer with a trailing slash"),
         pytest.param({"sub": REMOVE}, id="no subject"),
         pytest.param({"sub": ""}, id="empty subject"),
         pytest.param({"sub": "2TestUserAbc123"}, id="subject without the user prefix"),
@@ -238,8 +239,8 @@ NOW = int(time.time())
         pytest.param({"sts": "unknown"}, id="unknown session status"),
         pytest.param({"azp": REMOVE}, id="no authorized party"),
         pytest.param({"azp": "https://evil.example"}, id="foreign authorized party"),
-        pytest.param({"azp": CLERK_PARTY + "/"}, id="party with a trailing slash"),
-        pytest.param({"azp": [CLERK_PARTY]}, id="party as a list"),
+        pytest.param({"azp": PARTY + "/"}, id="party with a trailing slash"),
+        pytest.param({"azp": [PARTY]}, id="party as a list"),
         pytest.param(
             {"act": {"iss": "https://dashboard.clerk.com", "sub": "user_admin"}},
             id="impersonation",
@@ -280,16 +281,11 @@ async def test_an_unverified_email_is_refused(
     assert await _code(verifier, token) == "auth.email_not_verified"
 
 
-async def test_a_supabase_token_is_refused(verifier: ClerkTokenVerifier) -> None:
-    """A token from the other issuer is not a Clerk token, whatever it says."""
-    assert await _code(verifier, Signer().token()) == "auth.invalid_token"
-
-
 async def test_a_token_signed_by_another_key_is_refused(
     verifier: ClerkTokenVerifier,
 ) -> None:
     """Reusing the trusted key ID does not make a foreign signature valid."""
-    impostor = clerk_signer()
+    impostor = Signer(algorithm="RS256")
 
     assert await _code(verifier, impostor.token()) == "auth.invalid_token"
 
@@ -297,7 +293,7 @@ async def test_a_token_signed_by_another_key_is_refused(
 async def test_a_symmetric_token_is_refused(verifier: ClerkTokenVerifier) -> None:
     """``HS256`` is never accepted, even naming a known key ID."""
     token = jwt.encode(
-        {"iss": CLERK_ISSUER, "sub": CLERK_USER_ID},
+        {"iss": ISSUER, "sub": SUBJECT},
         "a-shared-secret-long-enough-for-hs256-ok",
         algorithm="HS256",
         headers={"kid": "ins_test_key_1"},
