@@ -156,7 +156,9 @@ test.describe("removing a device", () => {
     await confirmRemoval(page, "not the password");
 
     const dialog = page.getByRole("alertdialog");
-    await expect(dialog.getByRole("alert")).toContainText("don't match");
+    await expect(dialog.getByRole("alert")).toContainText(
+      "isn't your Creekmasons password",
+    );
     await expectNoViolations(page);
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
