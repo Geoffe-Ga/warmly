@@ -25,7 +25,12 @@ RUNBOOK = ROOT / "docs" / "runbooks" / "railway.md"
 def _website_variables() -> dict[str, str]:
     """The runbook's ``warmly-web`` variables: name to the value in backticks."""
     text = RUNBOOK.read_text(encoding="utf-8")
-    section = text.split("### `warmly-web`", 1)[1].split("\n## ", 1)[0]
+    heading = "### `warmly-web`"
+    assert heading in text, (
+        f"{RUNBOOK.name} has no {heading} section; these tests read the "
+        "Website's variables from its table."
+    )
+    section = text.split(heading, 1)[1].split("\n## ", 1)[0]
     rows = re.findall(r"^\| `([A-Z_]+)` \| `([^`]+)`", section, flags=re.MULTILINE)
     return dict(rows)
 
@@ -33,8 +38,9 @@ def _website_variables() -> dict[str, str]:
 def test_the_website_is_built_as_the_node_app_and_nothing_else_is_set() -> None:
     """The file forces the provider and leaves every other choice to the build.
 
-    Commands, packages and the start command stay Railpack's own, so the
-    build is ``npm ci`` and ``npm run build`` exactly as in CI.
+    Commands, packages and the start command stay Railpack's own: it
+    installs with ``npm install`` (CI uses ``npm ci``) and builds with
+    ``npm run build``.
     """
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
 
@@ -65,4 +71,8 @@ def test_the_runbook_builds_with_the_node_version_ci_uses() -> None:
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     versions = set(re.findall(r"node-version: ['\"]?(\d+)", workflow))
 
+    assert len(versions) == 1, (
+        f"CI sets more than one Node version ({sorted(versions)}). Decide which "
+        "job's version builds the Website, and read that job's here."
+    )
     assert versions == {_website_variables()["RAILPACK_NODE_VERSION"]}

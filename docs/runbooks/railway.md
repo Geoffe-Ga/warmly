@@ -105,7 +105,7 @@ Why each one is the way it is:
 | Root directory | empty (the repository root) |
 | Wait for CI | On |
 | Builder | Railpack, told to build the Node app by the variable `RAILPACK_CONFIG_FILE` below |
-| Build command | empty (Railpack runs `npm run build`, which type-checks, builds and checks the artefact) |
+| Build command | empty (Railpack runs `npm install`, then `npm run build`, which type-checks, builds and checks the artefact) |
 | Output directory | `dist`, from the variable `RAILPACK_SPA_OUTPUT_DIR` below |
 | Fallback file | `index.html`: Railpack's own rule for a single-page app, with nothing to set |
 | Public networking | Custom domain `warmly.geoffe-gallinger.com` |
@@ -130,19 +130,29 @@ for a repository and tries Python before Node. The root holds both
 Railpack installs the API's Python packages and never runs `npm run build`:
 the first deploy failed that way. The file names the Node provider and
 nothing else. If the path is wrong the build stops; it does not fall back.
-**`RAILPACK_SPA_OUTPUT_DIR`** is the folder Railpack serves, and setting it
-also makes Railpack treat the app as a single-page app whatever else it
+**`RAILPACK_SPA_OUTPUT_DIR`** is the folder Railway publishes, and setting
+it also makes Railpack treat the app as a single-page app whatever else it
 detects.
+
+Railpack installs with `npm install`, where CI uses `npm ci`. Every commit
+Railway deploys has passed CI first, and `npm ci` fails there unless
+`package-lock.json` agrees with `package.json`, so the deploy installs the
+versions the lockfile names. Railpack's variable `RAILPACK_NODE_NPM_INSTALL`
+(value `npm ci`) would make the deploy refuse a lockfile that disagrees as
+well; it is not set.
 
 Railway gives a Website an address of its own as well
 (`warmly-web-production.up.railway.app`). It is not the app's origin: Clerk
 and the API's CORS name only the custom domain, so nobody can sign in
-there. Remove it under Settings → Networking once the custom domain serves
-the app.
+there. It cannot be removed: Railway refuses, because a Website must keep
+a Railway domain. What Railway sends from that address has not been looked
+at.
 
 The build writes `dist/_headers` with the Content Security Policy and the
-other security headers from `config/security-headers.ts`. **Whether Railway
-serves them has not been seen yet** ([below](#what-the-first-deploy-showed-and-what-is-still-unchecked)).
+other security headers from `config/security-headers.ts`. Railway's Website
+reads that file and sends those headers on every path
+([seen on the first deploys](#what-the-first-deploys-showed)); the smoke
+check fails if it ever stops.
 The build fails, and nothing is published, if
 the policy lacks `frame-ancestors 'none'`, does not name
 `VITE_API_ORIGIN` in `connect-src`, or the output holds source maps or
@@ -238,32 +248,49 @@ When he says yes:
    and replay the deletion ledger before anything is cut over (PRD §9,
    issue 65).
 
-## What the first deploy showed, and what is still unchecked
+## What the first deploys showed
 
-The project was created on 2026-12-12. That deploy showed:
+The project was created on 2026-12-12. The deploys that day, of commits
+`d23f36c` and `6875c6c`, showed:
 
 - `sslmode=require` connects on Railway's private network. Railway's
   Postgres (18.7; the tests run on 16) makes its own certificate, and the
   pre-deploy step applied all nine migrations over it.
 - `secret()` takes the alphabet argument. Railway replaces the expression
   with a value when the variable is saved, so the password stays the same
-  from deploy to deploy until someone saves a new expression.
+  from deploy to deploy until someone saves a new expression. The second
+  deploy applied no migrations and the API could use its database again.
 - The API's image builds from `deploy/api/Dockerfile`, its pre-deploy step
   made the login role, and Railway's healthcheck on `/v1/ready` passed.
-- Railpack takes this repository for a Python app, which is why
-  `RAILPACK_CONFIG_FILE` exists.
+- The API answers on its custom domain with no target port set on it (it
+  listens on 8080).
+- Railpack takes this repository for a Python app: the Website's first
+  build installed the API's packages and failed, and nothing was
+  published. That is why `RAILPACK_CONFIG_FILE` exists. Given
+  `deploy/website/railpack.json`, Railpack builds the Website with Node 24
+  (24.22.3 that day), installs the development dependencies
+  `npm run build` needs, and the artefact check runs and passes.
+- Railway publishes the files in `dist` to its own edge and serves them
+  from there (`server: railway-hikari`). Railpack's web server is built
+  into the image but is not what answers, so what it would or would not
+  do with `_headers` does not matter.
+- The Website sends the headers in `_headers` on every path tried: the
+  root, a deep link, the service worker, the manifest and a path with no
+  file. `/_headers` itself is not served: like any path with no file, it
+  gets `index.html` with status 200.
+- Every response from the Website carries
+  `cache-control: public, max-age=0, must-revalidate, s-maxage=31536000`:
+  a browser asks again each time, and Railway's edge keeps its own copy.
+- The smoke check passed against both custom domains, once the DNS
+  records existed and Railway had issued both certificates.
 
-Before real users, still check:
+Still to see or do:
 
-- that Railpack, given `deploy/website/railpack.json`, builds the Website
-  with Node 24, installs the development dependencies `npm run build`
-  needs, and has `bash` for the artefact check (if not, the build fails;
-  nothing wrong is published);
-- that the Website serves `_headers`, on the fallback page too. Railpack's
-  own web server does not read that file and sets only
-  `X-Content-Type-Options`, so this holds only if Railway's Website does it.
-  The smoke check shows it: without the Content Security Policy it fails,
-  and the app must reach nobody until it passes;
-- that the API answers on its custom domain with no target port set on it
-  (it listens on 8080);
-- the smoke check itself, which needs the DNS records to exist.
+- that Railway's edge serves a new build's files as soon as it is
+  deployed. Its copy may be kept for a year, and the second build's files
+  were the first it ever served, so no deploy has yet replaced one;
+- whether to send Railway's own address for the Website to the custom
+  domain. Railway refused to remove it ("A Website needs a Railway
+  domain"), so a copy of the app that nobody can sign in to stays
+  reachable there ([`warmly-web`](#warmly-web));
+- backups ([above](#backups)), and a rollback, which has not been tried.
