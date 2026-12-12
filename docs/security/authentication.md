@@ -181,6 +181,7 @@ route is gated unless it is added to the exempt list on purpose.
 | `WARMLY_CLERK_ISSUER` | API | The Clerk instance's Frontend API origin, e.g. `https://clerk.geoffe-gallinger.com`. Required in production, where it must be `https` on another machine. Unset outside production: every token is refused. |
 | `WARMLY_CLERK_AUTHORIZED_PARTIES` | API | Comma-separated origins allowed in `azp`, e.g. `https://warmly.geoffe-gallinger.com`. Required with the issuer, and in production; `https` only in production. |
 | `WARMLY_CLERK_REQUIRED_FEATURE` | API | The Clerk Billing feature slug that grants Warmly. Defaults to `warmly`. |
+| `WARMLY_APP_ORIGIN` | API | The one origin the app is served from, e.g. `https://warmly.geoffe-gallinger.com`: the only origin allowed to call the API from a browser (CORS, ADR-0020). Required in production, where it must be `https` on another machine and one of `WARMLY_CLERK_AUTHORIZED_PARTIES`. Unset outside production: no CORS headers. |
 | `VITE_CREEKMASONS_ACCOUNT_URL` | Frontend build | The account app's origin, e.g. `https://auth.geoffe-gallinger.com`. Sign-in and pricing pages are there. |
 | `VITE_CLERK_FRONTEND_API` | Frontend build | The Clerk Frontend API origin, the same value as `WARMLY_CLERK_ISSUER`. Also the one extra `connect-src` origin in the CSP. |
 | `VITE_CLERK_PUBLISHABLE_KEY` | Frontend build | The instance's publishable key (`pk_live_…`). Public by design. Never a secret key. |

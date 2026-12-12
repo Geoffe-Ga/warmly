@@ -14,12 +14,13 @@ from warmly.config import (
 )
 
 PROD_URL = "postgresql://warmly_api@db.internal.example:5432/warmly?sslmode=require"
+CLERK_ISSUER = "https://clerk.example.test"
+APP_ORIGIN = "https://warmly.example.test"
 PRODUCTION = {
     "WARMLY_ENV": "production",
     "WARMLY_DATABASE_URL": PROD_URL,
+    "WARMLY_APP_ORIGIN": APP_ORIGIN,
 }
-CLERK_ISSUER = "https://clerk.example.test"
-APP_ORIGIN = "https://warmly.example.test"
 CLERK = {
     "WARMLY_CLERK_ISSUER": CLERK_ISSUER,
     "WARMLY_CLERK_AUTHORIZED_PARTIES": APP_ORIGIN,

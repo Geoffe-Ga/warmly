@@ -33,6 +33,7 @@ DATABASE_URL_VAR = "WARMLY_DATABASE_URL"
 CLERK_ISSUER_VAR = "WARMLY_CLERK_ISSUER"
 CLERK_PARTIES_VAR = "WARMLY_CLERK_AUTHORIZED_PARTIES"
 CLERK_FEATURE_VAR = "WARMLY_CLERK_REQUIRED_FEATURE"
+APP_ORIGIN_VAR = "WARMLY_APP_ORIGIN"
 
 # Read only by the pre-deploy release step (``warmly.db.release``): the
 # administrative connection that applies migrations, and the password it
@@ -90,6 +91,18 @@ _MISSING_CLERK = (
 )
 
 
+_MISSING_APP_ORIGIN = "WARMLY_APP_ORIGIN is required in production"
+_MALFORMED_APP_ORIGIN = (
+    "WARMLY_APP_ORIGIN must be one exact origin: a scheme and a host, no "
+    "path, query, fragment, user, list or wildcard (https on another machine "
+    "in production)"
+)
+_APP_ORIGIN_NOT_A_PARTY = (
+    "WARMLY_APP_ORIGIN must also be in WARMLY_CLERK_AUTHORIZED_PARTIES, or no "
+    "token the app sends would be accepted"
+)
+
+
 class SettingsError(ValueError):
     """Raised when the environment does not describe a safe configuration."""
 
@@ -122,6 +135,10 @@ class Settings:
     # The token issuer, or ``None`` (never in production): then no token is
     # accepted, and nobody can sign in.
     clerk: ClerkSettings | None = None
+    # The one origin the app is served from, which the API answers
+    # cross-origin requests from (ADR-0020). ``None`` (never in production):
+    # no CORS headers are sent.
+    app_origin: str | None = None
 
 
 def read_environment(env: Mapping[str, str]) -> Environment:
@@ -274,6 +291,31 @@ def _clerk(source: Mapping[str, str], environment: Environment) -> ClerkSettings
     )
 
 
+def _app_origin(
+    source: Mapping[str, str], environment: Environment, clerk: ClerkSettings | None
+) -> str | None:
+    """Read the app's origin; ``None`` when unset outside production.
+
+    Raises:
+        SettingsError: If it is missing in production, is not exactly one
+            origin (https on another machine in production), or is not an
+            authorized party of the configured issuer.
+    """
+    origin = source.get(APP_ORIGIN_VAR, "").strip().rstrip("/")
+    production = environment == "production"
+    if not origin:
+        if production:
+            raise SettingsError(_MISSING_APP_ORIGIN)
+        return None
+    if not _is_origin(origin, production=production) or (
+        production and _is_local(origin)
+    ):
+        raise SettingsError(_MALFORMED_APP_ORIGIN)
+    if clerk is not None and origin not in clerk.authorized_parties:
+        raise SettingsError(_APP_ORIGIN_NOT_A_PARTY)
+    return origin
+
+
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     """Build settings from environment variables.
 
@@ -286,8 +328,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     Raises:
         SettingsError: If the environment name is unknown, or production is
             missing a database URL, points at a local database, does not
-            require an encrypted connection, or has no Creekmasons issuer;
-            or the Clerk issuer settings are incomplete or unsafe.
+            require an encrypted connection, or has no Creekmasons issuer
+            or app origin; or the Clerk issuer or app origin settings are
+            incomplete or unsafe.
     """
     source = os.environ if env is None else env
     environment = read_environment(source)
@@ -296,8 +339,10 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         if not database_url:
             raise SettingsError(_MISSING_DATABASE_URL)
         check_production_database_url(database_url, DATABASE_URL_VAR)
+    clerk = _clerk(source, environment)
     return Settings(
         environment=environment,
         database_url=database_url or DEV_DATABASE_URL,
-        clerk=_clerk(source, environment),
+        clerk=clerk,
+        app_origin=_app_origin(source, environment, clerk),
     )
