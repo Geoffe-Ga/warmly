@@ -17,7 +17,8 @@ type Progress =
   | { readonly kind: "error"; readonly message: string };
 
 /**
- * Where the Creekmasons account app sends the person back to (ADR-0018).
+ * Where the Creekmasons account app sends the person back to (ADR-0018,
+ * ADR-0019).
  * It finishes signing in, then goes where any sign-in goes: unlock, the
  * recovery key, or making the account's keys. Signing in proves who the
  * person is; the journal stays locked until this device unlocks it.
@@ -66,7 +67,7 @@ export function CreekmasonsReturn(): JSX.Element {
     return (
       <PageLayout
         title="Sign in with Creekmasons"
-        lead="Signing in with a Creekmasons account isn't available in this version of Warmly."
+        lead="Signing in isn't available in this version of Warmly."
       >
         <p>
           <Link href={pathFor("sign-in")}>Sign in</Link>
@@ -105,7 +106,7 @@ export function CreekmasonsReturn(): JSX.Element {
             </Button>
           </div>
           <p>
-            <Link href={pathFor("sign-in")}>Other ways to sign in</Link>
+            <Link href={pathFor("sign-in")}>Back to sign in</Link>
           </p>
         </>
       )}

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { ApiError } from "../../../src/api/client";
 import {
-  createAuthClient,
   createKeyServices,
   createServices,
   tabDeviceDatabase,
@@ -15,7 +14,7 @@ import {
   AuthError,
   UnavailableAuthClient,
 } from "../../../src/auth/auth-client";
-import { SupabaseAuthClient } from "../../../src/auth/supabase-auth-client";
+import { CreekmasonsAccount } from "../../../src/auth/creekmasons-account";
 import { AccountVault } from "../../../src/crypto/account-vault";
 import { IndexedDbDeviceKeyStore } from "../../../src/crypto/device-key-store";
 import { UnavailableKeyVault, VaultError } from "../../../src/crypto/key-vault";
@@ -51,8 +50,10 @@ import {
   normaliseRecoveryKey,
 } from "../../../src/testing/fake-key-vault";
 import { describeError } from "../../../src/ui/error-messages";
-import { CombinedAuthClient } from "../../../src/auth/combined-auth-client";
-import { FAKE_CREEKMASONS_ACCOUNT } from "../../../src/testing/fake-creekmasons";
+import {
+  FAKE_CREEKMASONS_ACCOUNT,
+  createFakeCreekmasons,
+} from "../../../src/testing/fake-creekmasons";
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -61,27 +62,21 @@ beforeEach(() => {
 
 describe("FakeAuthClient", () => {
   it("keeps a signed-in session across instances, like a page reload", async () => {
-    const first = new FakeAuthClient();
-    await first.register("a@example.com", "a long password");
-    await first.completeVerification();
+    await new FakeAuthClient().signIn("a@example.com", "a long password");
 
     expect(await new FakeAuthClient().isSignedIn()).toBe(true);
   });
 
-  it("does not overwrite an existing account on a second registration", async () => {
+  it("makes an account on its first sign-in, then checks its password", async () => {
     const auth = new FakeAuthClient();
-    await auth.register("a@example.com", "the first password");
-    await auth.completeVerification();
+    await auth.signIn("a@example.com", "the first password");
     await auth.signOut();
-
-    await auth.register("a@example.com", "an attacker password");
-    // Registering someone else's address must not let you verify into it.
-    await expect(auth.completeVerification()).resolves.toBe(false);
     await expect(auth.isSignedIn()).resolves.toBe(false);
 
     await expect(
       auth.signIn("a@example.com", "an attacker password"),
     ).rejects.toMatchObject({ code: "invalid_credentials" });
+    await expect(auth.isSignedIn()).resolves.toBe(false);
     await expect(
       auth.signIn("a@example.com", "the first password"),
     ).resolves.toBeUndefined();
@@ -92,12 +87,11 @@ describe("FakeAuthClient", () => {
     async (email) => {
       const auth = new FakeAuthClient();
 
+      await auth.signIn(email, "a long password");
+      await auth.signOut();
       await expect(auth.signIn(email, "anything")).rejects.toMatchObject({
         code: "invalid_credentials",
       });
-      await auth.register(email, "a long password");
-      await auth.completeVerification();
-      await auth.signOut();
       await expect(
         auth.signIn(email, "a long password"),
       ).resolves.toBeUndefined();
@@ -109,8 +103,7 @@ describe("FakeAuthClient", () => {
     await expect(auth.reauthenticate("a long password")).rejects.toMatchObject({
       code: "invalid_credentials",
     });
-    await auth.register("a@example.com", "a long password");
-    await auth.completeVerification();
+    await auth.signIn("a@example.com", "a long password");
 
     await expect(
       auth.reauthenticate("a long password"),
@@ -121,68 +114,14 @@ describe("FakeAuthClient", () => {
     expect(await auth.isSignedIn()).toBe(true);
   });
 
-  it("reports nothing to verify when no registration is pending", async () => {
-    expect(await new FakeAuthClient().completeVerification()).toBe(false);
-  });
-
-  it("accepts a reset request for any address", async () => {
-    await expect(
-      new FakeAuthClient().requestPasswordReset("anyone@example.com"),
-    ).resolves.toBeUndefined();
-  });
-
-  it("changes the password through a reset, once, and signs the user out", async () => {
-    const auth = new FakeAuthClient();
-    await auth.register("a@example.com", "the first password");
-    await auth.completeVerification();
-
-    await auth.requestPasswordReset("a@example.com");
-    await auth.completePasswordReset("the second password");
-
-    await expect(auth.isSignedIn()).resolves.toBe(false);
-    await expect(
-      auth.signIn("a@example.com", "the first password"),
-    ).rejects.toMatchObject({ code: "invalid_credentials" });
-    await expect(
-      auth.signIn("a@example.com", "the second password"),
-    ).resolves.toBeUndefined();
-    await expect(
-      auth.completePasswordReset("a third password"),
-    ).rejects.toMatchObject({ code: "reset_link_invalid" });
-  });
-
-  it("refuses to set a password without a reset link", async () => {
-    const auth = new FakeAuthClient();
-    await auth.register("a@example.com", "the first password");
-
-    await expect(
-      auth.completePasswordReset("an attacker password"),
-    ).rejects.toMatchObject({ code: "reset_link_invalid" });
-  });
-
-  it("does not create an account through a reset for an unknown address", async () => {
-    const auth = new FakeAuthClient();
-
-    await auth.requestPasswordReset("nobody@example.com");
-
-    await expect(
-      auth.completePasswordReset("a new password"),
-    ).rejects.toMatchObject({ code: "reset_link_invalid" });
-    await expect(
-      auth.signIn("nobody@example.com", "a new password"),
-    ).rejects.toMatchObject({ code: "invalid_credentials" });
-  });
-
   it("gives each account a stable, synthetic ID while signed in", async () => {
     const auth = new FakeAuthClient();
     expect(await auth.currentSession()).toBeUndefined();
 
-    await auth.register("a@example.com", "a long password");
-    await auth.completeVerification();
+    await auth.signIn("a@example.com", "a long password");
     const first = await auth.currentSession();
     await auth.signOut();
-    await auth.register("b@example.com", "a long password");
-    await auth.completeVerification();
+    await auth.signIn("b@example.com", "a long password");
     const second = await auth.currentSession();
 
     expect(first?.userId).toBe("00000000-0000-4000-8000-000000000001");
@@ -192,13 +131,15 @@ describe("FakeAuthClient", () => {
 
   it("a second tab is a second device: same accounts, its own session", async () => {
     const first = new FakeAuthClient();
-    await first.register("a@example.com", "a long password");
-    await first.completeVerification();
+    await first.signIn("a@example.com", "a long password");
     const otherTab: Storage = window.localStorage;
     sessionStorage.clear();
     const second = new FakeAuthClient(sessionStorage, otherTab);
 
     expect(await second.isSignedIn()).toBe(false);
+    await expect(
+      second.signIn("a@example.com", "another password"),
+    ).rejects.toMatchObject({ code: "invalid_credentials" });
     await expect(
       second.signIn("a@example.com", "a long password"),
     ).resolves.toBeUndefined();
@@ -209,7 +150,7 @@ describe("FakeAuthClient", () => {
     const server = window.sessionStorage;
     const auth = new FakeAuthClient(session, server);
 
-    await auth.register("a@example.com", "a long password");
+    await auth.signIn("a@example.com", "a long password");
 
     expect(session.getItem("warmly.fake.auth")).toContain("a@example.com");
     expect(server.getItem("warmly.fake.server.accounts")).toContain(
@@ -376,22 +317,15 @@ describe("FakeKeyVault", () => {
 });
 
 describe("stand-ins for builds without real services", () => {
-  it("auth refuses everything except reporting signed-out and signing out", async () => {
+  it("auth is always signed out and cannot prove a password", async () => {
     const auth = new UnavailableAuthClient();
 
     expect(await auth.isSignedIn()).toBe(false);
     expect(await auth.currentSession()).toBeUndefined();
     await expect(auth.signOut()).resolves.toBeUndefined();
-    for (const attempt of [
-      auth.register(),
-      auth.completeVerification(),
-      auth.signIn(),
-      auth.reauthenticate(),
-      auth.requestPasswordReset(),
-      auth.completePasswordReset(),
-    ]) {
-      await expect(attempt).rejects.toMatchObject({ code: "unavailable" });
-    }
+    await expect(auth.reauthenticate()).rejects.toMatchObject({
+      code: "unavailable",
+    });
   });
 
   it("vault holds nothing and refuses to create or unlock", async () => {
@@ -421,59 +355,11 @@ describe("stand-ins for builds without real services", () => {
   });
 });
 
-describe("createAuthClient", () => {
-  const CONFIGURED = {
-    VITE_SUPABASE_URL: "https://project.example",
-    VITE_SUPABASE_PUBLISHABLE_KEY: ["sb", "publishable", "synthetic"].join("_"),
-  };
-  const double = (): FakeAuthClient => new FakeAuthClient();
-
-  it.each(["production", "development"])(
-    "uses the real client in a %s build configured with a project",
-    (MODE) => {
-      const makeDouble = MODE === "production" ? undefined : double;
-
-      expect(
-        createAuthClient({ ...CONFIGURED, MODE }, makeDouble),
-      ).toBeInstanceOf(SupabaseAuthClient);
-    },
-  );
-
-  it("never uses the real client in the e2e build, whatever is configured", () => {
-    expect(
-      createAuthClient({ ...CONFIGURED, MODE: "e2e" }, double),
-    ).toBeInstanceOf(FakeAuthClient);
-  });
-
-  it("uses the in-memory double in an unconfigured development build", () => {
-    expect(createAuthClient({ MODE: "development" }, double)).toBeInstanceOf(
-      FakeAuthClient,
-    );
-    expect(
-      createAuthClient(
-        { MODE: "test", VITE_SUPABASE_URL: "https://project.example" },
-        double,
-      ),
-    ).toBeInstanceOf(FakeAuthClient);
-  });
-
-  it("says accounts are unavailable in an unconfigured production build", () => {
-    expect(createAuthClient({ MODE: "production" })).toBeInstanceOf(
-      UnavailableAuthClient,
-    );
-  });
-
-  it("has no double to fall back on when none is supplied, even in e2e mode", () => {
-    expect(createAuthClient({ MODE: "e2e" })).toBeInstanceOf(
-      UnavailableAuthClient,
-    );
-  });
-});
-
 describe("createKeyServices", () => {
   const CONFIGURED = {
-    VITE_SUPABASE_URL: "https://project.example",
-    VITE_SUPABASE_PUBLISHABLE_KEY: ["sb", "publishable", "synthetic"].join("_"),
+    VITE_CREEKMASONS_ACCOUNT_URL: "https://auth.example.test",
+    VITE_CLERK_FRONTEND_API: "https://clerk.example.test",
+    VITE_CLERK_PUBLISHABLE_KEY: "pk_test_synthetic",
   };
   const PHRASE = ["correct", "horse", "battery"].join(" ");
 
@@ -505,8 +391,7 @@ describe("createKeyServices", () => {
 
   it("registers this device when the account's keys are created, and lists it (DEV-002)", async () => {
     const auth = new FakeAuthClient();
-    await auth.register("sam@example.com", PHRASE);
-    await auth.completeVerification();
+    await auth.signIn("sam@example.com", PHRASE);
     const { vault, devices } = createKeyServices({}, auth, doubles());
     await expect(devices.list()).rejects.toMatchObject({ code: "locked" });
 
@@ -524,8 +409,7 @@ describe("createKeyServices", () => {
 
   it("a second device that unlocks with the recovery key registers itself too", async () => {
     const auth = new FakeAuthClient();
-    await auth.register("sam@example.com", PHRASE);
-    await auth.completeVerification();
+    await auth.signIn("sam@example.com", PHRASE);
     const first = createKeyServices({}, auth, doubles());
     const key = await first.vault.createAccountKeys();
     await first.vault.confirmRecoveryKey();
@@ -556,7 +440,7 @@ describe("createKeyServices", () => {
   });
 
   it.each([{}, { VITE_API_ORIGIN: "" }, { VITE_API_ORIGIN: 7 }])(
-    "is unavailable when signed-in accounts are configured but the API origin is not (%j)",
+    "is unavailable when Creekmasons is configured but the API origin is not (%j)",
     (extra) => {
       const services = createKeyServices(
         { ...CONFIGURED, ...extra },
@@ -571,8 +455,7 @@ describe("createKeyServices", () => {
 
   it("can forget this device: its stored key and its identity, for the signed-in account", async () => {
     const auth = new FakeAuthClient();
-    await auth.register("sam@example.com", PHRASE);
-    await auth.completeVerification();
+    await auth.signIn("sam@example.com", PHRASE);
     const parts = doubles();
     const services = createKeyServices({}, auth, parts);
     await services.vault.createAccountKeys();
@@ -603,8 +486,7 @@ describe("createKeyServices", () => {
 
   it("passes on the news that this device was revoked", async () => {
     const auth = new FakeAuthClient();
-    await auth.register("sam@example.com", PHRASE);
-    await auth.completeVerification();
+    await auth.signIn("sam@example.com", PHRASE);
     let reports = 0;
     const services = createKeyServices({}, auth, doubles(), () => {
       reports += 1;
@@ -620,8 +502,7 @@ describe("createKeyServices", () => {
 
   it("tells the caller each time the vault is unlocked, with the key and its owner", async () => {
     const auth = new FakeAuthClient();
-    await auth.register("sam@example.com", PHRASE);
-    await auth.completeVerification();
+    await auth.signIn("sam@example.com", PHRASE);
     const owner = (await auth.currentSession())?.userId;
     const unlocks: [unknown, string][] = [];
     const services = createKeyServices(
@@ -648,8 +529,12 @@ describe("createKeyServices", () => {
   it("the app's record store opens with the vault and closes with dropSecrets", async () => {
     const services = createServices();
     expect(services.records).toBeInstanceOf(EncryptedRecordStore);
-    await services.auth.register("sam@example.com", PHRASE);
-    await (services.auth as FakeAuthClient).completeVerification();
+    const signIn = createFakeCreekmasons(sessionStorage, {
+      origin: "https://warmly.example.test",
+      assign: () => undefined,
+    });
+    signIn.begin();
+    await signIn.finish();
     const written = await newEntry({ good: "a", improve: "b", loved: "c" });
     await expect(
       services.records.put("journal-entry", written),
@@ -697,8 +582,9 @@ describe("createServices", () => {
   it("uses the in-memory doubles outside production builds", () => {
     const services = createServices();
 
-    // Warmly's own double and the Creekmasons double, behind one client.
-    expect(services.auth).toBeInstanceOf(CombinedAuthClient);
+    // The Creekmasons double is the only way to sign in (ADR-0019).
+    expect(services.auth).toBeInstanceOf(CreekmasonsAccount);
+    expect(services.auth).toBe(services.creekmasons);
     expect(services.creekmasons?.pricingUrl).toBe(
       `${FAKE_CREEKMASONS_ACCOUNT}/pricing`,
     );
@@ -718,13 +604,10 @@ describe("createServices", () => {
 
 describe("describeError", () => {
   it.each([
-    [new AuthError("invalid_credentials"), "don't match"],
-    [new AuthError("email_not_verified"), "isn't verified yet"],
+    [new AuthError("invalid_credentials"), "isn't your Creekmasons password"],
     [new AuthError("unavailable"), "aren't available in this version"],
-    [new AuthError("weak_password"), "too easy to guess"],
     [new AuthError("rate_limited"), "Wait a few minutes"],
     [new AuthError("offline"), "Check your connection"],
-    [new AuthError("reset_link_invalid"), "Ask for a new one"],
     [new VaultError("wrong_recovery_key"), "recovery key didn't work"],
     [new VaultError("no_keys_on_device"), "Use your recovery key instead"],
     [new VaultError("recovery_key_mistyped"), "has a typo somewhere"],

@@ -1,6 +1,7 @@
-"""Settings for the second token issuer, Creekmasons (Clerk) (ADR-0018).
+"""Settings for the token issuer, Creekmasons (Clerk) (ADR-0018, ADR-0019).
 
-PRD §8, SEC-006. Unset means Clerk tokens are refused: the API fails closed.
+PRD §8, SEC-006. Production requires it. Unset elsewhere means every token
+is refused: the API fails closed.
 """
 
 import pytest
@@ -16,7 +17,6 @@ PROD_URL = "postgresql://warmly_api@db.internal.example:5432/warmly?sslmode=requ
 PRODUCTION = {
     "WARMLY_ENV": "production",
     "WARMLY_DATABASE_URL": PROD_URL,
-    "WARMLY_AUTH_ISSUER": "https://project.auth.example/auth/v1",
 }
 CLERK_ISSUER = "https://clerk.example.test"
 APP_ORIGIN = "https://warmly.example.test"
@@ -26,10 +26,15 @@ CLERK = {
 }
 
 
-def test_clerk_is_off_unless_configured() -> None:
-    """No issuer means no Clerk token is ever accepted (fail closed)."""
+def test_clerk_is_off_outside_production_unless_configured() -> None:
+    """No issuer means no token is ever accepted (fail closed)."""
     assert load_settings({}).clerk is None
-    assert load_settings(PRODUCTION).clerk is None
+
+
+def test_production_refuses_to_start_without_clerk() -> None:
+    """Creekmasons is the only way to sign in, so production needs it."""
+    with pytest.raises(SettingsError, match="required in production"):
+        load_settings(PRODUCTION)
 
 
 def test_a_configured_issuer_is_read_with_its_parties_and_feature() -> None:
@@ -114,17 +119,6 @@ def test_development_may_use_a_plain_http_clerk_issuer() -> None:
 
     assert settings.clerk is not None
     assert settings.clerk.issuer == "http://127.0.0.1:9999"
-
-
-def test_the_clerk_issuer_must_differ_from_the_supabase_issuer() -> None:
-    """One issuer cannot be trusted under two sets of rules."""
-    with pytest.raises(SettingsError, match="must differ"):
-        load_settings(
-            PRODUCTION
-            | CLERK
-            | {"WARMLY_CLERK_ISSUER": "https://project.auth.example"}
-            | {"WARMLY_AUTH_ISSUER": "https://project.auth.example"}
-        )
 
 
 @pytest.mark.parametrize("parties", ["", " ", ",", " , "])

@@ -8,9 +8,9 @@ const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const SAMPLE_PARAMS = { id: "sample-1", cardId: "sample-2" };
 
 /**
- * The real production build. Until the real authentication client and key
- * vault land (issues #18 and #20), nobody can sign in here, so these tests
- * cover what a signed-out visitor sees and what must not be in the bundle.
+ * The real production build, built with no Creekmasons instance configured:
+ * nobody can sign in here (ADR-0019), so these tests cover what a signed-out
+ * visitor sees and what must not be in the bundle.
  */
 test.describe("production build: signed-out access (DEV-005)", () => {
   // Asked of the access rules themselves, so a new access level cannot be
@@ -71,29 +71,28 @@ test.describe("production build: signed-out access (DEV-005)", () => {
 });
 
 test.describe("production build: no test doubles or development tools", () => {
-  test("sign-in says accounts are unavailable instead of pretending", async ({
+  test("sign-in says signing in is unavailable instead of pretending", async ({
     page,
   }) => {
     await page.goto("/sign-in");
-    await page.getByLabel("Email").fill("sam@example.com");
-    await page.getByLabel("Password").fill("correct horse battery");
-    await page.getByRole("button", { name: "Sign in" }).click();
 
-    await expect(page.getByRole("alert")).toContainText(
-      "aren't available in this version",
-    );
-    await expect(page).toHaveURL(/\/sign-in$/);
+    await expect(
+      page.getByText("Signing in isn't available in this version of Warmly."),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", {
+        name: "Continue with your Creekmasons account",
+      }),
+    ).toHaveCount(0);
+    await expect(page.getByLabel("Password")).toHaveCount(0);
   });
 
-  test("registration says accounts are unavailable too", async ({ page }) => {
-    await page.goto("/welcome");
-    await page.getByLabel("Email").fill("sam@example.com");
-    await page.getByLabel("Password").fill("correct horse battery");
-    await page.getByRole("button", { name: "Create account" }).click();
+  test("the return from the account app says the same", async ({ page }) => {
+    await page.goto("/sign-in/creekmasons");
 
-    await expect(page.getByRole("alert")).toContainText(
-      "aren't available in this version",
-    );
+    await expect(
+      page.getByText(/isn't available in this version/),
+    ).toBeVisible();
   });
 
   test("the component gallery route does not exist", async ({ page }) => {
@@ -127,7 +126,10 @@ test.describe("production build: no test doubles or development tools", () => {
     page,
   }) => {
     await page.goto("/sign-in");
-    await page.getByRole("link", { name: "Create an account" }).click();
+    await page.getByRole("link", { name: "What Warmly is and is not" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "What Warmly is and is not",
+    );
 
     const stored = await page.evaluate(() => ({
       session: sessionStorage.length,

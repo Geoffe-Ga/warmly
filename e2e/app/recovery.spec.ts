@@ -3,7 +3,7 @@
  * AC-01, AC-18).
  *
  * These run the real cryptography. Only the transport is a double: the
- * `e2e` build keeps the "server's" copy of accounts and recovery envelopes in
+ * `e2e` build keeps the "server's" copy of recovery envelopes in
  * `localStorage`, which every tab shares, and each device's own state in
  * `sessionStorage`, which a tab keeps to itself. A second tab is therefore a
  * second device signing in to the same account, and it stays inside the
@@ -25,7 +25,6 @@ import {
 } from "./account";
 
 const KEY_SHAPE = /^([0-9A-HJKMNP-TV-Z]{4}-){13}[0-9A-HJKMNP-TV-Z]{4}$/;
-const NEW_PASSWORD = ["staple", "window", "orange"].join(" ");
 
 async function expectNoViolations(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page })
@@ -105,35 +104,25 @@ test.describe("recovering on a second device", () => {
   });
 });
 
-test.describe("a password reset does not open the journal (AC-18)", () => {
-  test("after a reset, a new device is signed in but can decrypt nothing without the key", async ({
+test.describe("signing in does not open the journal (AC-18)", () => {
+  test("a new device is signed in but can decrypt nothing without the key", async ({
     page,
     context,
   }) => {
     const recoveryKey = await onboard(page);
     await openMenu(page);
     await page.getByRole("button", { name: "Sign out" }).click();
-    await page.getByRole("link", { name: "Forgot your password?" }).click();
-    await page.getByLabel("Email").fill(ACCOUNT.email);
-    await page.getByRole("button", { name: "Send reset link" }).click();
-    await expect(
-      page.getByText("If that address has an account"),
-    ).toBeVisible();
-    await page.goto("/sign-in/new-password");
-    await page.getByLabel("New password").fill(NEW_PASSWORD);
-    await page.getByRole("button", { name: "Save new password" }).click();
-    await expect(
-      page.getByText("Sign in with your new password"),
-    ).toBeVisible();
 
+    // The password is the Creekmasons account's (ADR-0019); whatever it is
+    // now, signing in with it is all a new device does.
     const fresh = await context.newPage();
-    await signIn(fresh, NEW_PASSWORD);
+    await signIn(fresh);
     await expect(fresh.getByRole("heading", { level: 1 })).toHaveText(
       "Unlock with your recovery key",
     );
 
-    // The new password is not a key, and no private screen opens.
-    await fresh.getByLabel("Recovery key").fill(NEW_PASSWORD);
+    // The account password is not a key, and no private screen opens.
+    await fresh.getByLabel("Recovery key").fill(ACCOUNT.password);
     await fresh.getByRole("button", { name: "Unlock" }).click();
     await expect(fresh.getByRole("alert")).toContainText(
       "doesn't look like a recovery key",
@@ -148,8 +137,7 @@ test.describe("a password reset does not open the journal (AC-18)", () => {
       fresh.getByRole("navigation", { name: "Primary" }),
     ).toHaveCount(0);
 
-    // The recovery key from before the reset still works: nothing about the
-    // keys changed.
+    // The recovery key still works: nothing about the keys changed.
     await fresh
       .getByRole("link", { name: "Unlock with your recovery key" })
       .click();
@@ -163,17 +151,13 @@ test.describe("a password reset does not open the journal (AC-18)", () => {
 });
 
 test.describe("an account whose onboarding was abandoned", () => {
-  // Sign up, open the emailed link, save and confirm the recovery key,
-  // and the app unlocks (part of PRD AC-01; no journal entry here).
+  // Sign in, save and confirm the recovery key, and the app unlocks (part of
+  // PRD AC-01; no journal entry here).
   test("creates its keys at the next sign-in, and nothing was saved before", async ({
     page,
     context,
   }) => {
-    await page.goto("/welcome");
-    await page.getByLabel("Email").fill(ACCOUNT.email);
-    await page.getByLabel("Password").fill(ACCOUNT.password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await page.getByRole("button", { name: "I've opened the link" }).click();
+    await signIn(page);
     const abandoned = (
       await page.getByTestId("recovery-key").innerText()
     ).trim();

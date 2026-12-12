@@ -1,9 +1,9 @@
-"""A Creekmasons account needs a Workshop plan to use Warmly's API (ADR-0018).
+"""Every account needs a Workshop plan to use Warmly's API (ADR-0018).
 
 PRD §8, SEC-006. Clerk Billing lists the account's features in the session
 token; without ``u:<feature>`` every signed-in route but the few a person
 needs to see and secure their account answers ``403 billing.plan_required``.
-Warmly's own (Supabase) accounts are never gated.
+Every account is a Creekmasons account (ADR-0019), so none is exempt.
 """
 
 import time
@@ -24,26 +24,13 @@ from tests.api.conftest import (
 )
 from tests.auth.devices import DEVICE_ID, OTHER_DEVICE_ID, DeviceAuth, TestDevice
 from tests.auth.jwks_server import serving
-from tests.auth.tokens import (
-    AUDIENCE,
-    CLERK_FEATURE,
-    CLERK_ISSUER,
-    CLERK_PARTY,
-    CLERK_USER_ID,
-    ISSUER,
-    Signer,
-    clerk_signer,
-)
+from tests.auth.tokens import OWNER_ID, PARTY, REMOVE, Signer, verifier
 from warmly.api.errors import PROBLEM_MEDIA_TYPE
 from warmly.app import create_app
-from warmly.auth.clerk import ClerkTokenVerifier, clerk_owner_id
-from warmly.auth.issuers import IssuerVerifiers
-from warmly.auth.keys import StaticKeySource
-from warmly.auth.verifier import TokenVerifier
 from warmly.config import load_settings
 
-CLERK_OWNER = str(clerk_owner_id(CLERK_ISSUER, CLERK_USER_ID))
-CLERK = clerk_signer()
+# Clerk signs session tokens with RS256.
+CLERK = Signer(algorithm="RS256")
 
 # The signed-in routes a Creekmasons account may use without a plan, and why.
 # Health and readiness are public and need no token at all.
@@ -82,33 +69,19 @@ def clock() -> list[float]:
 
 @pytest.fixture
 def clerk_app(
-    signer: Signer,
     recovery_store: InMemoryRecoveryStore,
     enrollment_store: InMemoryEnrollmentStore,
     sync_store: InMemorySyncStore,
     owner_device: TestDevice,
     clock: list[float],
 ) -> FastAPI:
-    """Return an application trusting both issuers, with two Clerk devices."""
+    """Return an application trusting the Clerk instance, with two devices."""
     devices = InMemoryDeviceStore()
-    devices.add(CLERK_OWNER, owner_device)
-    devices.add(CLERK_OWNER, TestDevice(device_id=OTHER_DEVICE_ID))
-    verifier = IssuerVerifiers(
-        [
-            TokenVerifier(
-                issuer=ISSUER, audience=AUDIENCE, keys=StaticKeySource([signer.jwk()])
-            ),
-            ClerkTokenVerifier(
-                issuer=CLERK_ISSUER,
-                authorized_parties=(CLERK_PARTY,),
-                required_feature=CLERK_FEATURE,
-                keys=StaticKeySource([CLERK.jwk()]),
-            ),
-        ]
-    )
+    devices.add(OWNER_ID, owner_device)
+    devices.add(OWNER_ID, TestDevice(device_id=OTHER_DEVICE_ID))
     return create_app(
         database=FakeDatabase(),
-        token_verifier=verifier,
+        token_verifier=verifier(CLERK),
         recovery_store=recovery_store,
         device_store=devices,
         enrollment_store=enrollment_store,
@@ -247,13 +220,14 @@ def test_an_unverified_factor_age_cannot_revoke(
     assert response.json()["code"] == "auth.reauthentication_required"
 
 
-def test_a_supabase_account_is_never_gated(clerk_app: FastAPI, signer: Signer) -> None:
-    """Warmly's own accounts are invite-only and carry no plan claims."""
-    response = TestClient(clerk_app).get(
-        "/v1/recovery-envelope", headers={"Authorization": f"Bearer {signer.token()}"}
-    )
+def test_an_account_with_no_features_at_all_is_gated(
+    clerk_app: FastAPI, owner_device: TestDevice
+) -> None:
+    """No account is exempt: a token without ``fea`` has no plan (ADR-0019)."""
+    response = _client(clerk_app, owner_device, fea=REMOVE).get("/v1/recovery-envelope")
 
-    assert response.status_code == 200
+    assert response.status_code == 403
+    assert response.json()["code"] == "billing.plan_required"
 
 
 def test_the_configured_api_trusts_the_clerk_issuer_and_fails_closed() -> None:
@@ -264,9 +238,8 @@ def test_the_configured_api_trusts_the_clerk_issuer_and_fails_closed() -> None:
     """
     settings = load_settings(
         {
-            "WARMLY_AUTH_ISSUER": "http://127.0.0.1:9/auth/v1",
             "WARMLY_CLERK_ISSUER": "http://127.0.0.1:9",
-            "WARMLY_CLERK_AUTHORIZED_PARTIES": CLERK_PARTY,
+            "WARMLY_CLERK_AUTHORIZED_PARTIES": PARTY,
         }
     )
     client = TestClient(create_app(settings, database=FakeDatabase()))
@@ -281,18 +254,16 @@ def test_the_configured_api_trusts_the_clerk_issuer_and_fails_closed() -> None:
 def test_the_configured_api_refuses_a_clerk_token_naming_another_instance() -> None:
     """A key the configured instance publishes does not vouch for another.
 
-    Both issuers' key sets are really fetched, from a loopback server. The
-    token is signed with the configured instance's key but names an
-    instance that is not configured.
+    The key set is really fetched, from a loopback server. The token is
+    signed with the configured instance's key but names an instance that is
+    not configured.
     """
     # A Clerk issuer is a bare origin, so its key set is at the root.
-    published = {"/auth/v1": [Signer().jwk()], "": [CLERK.jwk()]}
-    with serving(published) as origin:
+    with serving({"": [CLERK.jwk()]}) as origin:
         settings = load_settings(
             {
-                "WARMLY_AUTH_ISSUER": origin + "/auth/v1",
                 "WARMLY_CLERK_ISSUER": origin,
-                "WARMLY_CLERK_AUTHORIZED_PARTIES": CLERK_PARTY,
+                "WARMLY_CLERK_AUTHORIZED_PARTIES": PARTY,
             }
         )
         client = TestClient(create_app(settings, database=FakeDatabase()))
@@ -305,19 +276,43 @@ def test_the_configured_api_refuses_a_clerk_token_naming_another_instance() -> N
     assert response.json()["code"] == "auth.invalid_token"
 
 
-def test_without_clerk_settings_a_clerk_token_is_refused() -> None:
-    """Unset means off: no key set of the instance is ever consulted.
+def test_the_configured_api_accepts_a_token_from_the_clerk_instance() -> None:
+    """Built from settings, the API verifies against the instance's key set.
 
-    The Supabase key set is really fetched, from a loopback server; it does
-    not publish the Clerk key, so the token is refused.
+    The key set is really fetched, from a loopback server, and a token from
+    that instance is accepted.
     """
-    with serving({"/auth/v1": [Signer().jwk()]}) as origin:
-        settings = load_settings({"WARMLY_AUTH_ISSUER": origin + "/auth/v1"})
-        client = TestClient(create_app(settings, database=FakeDatabase()))
-
-        response = client.get(
-            "/v1/devices", headers={"Authorization": f"Bearer {CLERK.token()}"}
+    with serving({"": [CLERK.jwk()]}) as origin:
+        settings = load_settings(
+            {
+                "WARMLY_CLERK_ISSUER": origin,
+                "WARMLY_CLERK_AUTHORIZED_PARTIES": PARTY,
+            }
         )
+        app = create_app(
+            settings,
+            database=FakeDatabase(),
+            recovery_store=InMemoryRecoveryStore(),
+            request_counters=InMemoryRequestCounters(),
+        )
+        token = CLERK.token(iss=origin)
+
+        response = TestClient(app).get(
+            "/v1/recovery-envelope", headers={"Authorization": f"Bearer {token}"}
+        )
+
+    # Signed in, with no envelope yet: the token was accepted.
+    assert response.status_code == 404, response.text
+    assert response.json()["code"] == "recovery.not_found"
+
+
+def test_without_clerk_settings_every_token_is_refused() -> None:
+    """Unset means nobody can sign in: no key set is consulted (ADR-0019)."""
+    client = TestClient(create_app(load_settings({}), database=FakeDatabase()))
+
+    response = client.get(
+        "/v1/devices", headers={"Authorization": f"Bearer {CLERK.token()}"}
+    )
 
     assert response.status_code == 401
     assert response.json()["code"] == "auth.invalid_token"

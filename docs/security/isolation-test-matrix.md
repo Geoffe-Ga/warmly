@@ -25,8 +25,8 @@ contract and not in this matrix fails the suite.
 5. **a replayed request.** A captured, validly signed request sent a second time.
 6. **a revoked device.** A device of B's that B has removed.
 7. **another account's device.** B's token with a request signed by A's device.
-8. **a Creekmasons token naming the other account.** A Creekmasons session token, signed by the trusted Clerk instance, whose subject is A's account ID. A Creekmasons owner is derived from the issuer and a Clerk user ID, never taken from the subject (ADR-0018).
-9. **a token signed for the other issuer.** B's token signed with the Supabase Auth key but naming the Creekmasons issuer, with A's account ID as its subject. Each issuer's tokens are checked only against that issuer's own keys.
+8. **a subject naming the other account's owner ID.** A session token, signed by the trusted Creekmasons instance, whose subject is A's account ID. The owner is derived from the issuer and a Clerk user ID, never taken from the subject (ADR-0018).
+9. **a forged token for the other account.** A token naming A's Clerk user, signed with a key the API does not trust but under the trusted key's ID. Only the instance's own published keys vouch for a token.
 
 ## Routes
 

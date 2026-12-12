@@ -19,7 +19,8 @@ encrypted on the user's device and the backend stores ciphertext only.
 | --- | --- | --- |
 | The user's unlocked browser | Yes | The only place plaintext exists. |
 | Warmly API (FastAPI) | No | Stores and relays opaque ciphertext. |
-| Supabase Auth and PostgreSQL | No | Identity and ciphertext rows. |
+| Clerk (the Creekmasons account) | No | Identity, sign-in and plan. Holds no journal content (ADR-0019). |
+| PostgreSQL | No | Ciphertext rows. |
 | Static host and CDN | No, but it serves the code | See "malicious served JavaScript". |
 | The user's chosen AI provider | Yes, for what the user sends | Only after an explicit, disclosed action. |
 | Logs, URLs, caches, analytics | No | Must never contain plaintext. |
@@ -33,12 +34,12 @@ encrypted on the user's device and the backend stores ciphertext only.
 | Backend or operator curiosity | Same, plus logs that cannot contain request content | Logging: **in place** (this issue) |
 | Cross-account access | Owner taken only from a verified token ([authentication](authentication.md)); owner-only database policies (ADR-0002); every signed-in route attacked by a second account in seven ways against a real database ([isolation test matrix](isolation-test-matrix.md)) | **In place**. A new route with no row in the matrix fails the suite. What the suite does not prove is listed in the matrix |
 | Stolen session token | The auth library keeps the session in `localStorage`; strict CSP limits what script could read it; the token decrypts nothing by itself. Every request behind the token is also signed by a device key that cannot be copied off the device, and a new device can register only by proving it holds the root key (ADR-0005) | **In place** |
-| Lost devices, or a forgotten password | Personal recovery key wraps the root key; the server holds only the wrapped copy; a password reset changes no keys (ADR-0003) | **In place** |
+| Lost devices, or a forgotten password | Personal recovery key wraps the root key; the server holds only the wrapped copy; a Creekmasons password reset changes no keys (ADR-0003) | **In place** |
 | Stolen locked device | Root key stored wrapped twice, by a non-extractable device key and by a device passphrase (ADR-0004); 30-minute inactivity lock. A weak device passphrase is the weak point: PBKDF2 slows guessing but does not stop it | **In place**; passkey unlock planned: #80 |
 | Server or token holder intercepting a new device's pairing | Commit-then-reveal exchange, a six-digit code the person types into the approving device, one guess per request, HPKE transfer bound to the transcript, re-authentication on the approving device (ADR-0005) | **In place** |
 | Server planting a key of its own on a new device | The approving device sends a random confirmation code inside the encrypted transfer and shows it; the new device keeps the key only when the person types that code (ADR-0005) | **In place** |
 | Offline edit conflicts | Compare-and-swap on the record's revision; the server never picks a winner; a refused device keeps its own version and shows "Needs your attention" (ADR-0006) | Client **in place**; server: #33; resolving both versions: #36 |
-| Revoked device reconnecting | The device is looked up, and refused if revoked, on every signed request; a revocation is permanent and written to an append-only ledger; revoking needs a device signature and a freshly entered password (ADR-0005) | **In place** |
+| Revoked device reconnecting | The device is looked up, and refused if revoked, on every signed request; a revocation is permanent and written to an append-only ledger; revoking needs a device signature and a first factor entered in the last five minutes, read from Clerk's `fva` claim (ADR-0005, ADR-0019) | **In place** |
 | Replayed or altered request | The signature covers the method, path, body hash, a timestamp and a nonce; stale timestamps and reused nonces are refused (ADR-0005) | **In place** |
 | Stale data resurrecting deletions | Permanent tombstones and a deletion ledger | Planned: #37, #65 |
 | Compromised dependency | Few runtime dependencies, exact pins, hashed Python requirements, dependency audit in CI, strict CSP | **In place** |
@@ -109,8 +110,9 @@ the AI gateway adds them.
 The policy is delivered twice on purpose. The header is authoritative and is
 the only place `frame-ancestors` works. The `<meta>` tag travels inside
 `index.html`, so the page keeps a policy even on a host that sends no headers
-at all. A build with a `VITE_API_ORIGIN` or `VITE_SUPABASE_URL` that is not an
-exact `https` origin fails, so a typo cannot quietly widen the policy.
+at all. A build with a `VITE_API_ORIGIN` or `VITE_CLERK_FRONTEND_API` that is
+not an exact `https` origin fails, so a typo cannot quietly widen the
+policy.
 
 The production host must send the same headers. Until the deploy pipeline
 exists (#61), only the preview server is verified.

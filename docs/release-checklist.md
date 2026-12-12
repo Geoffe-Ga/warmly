@@ -5,44 +5,30 @@ this repository can prove because they live outside it. Each item says where
 it came from and where the work is tracked. Issue #68 completes this list for
 the whole product; items are added here as the work that creates them lands.
 
-## Authentication (issue #18, `docs/security/authentication.md`)
+## Authentication (`docs/security/authentication.md`, ADR-0018, ADR-0019)
 
-- [ ] **"Confirm email" is on in the Supabase project.** This setting is the
-      control that stops an unverified address from getting a token. The
-      API's own `email_verified` check reads a claim the user can edit, so it
-      is not a control. Tracked in #78 (development project) and #61 (deploy
-      pipeline).
-- [ ] **The project signs tokens with an asymmetric key** (ES256 or RS256).
-      The API refuses HS256. Tracked in #78.
-- [ ] **The allowed redirect URLs** include `<app origin>/welcome/verify` and
-      `<app origin>/sign-in/new-password`, and nothing wider. Tracked in #78.
-- [ ] **The live smoke test has passed** against the project: register,
-      verify, sign in, call a private API route, reset the password, sign out.
-      Until it has, claim names and error codes rest on the client library's
-      source, not on observed behaviour. Tracked in #78 and #64.
+Creekmasons is the only way to sign in.
+
 - [ ] **Every deployed environment**, including staging and previews, sets
-      `WARMLY_ENV=production` and `WARMLY_AUTH_ISSUER`. Outside production
-      the API defaults to the local development issuer. Tracked in #61.
-- [ ] **Only the publishable key** appears in any `VITE_` variable. Tracked
-      in #61.
-- [ ] **A build made with `--mode e2e` cannot be published.** It contains the
-      in-memory test doubles. Tracked in #61.
-
-## Creekmasons accounts (`docs/adr/0018-creekmasons-sign-in-and-workshop-plan.md`)
-
-Only if `WARMLY_CLERK_ISSUER` is set. Unset, every Clerk token is refused.
-
+      `WARMLY_ENV=production`, `WARMLY_CLERK_ISSUER` and
+      `WARMLY_CLERK_AUTHORIZED_PARTIES`. Without them the API does not
+      start in production. Tracked in #61.
 - [ ] **The Clerk Production instance requires a verified email address** at
       sign-up. That is the control; the API's `email_verified` check is
       defence in depth.
 - [ ] **The session token carries `"email_verified": "{{user.email_verified}}"`**
       (Dashboard, Sessions, Customize session token). Without it every
-      Creekmasons token is refused.
+      token is refused.
 - [ ] **A feature with the slug in `WARMLY_CLERK_REQUIRED_FEATURE`**
       (default `warmly`) is attached to each Workshop plan that includes
-      Warmly, and production Billing is connected to Stripe.
+      Warmly, and production Billing is connected to Stripe. Every account
+      needs it, Geoff's own included (grant it in the Clerk dashboard).
 - [ ] **`WARMLY_CLERK_AUTHORIZED_PARTIES` is exactly Warmly's origin**, and
       the instance allows redirects back to it.
+- [ ] **Only the publishable key** appears in any `VITE_` variable. Tracked
+      in #61.
+- [ ] **A build made with `--mode e2e` cannot be published.** It contains the
+      in-memory test doubles. Tracked in #61.
 - [ ] **Clerk loads under the production Content Security Policy.** Before
       `VITE_CLERK_PUBLISHABLE_KEY` is set in any deployed environment, open
       the deployed sign-in page with the browser console open, sign in with
@@ -95,10 +81,10 @@ Only if `WARMLY_CLERK_ISSUER` is set. Unset, every Clerk token is refused.
 
 ## Device revocation (issue #23, `docs/adr/0005-device-identity-and-pairing.md`)
 
-- [ ] **A live token carries a timed `password` entry in `amr`** after
-      signing in again, so that revoking a device works against the real
-      auth provider. The automated tests sign their own tokens. Tracked in
-      #78.
+- [ ] **A live token's `fva` claim counts the password just entered** after
+      Clerk's reverification, so that revoking a device works against the
+      real instance. The automated tests sign their own tokens. An account
+      with no password cannot revoke from inside Warmly yet (ADR-0019).
 - [ ] **Checked with two real devices**: remove one from the other and
       confirm the removed one is signed out on its next action and shows the
       explanation; remove the device in use and confirm it is signed out at

@@ -17,7 +17,7 @@ export const HOME_PATH = "/";
 const REDIRECTS: Readonly<
   Record<RouteAccess, Readonly<Record<SessionState, string | undefined>>>
 > = {
-  // Sign-in and registration screens: pointless once signed in.
+  // Sign-in screens: pointless once signed in.
   public: {
     signed_out: undefined,
     signed_in_locked: LOCKED_PATH,

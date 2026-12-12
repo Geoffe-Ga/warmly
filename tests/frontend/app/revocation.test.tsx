@@ -31,8 +31,7 @@ afterEach(() => {
 /** An unlocked, signed-in account on a trusted device. */
 async function unlocked(): Promise<TestServices> {
   const services = testServices("signed_out");
-  await services.auth.register(ACCOUNT.email, ACCOUNT.password);
-  await services.auth.completeVerification();
+  await services.auth.signIn(ACCOUNT.email, ACCOUNT.password);
   await setUpKeys(services.vault);
   services.session.signIn();
   services.session.unlock();
@@ -133,7 +132,7 @@ describe("removing another device (DEV-003, DEV-004, AC-20)", () => {
     await confirmWith("not the password");
 
     expect((await within(dialog()).findByRole("alert")).textContent).toContain(
-      "don't match",
+      "isn't your Creekmasons password",
     );
     expect((await services.devices.list())[1]?.revoked).toBe(false);
 

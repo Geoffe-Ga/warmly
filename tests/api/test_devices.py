@@ -30,12 +30,10 @@ from tests.auth.devices import (
     TestDevice,
     enrollment_proof,
 )
-from tests.auth.tokens import OTHER_OWNER_ID, OWNER_ID, Signer
+from tests.auth.tokens import OTHER_OWNER_ID, OTHER_SUBJECT, OWNER_ID, Signer, verifier
 from warmly.api.errors import PROBLEM_MEDIA_TYPE
 from warmly.app import create_app
 from warmly.auth.device import MAX_CLOCK_SKEW_SECONDS
-from warmly.auth.keys import StaticKeySource
-from warmly.auth.verifier import TokenVerifier
 
 SIGNED_GET = "/v1/sync/changes?cursor=0"
 SIGNED_POST = "/v1/sync/operations"
@@ -292,7 +290,7 @@ def test_a_device_registered_to_another_owner_is_refused(
     PRD AC-05.
     """
     other = TestClient(
-        app, headers={"Authorization": f"Bearer {signer.token(sub=OTHER_OWNER_ID)}"}
+        app, headers={"Authorization": f"Bearer {signer.token(sub=OTHER_SUBJECT)}"}
     )
 
     _refused(
@@ -306,7 +304,7 @@ def test_an_unknown_device_and_another_owners_device_look_the_same(
 ) -> None:
     """Device IDs cannot be probed across accounts (DEV-010, AC-05)."""
     other = TestClient(
-        app, headers={"Authorization": f"Bearer {signer.token(sub=OTHER_OWNER_ID)}"}
+        app, headers={"Authorization": f"Bearer {signer.token(sub=OTHER_SUBJECT)}"}
     )
     unknown = TestDevice(device_id="d0000000-0000-4000-8000-0000000000ff")
 
@@ -330,14 +328,9 @@ def test_the_device_check_uses_the_servers_clock(
     signer: Signer, device: TestDevice, device_store: InMemoryDeviceStore
 ) -> None:
     """The window is judged by the injected clock, not the request's own claim."""
-    verifier = TokenVerifier(
-        issuer="https://auth.example.test/auth/v1",
-        audience="authenticated",
-        keys=StaticKeySource([signer.jwk()]),
-    )
     app = create_app(
         database=FakeDatabase(),
-        token_verifier=verifier,
+        token_verifier=verifier(signer),
         recovery_store=InMemoryRecoveryStore(),
         device_store=device_store,
         sync_store=InMemorySyncStore(),

@@ -18,10 +18,8 @@ from tests.auth.devices import (
     DeviceAuth,
     TestDevice,
 )
-from tests.auth.tokens import AUDIENCE, ISSUER, OWNER_ID, Signer
+from tests.auth.tokens import OWNER_ID, Signer, verifier
 from warmly.app import create_app
-from warmly.auth.keys import StaticKeySource
-from warmly.auth.verifier import TokenVerifier
 from warmly.db.sync_store import etag_of
 from warmly.schemas.devices import Device, RegisterDeviceRequest
 from warmly.schemas.enrollment import Enrollment, StartEnrollmentRequest
@@ -553,12 +551,9 @@ def app(
     request_counters: InMemoryRequestCounters,
 ) -> FastAPI:
     """Return a fresh application with a ready database and a local key."""
-    verifier = TokenVerifier(
-        issuer=ISSUER, audience=AUDIENCE, keys=StaticKeySource([signer.jwk()])
-    )
     return create_app(
         database=FakeDatabase(),
-        token_verifier=verifier,
+        token_verifier=verifier(signer),
         recovery_store=recovery_store,
         device_store=device_store,
         enrollment_store=enrollment_store,

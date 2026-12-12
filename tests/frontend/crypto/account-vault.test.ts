@@ -25,7 +25,6 @@ const EMAIL = "sam@example.com";
 const OTHER_EMAIL = "alex@example.com";
 // Assembled from words so no credential-shaped literal sits in the repository.
 const PHRASE = ["correct", "horse", "battery"].join(" ");
-const NEW_PHRASE = ["staple", "window", "orange"].join(" ");
 
 /** The "server": shared by every device in a test. */
 let server: FakeRecoveryEnvelopeStore;
@@ -39,8 +38,7 @@ beforeEach(() => {
 });
 
 async function signUp(email = EMAIL): Promise<void> {
-  await auth.register(email, PHRASE);
-  await auth.completeVerification();
+  await auth.signIn(email, PHRASE);
 }
 
 /** A device with its own (empty) device store, talking to the same server. */
@@ -250,19 +248,19 @@ describe("recovering on a new device (DEV-001 path B)", () => {
     );
   });
 
-  it("a new password changes nothing about the keys (AC-18)", async () => {
+  it("the account password neither unlocks nor changes the keys (AC-18)", async () => {
     const { vault: first, key } = await onboarded();
     const before = localStorage.getItem(FAKE_RECOVERY_STORAGE_KEY);
     await auth.signOut();
-    await auth.requestPasswordReset(EMAIL);
-    await auth.completePasswordReset(NEW_PHRASE);
-    await auth.signIn(EMAIL, NEW_PHRASE);
+    // The password is the Creekmasons account's (ADR-0019); signing in
+    // again, after any change to it there, is all Warmly sees.
+    await auth.signIn(EMAIL, PHRASE);
     const second = device();
 
     expect(localStorage.getItem(FAKE_RECOVERY_STORAGE_KEY)).toBe(before);
     expect(await second.hasKeysOnThisDevice()).toBe(false);
-    expect(await code(second.unlock(NEW_PHRASE))).toBe("no_keys_on_device");
-    expect(await code(second.unlockWithRecoveryKey(NEW_PHRASE))).toBe(
+    expect(await code(second.unlock(PHRASE))).toBe("no_keys_on_device");
+    expect(await code(second.unlockWithRecoveryKey(PHRASE))).toBe(
       "recovery_key_malformed",
     );
     expect(await second.fingerprint()).toBeUndefined();

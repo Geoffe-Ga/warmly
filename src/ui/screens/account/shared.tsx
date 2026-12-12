@@ -1,6 +1,6 @@
 /**
- * Pieces shared by the account screens: checking a typed recovery key,
- * where to go once keys exist, and the rules for an email and a password.
+ * Pieces shared by the account screens: checking a typed recovery key, and
+ * where to go once keys exist.
  */
 import { HOME_PATH } from "../../../app/access";
 import { pathFor } from "../../../app/routes";
@@ -31,32 +31,4 @@ export function sameLastGroup(typed: string, recoveryKey: string): boolean {
  */
 export function afterRecoveryKey(vault: KeyVault): string {
   return vault.deviceTrustPending() ? pathFor("trust-device") : HOME_PATH;
-}
-
-/** Shortest password the app accepts. */
-export const MIN_PASSWORD_LENGTH = 12;
-
-/**
- * Check an email address well enough to catch typos. The server is the
- * authority; this only saves a round trip.
- *
- * @param email - What the user typed.
- * @returns An error message, or `undefined` if it looks like an address.
- */
-export function emailError(email: string): string | undefined {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-    ? undefined
-    : "Enter an email address, like name@example.com.";
-}
-
-/**
- * Check a new password against the length rule.
- *
- * @param password - What the user typed.
- * @returns An error message, or `undefined` if it is long enough.
- */
-export function newPasswordError(password: string): string | undefined {
-  return password.length >= MIN_PASSWORD_LENGTH
-    ? undefined
-    : `Use at least ${String(MIN_PASSWORD_LENGTH)} characters.`;
 }

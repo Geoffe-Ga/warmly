@@ -1,8 +1,10 @@
 """Typed settings read from the environment.
 
 Development has safe local defaults so the API starts with no configuration.
-Production has none: a missing value, or a development default, stops the
-process at startup instead of running with the wrong database (PRD §8).
+Without a Creekmasons (Clerk) issuer it then accepts no token at all: nobody
+can sign in, and nothing is trusted by default. Production has no defaults:
+a missing value, or a development default, stops the process at startup
+instead of running with the wrong database or no way to sign in (PRD §8).
 """
 
 import os
@@ -24,16 +26,10 @@ DEV_DATABASE_URL = "postgresql://warmly_admin@127.0.0.1:5432/warmly_dev"
 # Names that can only mean "this machine", which production must never use.
 _LOCAL_NAMES = frozenset({"localhost", ""})
 
-# The auth service of the Supabase local stack (`supabase start`).
-DEV_AUTH_ISSUER = "http://127.0.0.1:54321/auth/v1"
-# The audience the auth provider puts in every signed-in user's token.
-DEFAULT_AUTH_AUDIENCE = "authenticated"
 _JWKS_PATH = "/.well-known/jwks.json"
 
 ENV_VAR = "WARMLY_ENV"
 DATABASE_URL_VAR = "WARMLY_DATABASE_URL"
-AUTH_ISSUER_VAR = "WARMLY_AUTH_ISSUER"
-AUTH_AUDIENCE_VAR = "WARMLY_AUTH_AUDIENCE"
 CLERK_ISSUER_VAR = "WARMLY_CLERK_ISSUER"
 CLERK_PARTIES_VAR = "WARMLY_CLERK_AUTHORIZED_PARTIES"
 CLERK_FEATURE_VAR = "WARMLY_CLERK_REQUIRED_FEATURE"
@@ -55,15 +51,6 @@ _UNENCRYPTED_DATABASE_IN_PRODUCTION = (
 _ENCRYPTED_SSL_MODES = frozenset({"require", "verify-ca", "verify-full"})
 _LOCAL_DATABASE_IN_PRODUCTION = (
     "WARMLY_DATABASE_URL must not point at a local database in production"
-)
-
-
-_MISSING_AUTH_ISSUER = "WARMLY_AUTH_ISSUER is required in production"
-_INSECURE_AUTH_ISSUER = (
-    "WARMLY_AUTH_ISSUER must be an https URL that is not on this machine in production"
-)
-_MALFORMED_AUTH_ISSUER = (
-    "WARMLY_AUTH_ISSUER must be an http(s) URL with a host and no query or fragment"
 )
 
 
@@ -89,7 +76,9 @@ _MALFORMED_CLERK_FEATURE = (
     "WARMLY_CLERK_REQUIRED_FEATURE must be a feature slug: letters, digits, "
     "_ or -, at most 64"
 )
-_SAME_ISSUER = "WARMLY_CLERK_ISSUER must differ from WARMLY_AUTH_ISSUER"
+_MISSING_CLERK = (
+    "WARMLY_CLERK_ISSUER and WARMLY_CLERK_AUTHORIZED_PARTIES are required in production"
+)
 
 
 class SettingsError(ValueError):
@@ -98,7 +87,7 @@ class SettingsError(ValueError):
 
 @dataclass(frozen=True)
 class ClerkSettings:
-    """The Creekmasons (Clerk) issuer the API also trusts (ADR-0018)."""
+    """The Creekmasons (Clerk) issuer, the only one the API trusts (ADR-0019)."""
 
     # The exact `iss` of a Clerk session token: the instance's Frontend API
     # origin, with no trailing slash.
@@ -121,17 +110,9 @@ class Settings:
     environment: Environment
     # Kept out of repr(): a connection URL can contain a password.
     database_url: str = field(repr=False)
-    # The exact `iss` an access token must carry, with no trailing slash.
-    auth_issuer: str = DEV_AUTH_ISSUER
-    # The `aud` an access token must include.
-    auth_audience: str = DEFAULT_AUTH_AUDIENCE
-    # The second issuer, or ``None``: then no Clerk token is accepted.
+    # The token issuer, or ``None`` (never in production): then no token is
+    # accepted, and nobody can sign in.
     clerk: ClerkSettings | None = None
-
-    @property
-    def auth_jwks_url(self) -> str:
-        """Where the auth provider publishes its token-signing public keys."""
-        return self.auth_issuer + _JWKS_PATH
 
 
 def _environment(env: Mapping[str, str]) -> Environment:
@@ -167,32 +148,6 @@ def _requires_tls(database_url: str) -> bool:
     """Report whether a connection URL insists on an encrypted connection."""
     modes = parse_qs(urlsplit(database_url).query).get("sslmode", [])
     return len(modes) == 1 and modes[0] in _ENCRYPTED_SSL_MODES
-
-
-def _auth_issuer(source: Mapping[str, str], environment: Environment) -> str:
-    """Read and validate the token issuer.
-
-    Raises:
-        SettingsError: If it is malformed, or production has none or one that
-            is not HTTPS on another machine.
-    """
-    issuer = source.get(AUTH_ISSUER_VAR, "").rstrip("/")
-    production = environment == "production"
-    if not issuer:
-        if production:
-            raise SettingsError(_MISSING_AUTH_ISSUER)
-        return DEV_AUTH_ISSUER
-    parts = urlsplit(issuer)
-    if (
-        parts.scheme not in {"http", "https"}
-        or not parts.hostname
-        or parts.query
-        or parts.fragment
-    ):
-        raise SettingsError(_MALFORMED_AUTH_ISSUER)
-    if production and (parts.scheme != "https" or _is_local(issuer)):
-        raise SettingsError(_INSECURE_AUTH_ISSUER)
-    return issuer
 
 
 def _port_is_valid(parts: SplitResult) -> bool:
@@ -260,24 +215,23 @@ def _clerk_parties(
     return parties
 
 
-def _clerk(
-    source: Mapping[str, str], environment: Environment, auth_issuer: str
-) -> ClerkSettings | None:
+def _clerk(source: Mapping[str, str], environment: Environment) -> ClerkSettings | None:
     """Read the Clerk settings; ``None`` when no Clerk issuer is configured.
 
     Raises:
-        SettingsError: If the configuration is incomplete or unsafe.
+        SettingsError: If the configuration is incomplete or unsafe, or
+            production has none.
     """
     issuer = _clerk_issuer(source, environment)
     parties = _clerk_parties(source, environment)
     if not issuer:
         if parties:
             raise SettingsError(_CLERK_PARTIES_WITHOUT_ISSUER)
+        if environment == "production":
+            raise SettingsError(_MISSING_CLERK)
         return None
     if not parties:
         raise SettingsError(_CLERK_ISSUER_WITHOUT_PARTIES)
-    if issuer == auth_issuer:
-        raise SettingsError(_SAME_ISSUER)
     feature = source.get(CLERK_FEATURE_VAR) or DEFAULT_CLERK_REQUIRED_FEATURE
     if not _FEATURE_SLUG.fullmatch(feature):
         raise SettingsError(_MALFORMED_CLERK_FEATURE)
@@ -298,7 +252,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     Raises:
         SettingsError: If the environment name is unknown, or production is
             missing a database URL, points at a local database, does not
-            require an encrypted connection, or has no safe token issuer;
+            require an encrypted connection, or has no Creekmasons issuer;
             or the Clerk issuer settings are incomplete or unsafe.
     """
     source = os.environ if env is None else env
@@ -311,11 +265,8 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             raise SettingsError(_LOCAL_DATABASE_IN_PRODUCTION)
         if not _requires_tls(database_url):
             raise SettingsError(_UNENCRYPTED_DATABASE_IN_PRODUCTION)
-    auth_issuer = _auth_issuer(source, environment)
     return Settings(
         environment=environment,
         database_url=database_url or DEV_DATABASE_URL,
-        auth_issuer=auth_issuer,
-        auth_audience=source.get(AUTH_AUDIENCE_VAR) or DEFAULT_AUTH_AUDIENCE,
-        clerk=_clerk(source, environment, auth_issuer),
+        clerk=_clerk(source, environment),
     )

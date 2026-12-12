@@ -19,7 +19,13 @@ import {
   IN_DANGER,
   WHAT_IS_CHECKED,
 } from "../../../src/ui/screens/help/boundaries";
-import { heading, renderApp, testServices, visit } from "../app/helpers";
+import {
+  creekmasonsServices,
+  heading,
+  renderApp,
+  testServices,
+  visit,
+} from "../app/helpers";
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -113,17 +119,23 @@ describe("the help page (RF-012, RF-013)", () => {
 });
 
 describe("where the boundaries are met (RF-012)", () => {
-  it("sign-up says what Warmly is not, and links to the page", async () => {
-    await renderApp("/welcome", testServices("signed_out"));
+  it.each([
+    ["with Creekmasons", () => creekmasonsServices().services],
+    ["in a build where nobody can sign in", () => testServices("signed_out")],
+  ])(
+    "signing in %s says what Warmly is not, and links to the page",
+    async (_, services) => {
+      await renderApp("/sign-in", services());
 
-    const link = await screen.findByRole("link", {
-      name: "What Warmly is and is not",
-    });
-    expect(link.getAttribute("href")).toBe("/help");
-    expect(link.closest("p")?.textContent).toContain(
-      "It is not therapy, a medical or crisis service, or a judge of who is right.",
-    );
-  });
+      const link = await screen.findByRole("link", {
+        name: "What Warmly is and is not",
+      });
+      expect(link.getAttribute("href")).toBe("/help");
+      expect(link.closest("p")?.textContent).toContain(
+        "It is not therapy, a medical or crisis service, or a judge of who is right.",
+      );
+    },
+  );
 
   it("Reflect says it too, before any question is asked", async () => {
     await renderApp("/reflect", testServices("unlocked"));

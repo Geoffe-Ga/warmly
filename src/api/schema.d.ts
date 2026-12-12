@@ -105,10 +105,9 @@ export interface paths {
      * @description Revoke a device so that nothing it sends is accepted again.
      *
      *     The request must be signed by one of the account's devices, and the
-     *     session must show that the first factor (for Warmly's own accounts, the
-     *     password) was entered in the last few minutes: someone who picks up an
-     *     unlocked device cannot revoke the owner's others. It never needs a
-     *     Workshop plan.
+     *     session must show that the first factor (the Creekmasons password) was
+     *     verified in the last few minutes: someone who picks up an unlocked
+     *     device cannot revoke the owner's others. It never needs a Workshop plan.
      *     A device may revoke itself. A revoked device ID can never be used again.
      *
      *     Args:

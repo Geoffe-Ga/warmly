@@ -1,8 +1,9 @@
 """The Workshop plan a Creekmasons account needs to use Warmly (ADR-0018).
 
 Clerk Billing lists an account's features in its session token. A route that
-depends on :func:`require_plan` refuses a Creekmasons account whose token does
-not hold the feature. Warmly's own accounts are never refused here.
+depends on :func:`require_plan` refuses an account whose token does not hold
+the feature. Every account is a Creekmasons account (ADR-0019), so every
+account needs it.
 
 The answer is ``403`` with the code ``billing.plan_required``, not ``402``:
 RFC 9110 keeps 402 for future use and gives it no meaning clients can rely

@@ -19,13 +19,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { ROUTES, pathFor, type RouteId } from "../../src/app/routes";
 import { expect, test, type Page } from "../fixtures/test";
 
-import {
-  onboard,
-  onboardWithCreekmasons,
-  openInApp,
-  openMenu,
-  unlockThisDevice,
-} from "./account";
+import { onboard, openInApp, openMenu, unlockThisDevice } from "./account";
 import { parkStoredVersion } from "./conflict";
 
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -386,7 +380,7 @@ test.describe("the sweep (UI-001 to UI-008, AC-23)", () => {
     await page.addInitScript(() => {
       localStorage.setItem("warmly.fake.creekmasons.no-plan", "1");
     });
-    await onboardWithCreekmasons(page);
+    await onboard(page);
     await expect(page.locator(".plan-notice")).toContainText(
       "plan doesn't include Warmly",
     );

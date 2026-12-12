@@ -12,13 +12,8 @@ import {
 } from "../api/recovery-envelope-store";
 import { createPlanSignal, type PlanSignal } from "../api/plan-signal";
 import { UnavailableAuthClient, type AuthClient } from "../auth/auth-client";
-import { CombinedAuthClient } from "../auth/combined-auth-client";
 import { CreekmasonsAccount } from "../auth/creekmasons-account";
 import { readCreekmasonsConfig } from "../auth/creekmasons-config";
-import {
-  createSupabaseAuthClient,
-  readSupabaseAuthConfig,
-} from "../auth/supabase-auth-client";
 import { AccountVault } from "../crypto/account-vault";
 import {
   IndexedDbDeviceKeyStore,
@@ -63,7 +58,6 @@ import {
   UNAVAILABLE_TRANSPORT,
   type SyncTransport,
 } from "../sync/transport";
-import { FakeAuthClient } from "../testing/fake-auth-client";
 import {
   FAKE_NO_PLAN_KEY,
   createFakeCreekmasons,
@@ -88,10 +82,11 @@ import { appUpdates, type AppUpdates } from "./updates";
 
 /** Everything a screen may use to act on the account. */
 export interface Services {
+  /** The signed-in account: the Creekmasons account, or nobody. */
   readonly auth: AuthClient;
   /**
-   * Signing in with a Creekmasons account (ADR-0018), or `undefined` in a
-   * build where it is off.
+   * Signing in with a Creekmasons account (ADR-0019), or `undefined` in a
+   * build with no Creekmasons instance, where nobody can sign in.
    */
   readonly creekmasons: CreekmasonsAccount | undefined;
   /** Whether the server refused the account's plan (ADR-0018). */
@@ -136,39 +131,11 @@ export interface Services {
 }
 
 /**
- * Choose the auth client for a build.
- *
- * The `e2e` build always gets the in-memory double, whatever is configured,
- * so the browser tests can never reach a real auth service. Otherwise a build
- * configured with a Supabase project gets the real client. Without one, the
- * double is used where there is one, and the "unavailable" stand-in where
- * there is not.
- *
- * @param env - The build-time variables, including `MODE`.
- * @param makeDouble - Builds the in-memory double. Production builds pass
- *   nothing, which is how the double stays out of the production bundle.
- * @returns The auth client.
- */
-export function createAuthClient(
-  env: Readonly<Record<string, unknown>>,
-  makeDouble?: () => AuthClient,
-): AuthClient {
-  if (makeDouble !== undefined && env["MODE"] === "e2e") {
-    return makeDouble();
-  }
-  const config = readSupabaseAuthConfig(env);
-  if (config !== undefined) {
-    return createSupabaseAuthClient(config);
-  }
-  return makeDouble === undefined ? new UnavailableAuthClient() : makeDouble();
-}
-
-/**
- * Choose how a build signs in with Creekmasons (ADR-0018), following the
- * same rules as {@link createAuthClient}: the `e2e` build always gets the
- * double; a build configured with a Clerk instance gets the real account,
- * whose SDK is loaded only when someone uses it; otherwise the double where
- * there is one, and nothing where there is not.
+ * Choose how a build signs in with Creekmasons (ADR-0019): the `e2e` build
+ * always gets the double, so the browser tests can never reach a real
+ * account service; a build configured with a Clerk instance gets the real
+ * account, whose SDK is loaded only when someone uses it; otherwise the
+ * double where there is one, and nothing where there is not.
  *
  * @param env - The build-time variables, including `MODE`.
  * @param makeDouble - Builds the double. Production builds pass nothing.
@@ -198,20 +165,16 @@ export function createCreekmasons(
 }
 
 /**
- * Put Warmly's own accounts and Creekmasons behind one client, when
- * Creekmasons is on.
+ * The auth client for a build: the Creekmasons account, or, in a build where
+ * nobody can sign in, the "unavailable" stand-in.
  *
- * @param own - Warmly's own accounts.
- * @param creekmasons - The Creekmasons account, if it is on.
+ * @param creekmasons - The Creekmasons account, if the build has one.
  * @returns The client the app uses.
  */
-export function withCreekmasons(
-  own: AuthClient,
+export function authFor(
   creekmasons: CreekmasonsAccount | undefined,
 ): AuthClient {
-  return creekmasons === undefined
-    ? own
-    : new CombinedAuthClient(own, creekmasons);
+  return creekmasons ?? new UnavailableAuthClient();
 }
 
 /**
@@ -264,8 +227,9 @@ export interface KeyServices {
  * With doubles available (every build but production), the real vault runs
  * on an in-memory "server", so the real cryptography and the real device
  * stores are exercised in development and in the browser tests. A production
- * build configured with a Supabase project gets the real vault on the Warmly
- * API. An unconfigured production build gets the "unavailable" stand-ins.
+ * build configured with a Creekmasons instance and the API's origin gets the
+ * real vault on the Warmly API. An unconfigured production build gets the
+ * "unavailable" stand-ins.
  *
  * @param env - The build-time variables.
  * @param auth - The auth client that says who is signed in.
@@ -274,8 +238,8 @@ export interface KeyServices {
  *   revoked, or when the device revokes itself.
  * @param onUnlock - Called each time the vault is unlocked, with the root
  *   key and the account it belongs to. It must not throw.
- * @param onPlanRequired - Called when the server refuses a Creekmasons
- *   account whose plan leaves Warmly out (ADR-0018).
+ * @param onPlanRequired - Called when the server refuses an account whose
+ *   plan leaves Warmly out (ADR-0018).
  * @returns The key vault and the device directory.
  */
 export function createKeyServices(
@@ -294,8 +258,7 @@ export function createKeyServices(
   // origin the vault would send requests to the static host, so the app
   // says keys are unavailable instead of failing in a confusing way later.
   if (
-    (readSupabaseAuthConfig(env) === undefined &&
-      readCreekmasonsConfig(env) === undefined) ||
+    readCreekmasonsConfig(env) === undefined ||
     typeof apiOrigin !== "string" ||
     apiOrigin === ""
   ) {
@@ -450,15 +413,7 @@ export function createServices(): Services {
       ? () => createFakeCreekmasons(sessionStorage, window.location)
       : undefined,
   );
-  const auth = withCreekmasons(
-    createAuthClient(
-      import.meta.env,
-      import.meta.env.MODE !== "production"
-        ? () => new FakeAuthClient()
-        : undefined,
-    ),
-    creekmasons,
-  );
+  const auth = authFor(creekmasons);
   const { syncTransport, ...keys } = createKeyServices(
     import.meta.env,
     auth,
@@ -474,8 +429,8 @@ export function createServices(): Services {
           ),
           relay: new FakePairingRelay(),
           // A server that lives only in this page: the real protocol with
-          // nothing leaving the browser. It refuses a Creekmasons account
-          // whose plan was taken away, as the API does.
+          // nothing leaving the browser. It refuses an account whose plan
+          // was taken away, as the API does.
           sync: fakePlanGate(
             new MemoryServer().transportFor(async () => {
               const session = await auth.currentSession();

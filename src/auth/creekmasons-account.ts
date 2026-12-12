@@ -1,5 +1,6 @@
 /**
- * Signing in with a Creekmasons account (ADR-0018).
+ * Signing in with a Creekmasons account (ADR-0018), the only way to sign in
+ * to Warmly (ADR-0019).
  *
  * The person signs in on the Workshop's account app, which sends them back
  * to {@link CREEKMASONS_RETURN_PATH}. Warmly then asks Clerk's browser SDK,
@@ -11,7 +12,7 @@
  * What is kept in storage is which account signed in this way, never a
  * token. Clerk keeps its own session.
  */
-import type { AuthSession } from "./auth-client";
+import type { AuthClient, AuthSession } from "./auth-client";
 import type { CreekmasonsConfig } from "./creekmasons-config";
 import { creekmasonsOwnerId } from "./creekmasons-owner";
 
@@ -109,8 +110,8 @@ function claims(token: string): Record<string, unknown> | undefined {
   }
 }
 
-/** The Creekmasons half of signing in. See the module comment. */
-export class CreekmasonsAccount {
+/** The Warmly account, signed in with Creekmasons. See the module comment. */
+export class CreekmasonsAccount implements AuthClient {
   readonly #deps: CreekmasonsDeps;
   #browser: Promise<ClerkBrowser> | undefined;
   #freshNext = false;
@@ -142,6 +143,16 @@ export class CreekmasonsAccount {
   /** Whether someone is signed in to Warmly with Creekmasons here. */
   active(): boolean {
     return readStored(this.#deps.storage)?.state === "signed_in";
+  }
+
+  /** Whether someone is signed in here; see {@link active}. */
+  isSignedIn(): Promise<boolean> {
+    return Promise.resolve(this.active());
+  }
+
+  /** The signed-in session; see {@link session}. */
+  currentSession(): Promise<AuthSession | undefined> {
+    return this.session();
   }
 
   /**

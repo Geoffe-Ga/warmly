@@ -14,7 +14,8 @@ from psycopg.rows import TupleRow
 
 from tests.api.cases import BYTES32, commitment
 from tests.auth.devices import ENROLLMENT_KEY, TestDevice
-from tests.auth.tokens import Signer
+from tests.auth.tokens import ISSUER, Signer
+from warmly.auth.clerk import clerk_owner_id
 
 JSON = {"Content-Type": "application/json"}
 
@@ -53,6 +54,9 @@ class Account:
     """One account: its token, its device and what it owns."""
 
     name: str
+    # The Clerk user ID the account's tokens name, and the owner ID the API
+    # derives from it.
+    subject: str
     owner_id: str
     token: str
     device: TestDevice
@@ -86,24 +90,17 @@ class World:
     database_url: str
     a: Account
     b: Account
-    # The Creekmasons (Clerk) instance's key pair, which the application also
-    # trusts (ADR-0018).
-    clerk: Signer
 
     @staticmethod
-    def build(
-        client: TestClient, signer: Signer, database_url: str, clerk: Signer
-    ) -> "World":
+    def build(client: TestClient, signer: Signer, database_url: str) -> "World":
         """Set both accounts up through the API."""
-        world = World(
+        return World(
             client,
             signer,
             database_url,
             _account(client, signer, "A"),
             _account(client, signer, "B"),
-            clerk,
         )
-        return world
 
     def send(
         self,
@@ -164,8 +161,9 @@ class World:
 
 def _account(client: TestClient, signer: Signer, name: str) -> Account:
     """Create an account with keys, two devices, a record and a pairing request."""
-    owner_id = str(uuid4())
-    token = signer.token(sub=owner_id)
+    subject = f"user_{uuid4().hex}"
+    owner_id = str(clerk_owner_id(ISSUER, subject))
+    token = signer.token(sub=subject)
     bearer = {"Authorization": f"Bearer {token}"}
     wrapped_key = _marker(f"{name}-WRAPPED-ROOT-KEY")
     payload = _marker(f"{name}-JOURNAL-CIPHERTEXT")
@@ -229,6 +227,7 @@ def _account(client: TestClient, signer: Signer, name: str) -> Account:
     ).json()
     return Account(
         name=name,
+        subject=subject,
         owner_id=owner_id,
         token=token,
         device=device,

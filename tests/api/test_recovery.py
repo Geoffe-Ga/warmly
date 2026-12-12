@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from tests.api.conftest import InMemoryRecoveryStore
 from tests.auth.devices import ENROLLMENT_KEY
-from tests.auth.tokens import OTHER_OWNER_ID, OWNER_ID, Signer
+from tests.auth.tokens import OTHER_OWNER_ID, OTHER_SUBJECT, OWNER_ID, Signer
 from warmly.api.errors import PROBLEM_MEDIA_TYPE
 
 URL = "/v1/recovery-envelope"
@@ -133,7 +133,7 @@ def test_each_account_has_its_own_envelope(
     first = TestClient(app, headers={"Authorization": f"Bearer {signer.token()}"})
     second = TestClient(
         app,
-        headers={"Authorization": f"Bearer {signer.token(sub=OTHER_OWNER_ID)}"},
+        headers={"Authorization": f"Bearer {signer.token(sub=OTHER_SUBJECT)}"},
     )
     _put(first, 0, WRAPPED_A)
 

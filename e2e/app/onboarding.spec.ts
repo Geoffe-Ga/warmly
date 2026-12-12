@@ -3,11 +3,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "../fixtures/test";
 
 import {
-  ACCOUNT,
   declineDeviceTrust,
   DEVICE_PASSPHRASE,
   onboard,
   openMenu,
+  signIn,
   trustThisDevice,
   unlockThisDevice,
 } from "./account";
@@ -20,28 +20,19 @@ async function expectNoViolations(page: Page): Promise<void> {
 }
 
 test.describe("onboarding (AC-01, AC-23, DEV-006)", () => {
-  test("a new user registers, saves the recovery key and reaches Home", async ({
+  test("a new user signs in with Creekmasons, saves the recovery key and reaches Home", async ({
     page,
   }) => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/sign-in$/);
+    await expect(
+      page.getByText("Warmly uses your Creekmasons account"),
+    ).toBeVisible();
     await expectNoViolations(page);
 
-    await page.getByRole("link", { name: "Create an account" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Create your account",
-    );
-    await expectNoViolations(page);
-
-    await page.getByLabel("Email").fill(ACCOUNT.email);
-    await page.getByLabel("Password").fill(ACCOUNT.password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Check your email",
-    );
-    await expectNoViolations(page);
-
-    await page.getByRole("button", { name: "I've opened the link" }).click();
+    await page
+      .getByRole("button", { name: "Continue with your Creekmasons account" })
+      .click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Save your recovery key",
     );
@@ -77,31 +68,35 @@ test.describe("onboarding (AC-01, AC-23, DEV-006)", () => {
     await expectNoViolations(page);
   });
 
-  test("invalid input is explained and focus moves to the first bad field", async ({
+  test("signing in asks for no email or password of Warmly's own (ADR-0019)", async ({
     page,
   }) => {
-    await page.goto("/welcome");
-    await page.getByLabel("Email").fill("not-an-email");
-    await page.getByLabel("Password").fill("short");
-    await page.getByRole("button", { name: "Create account" }).click();
+    await page.goto("/sign-in");
 
-    await expect(page.getByLabel("Email")).toBeFocused();
-    await expect(page.getByLabel("Email")).toHaveAttribute(
-      "aria-invalid",
-      "true",
-    );
-    await expect(page.getByText("Use at least 12 characters.")).toBeVisible();
+    await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
+    await expect(page.getByLabel("Password")).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: /Create an account|Forgot/ }),
+    ).toHaveCount(0);
+  });
+
+  test("returning with no sign-in to finish says so, with a way back", async ({
+    page,
+  }) => {
+    await page.goto("/sign-in/creekmasons");
+
+    await expect(
+      page.getByText("There's no sign-in to finish here."),
+    ).toBeVisible();
     await expectNoViolations(page);
+    await page.getByRole("link", { name: "Sign in" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
   });
 
   test("the recovery key is gone after a reload and is never shown again", async ({
     page,
   }) => {
-    await page.goto("/welcome");
-    await page.getByLabel("Email").fill(ACCOUNT.email);
-    await page.getByLabel("Password").fill(ACCOUNT.password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await page.getByRole("button", { name: "I've opened the link" }).click();
+    await signIn(page);
     await expect(page.getByTestId("recovery-key")).toBeVisible();
 
     await page.reload();
@@ -184,103 +179,13 @@ test.describe("lock, unlock and sign out (AC-21, DEV-005)", () => {
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/sign-in$/);
 
-    await page.getByLabel("Email").fill(ACCOUNT.email);
-    await page.getByLabel("Password").fill(ACCOUNT.password);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await signIn(page);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Warmly is locked",
     );
     await unlockThisDevice(page);
     await expect(
       page.getByRole("navigation", { name: "Primary" }),
-    ).toBeVisible();
-  });
-
-  test("a wrong password and the recovery and reset screens are accessible", async ({
-    page,
-  }) => {
-    await onboard(page);
-    await openMenu(page);
-    await page.getByRole("button", { name: "Sign out" }).click();
-
-    await page.getByLabel("Email").fill(ACCOUNT.email);
-    await page.getByLabel("Password").fill("the wrong password");
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("alert")).toContainText("don't match");
-    await expectNoViolations(page);
-
-    await page.getByRole("link", { name: "Forgot your password?" }).click();
-    await expect(
-      page.getByText("It does not unlock your journal"),
-    ).toBeVisible();
-    await page.getByLabel("Email").fill(ACCOUNT.email);
-    await page.getByRole("button", { name: "Send reset link" }).click();
-    await expect(
-      page.getByText("If that address has an account"),
-    ).toBeVisible();
-    await expectNoViolations(page);
-  });
-
-  test("a reset link sets a new password that signs in but does not unlock", async ({
-    page,
-  }) => {
-    const newPassword = ["staple", "window", "orange"].join(" ");
-    await onboard(page);
-    await openMenu(page);
-    await page.getByRole("button", { name: "Sign out" }).click();
-    await page.getByRole("link", { name: "Forgot your password?" }).click();
-    await page.getByLabel("Email").fill(ACCOUNT.email);
-    await page.getByRole("button", { name: "Send reset link" }).click();
-    await expect(
-      page.getByText("If that address has an account"),
-    ).toBeVisible();
-
-    // The doubles send no email: opening the page stands in for the link.
-    await page.goto("/sign-in/new-password");
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Choose a new password" }),
-    ).toBeVisible();
-    await expectNoViolations(page);
-
-    await page.getByLabel("New password").fill("short");
-    await page.getByRole("button", { name: "Save new password" }).click();
-    await expect(page.getByText("Use at least 12 characters")).toBeVisible();
-    await expectNoViolations(page);
-
-    await page.getByLabel("New password").fill(newPassword);
-    await page.getByRole("button", { name: "Save new password" }).click();
-    await expect(
-      page.getByText("Sign in with your new password"),
-    ).toBeVisible();
-    await expectNoViolations(page);
-
-    await page.getByRole("link", { name: "Sign in" }).click();
-    await page.getByLabel("Email").fill(ACCOUNT.email);
-    await page.getByLabel("Password").fill(newPassword);
-    await page.getByRole("button", { name: "Sign in" }).click();
-    // Signed in, but the journal is still locked: a password never unlocks.
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Warmly is locked" }),
-    ).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(
-      0,
-    );
-  });
-
-  test("a used reset link is refused with a way forward", async ({ page }) => {
-    await page.goto("/sign-in/new-password");
-    await page
-      .getByLabel("New password")
-      .fill(["staple", "window", "orange"].join(" "));
-    await page.getByRole("button", { name: "Save new password" }).click();
-
-    await expect(page.getByRole("alert")).toContainText(
-      "expired or was already used",
-    );
-    await expectNoViolations(page);
-    await page.getByRole("link", { name: "Send a new one" }).click();
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Reset your password" }),
     ).toBeVisible();
   });
 

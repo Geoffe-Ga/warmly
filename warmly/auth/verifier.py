@@ -1,7 +1,8 @@
-"""Verify an access token and name its owner.
+"""What every access-token check shares, and the owner a token names.
 
-Every check fails closed. The reason a token was refused is never sent to the
-caller in any more detail than a short, fixed code.
+The one issuer is the Creekmasons Clerk instance (``warmly.auth.clerk``,
+ADR-0019). Every check fails closed. The reason a token was refused is never
+sent to the caller in any more detail than a short, fixed code.
 """
 
 from collections.abc import Sequence
@@ -22,10 +23,6 @@ AuthErrorCode = Literal[
 MAX_TOKEN_LENGTH = 8192
 # Allowance for clock difference between the auth provider and this server.
 LEEWAY_SECONDS = 30
-_SIGNED_IN_ROLE = "authenticated"
-# `nbf` is honoured when present but not required: the provider does not
-# always send it, and `iat` plus `exp` already bound the token's lifetime.
-_REQUIRED_CLAIMS = ("exp", "iat", "iss", "aud", "sub")
 
 
 MISSING_TOKEN: AuthErrorCode = "auth.missing_token"
@@ -51,14 +48,14 @@ class Owner:
     """The account a request acts for, taken from a verified token."""
 
     id: UUID
-    # When the person last proved their first factor (for Supabase Auth, the
-    # password) for this session, in seconds since the epoch, or ``None`` if
-    # the token does not say. Every issuer fills it the same way, so one
-    # rule judges a recent sign-in (``warmly.api.devices``, ADR-0018).
+    # When the person last proved their first factor (for Creekmasons, from
+    # the token's ``fva`` claim) for this session, in seconds since the
+    # epoch, or ``None`` if the token does not say. One rule judges a recent
+    # sign-in (``warmly.api.devices``, ADR-0018).
     first_factor_at: int | None = None
-    # Whether the account may use the routes that need a Workshop plan.
-    # Only a Creekmasons (Clerk) account can lack one; Warmly's own accounts
-    # are invite-only and never gated (ADR-0018).
+    # Whether the account may use the routes that need a Workshop plan. Every
+    # account comes from Creekmasons, and the verifier sets this from the
+    # token's features: only ``u:warmly`` grants it (ADR-0018, ADR-0019).
     has_plan: bool = True
 
 
@@ -74,46 +71,6 @@ def invalid_token() -> AuthenticationError:
     return AuthenticationError(INVALID_TOKEN)
 
 
-def _password_entered_at(claims: dict[str, object]) -> int | None:
-    """Read when the password was last entered from the ``amr`` claim.
-
-    The provider lists each sign-in method with the time it was used. Only
-    that form counts: a bare list of method names carries no time, so it
-    cannot show that the password was entered recently.
-
-    Args:
-        claims: The verified claims.
-
-    Returns:
-        The latest time a password was entered, or ``None``.
-    """
-    methods = claims.get("amr")
-    if not isinstance(methods, list):
-        return None
-    times = [
-        entry["timestamp"]
-        for entry in methods
-        if isinstance(entry, dict)
-        and entry.get("method") == "password"
-        and type(entry.get("timestamp")) is int
-    ]
-    return max(times, default=None)
-
-
-def _email_is_verified(claims: dict[str, object]) -> bool:
-    """Report whether the token says the account's email is confirmed.
-
-    **This claim is not a control.** A signed-in user can edit their own
-    ``user_metadata``, so the check only catches a misconfigured project. What
-    enforces verification is the auth provider's "Confirm email" setting,
-    which stops an unconfirmed account from getting a token at all. Keeping
-    that setting on is a release-checklist item; see
-    docs/release-checklist.md and docs/security/authentication.md.
-    """
-    metadata = claims.get("user_metadata")
-    return isinstance(metadata, dict) and metadata.get("email_verified") is True
-
-
 async def verified_claims(
     token: str,
     keys: KeySource,
@@ -124,10 +81,10 @@ async def verified_claims(
 ) -> dict[str, object]:
     """Check a token's size, algorithm, key, signature and standard claims.
 
-    Shared by every issuer, so none can skip a step: an asymmetric algorithm
-    only, a key ID the issuer publishes, a valid signature, the exact issuer,
-    the audience if one is expected (and none if not), and ``exp``, ``iat``
-    and ``nbf`` with the same leeway.
+    Every step a token must pass before any claim is read: an asymmetric
+    algorithm only, a key ID the issuer publishes, a valid signature, the
+    exact issuer, the audience if one is expected (and none if not), and
+    ``exp``, ``iat`` and ``nbf`` with the same leeway.
 
     Args:
         token: The compact JWT.
@@ -170,54 +127,21 @@ async def verified_claims(
     return claims
 
 
-class TokenVerifier:
-    """Checks Supabase Auth access tokens from one issuer for one audience."""
+class RefuseAllVerifier:
+    """Refuses every token: the API's verifier when no issuer is configured.
 
-    def __init__(self, *, issuer: str, audience: str, keys: KeySource) -> None:
-        """Create the verifier.
-
-        Args:
-            issuer: The exact ``iss`` a token must carry.
-            audience: The ``aud`` a token must include.
-            keys: Where verification keys come from.
-        """
-        self._issuer = issuer
-        self._audience = audience
-        self._keys = keys
-
-    @property
-    def keys(self) -> KeySource:
-        """Return the keys this verifier checks signatures with."""
-        return self._keys
+    Development and test may run with no Creekmasons instance. The API then
+    starts, and fails closed: nobody can sign in, and no token is read.
+    """
 
     async def verify(self, token: str) -> Owner:
-        """Verify a token and return the account it belongs to.
+        """Refuse the token without reading it.
 
         Args:
-            token: The compact JWT from the ``Authorization`` header.
-
-        Returns:
-            The owner named by the token's subject.
+            token: The compact JWT, ignored.
 
         Raises:
-            AuthenticationError: If the token is malformed, expired, signed by an
-                unknown key, from another issuer or for another audience, is
-                not for a signed-in user, or the email is not verified.
-            KeysUnavailableError: If the signing keys cannot be fetched.
+            AuthenticationError: Always, with the invalid-token code.
         """
-        claims = await verified_claims(
-            token,
-            self._keys,
-            issuer=self._issuer,
-            audience=self._audience,
-            required=_REQUIRED_CLAIMS,
-        )
-        if claims.get("role") != _SIGNED_IN_ROLE or claims.get("is_anonymous") is True:
-            raise invalid_token()
-        try:
-            owner_id = UUID(str(claims["sub"]))
-        except ValueError:
-            raise invalid_token() from None
-        if not _email_is_verified(claims):
-            raise AuthenticationError(EMAIL_NOT_VERIFIED)
-        return Owner(id=owner_id, first_factor_at=_password_entered_at(claims))
+        del token
+        raise invalid_token()

@@ -23,8 +23,9 @@ from psycopg import sql
 from warmly.db.migrate import apply_migrations, discover
 
 ADMIN_URL_VAR = "WARMLY_TEST_DATABASE_URL"
-# Roles Supabase gives to browser clients. Created here so the tests can prove
-# the baseline migration denies them.
+# Roles Supabase gives to browser clients. Warmly no longer runs on Supabase
+# (ADR-0019), but the applied baseline migration still guards them, so they
+# are created here to prove it denies them.
 BROWSER_ROLES = ("anon", "authenticated")
 
 _MISSING_URL = (

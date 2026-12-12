@@ -1,8 +1,8 @@
-"""Verify a Creekmasons (Clerk) session token and name its owner (ADR-0018).
+"""Verify a Creekmasons (Clerk) session token and name its owner.
 
 Creekmasons is the shared account for the apps in the Workshop. Its identity
-provider is a Clerk instance; this module trusts that instance's session
-tokens beside Supabase Auth's access tokens. Every check fails closed, and a
+provider is a Clerk instance, and that instance's session tokens are the only
+ones the API accepts (ADR-0018, ADR-0019). Every check fails closed, and a
 refused token gets the same short code as any other refused token.
 
 The checks follow Clerk's session-token reference and its guide to verifying
@@ -49,8 +49,8 @@ def clerk_owner_id(issuer: str, subject: str) -> UUID:
     """Derive the Warmly owner ID of a Creekmasons account.
 
     Owner IDs are UUIDs and a Clerk user ID is not, so the owner is a
-    name-based UUID of the issuer and the subject. The same person signed in
-    through Supabase Auth has a different, unrelated owner (ADR-0018).
+    name-based UUID of the issuer and the subject (ADR-0018). It never
+    changes: a different ID would be a new, empty account.
 
     Args:
         issuer: The verified ``iss``.
@@ -121,11 +121,6 @@ class ClerkTokenVerifier:
         self._parties = frozenset(authorized_parties)
         self._plan_feature = _USER_SCOPE + required_feature
         self._keys = keys
-
-    @property
-    def keys(self) -> KeySource:
-        """Return the keys this verifier checks signatures with."""
-        return self._keys
 
     def _check_session(self, claims: dict[str, object]) -> str:
         """Refuse anything but a finished, first-hand sign-in from a known origin.

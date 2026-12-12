@@ -24,7 +24,7 @@ connected (a stand-in answers outside production builds).
 | --- | --- | --- |
 | Frontend | TypeScript PWA (`src/`), Preact, Vite + vite-plugin-pwa | Owns UI, client-side crypto (AEAD, key wrapping), IndexedDB, local search, `AIProvider` adapters (OpenAI, Anthropic) |
 | Backend | Python FastAPI (`warmly/`) | Owner-scoped ciphertext sync (`GET /v1/sync/changes`, `POST /v1/sync/operations`), devices, health. **Never receives plaintext.** |
-| Auth/DB | Supabase Auth + PostgreSQL | Deny-by-default row-level ownership; service credentials never ship to the browser |
+| Auth/DB | Clerk (Creekmasons) + PostgreSQL | Creekmasons is the only sign-in (ADR-0019); deny-by-default row-level ownership; service credentials never ship to the browser |
 | Tests | pytest; Vitest + jsdom + fake-indexeddb (`tests/frontend/`); Playwright + axe-core (`e2e/`, desktop Chromium + mobile Safari) | Unit coverage ≥90%; E2E runs against the production build |
 
 ## Non-negotiable invariants (PRD §0, §4–§6)
@@ -33,7 +33,7 @@ Never trade these away to make a test pass or to simplify a design. If one canno
 **stop and report a scoped blocker** instead of guessing.
 
 1. **No plaintext leaves the client** except to the user's chosen AI provider, after an
-   explicit, disclosed user action. Plaintext must never reach FastAPI, Supabase, logs,
+   explicit, disclosed user action. Plaintext must never reach FastAPI, PostgreSQL, Clerk, logs,
    URLs, analytics or the service-worker cache. Never add a backend AI proxy.
 2. **No automatic AI.** Do not call AI on create, edit, delete, open, search, draft
    autosave or finish. Never retry AI automatically and never fall back to another provider.
@@ -149,9 +149,9 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   `warmly.auth.dependency.CurrentOwner`
   ([docs/security/authentication.md](docs/security/authentication.md)). Never
   read an owner or account ID from a path, query, header or body. Tests sign
-  tokens with `tests/auth/tokens.py`; no test in the suites contacts a real
-  auth provider. The one thing that does is the sign-in smoke test, which
-  is run by its own script and is not a gate (see the frontend conventions).
+  tokens with `tests/auth/tokens.py`; no test contacts Clerk. With no
+  Clerk configuration outside production the API refuses every token
+  (`RefuseAllVerifier`).
 - Every authenticated route also requires a device signature
   (`warmly.auth.device.require_device` or `CurrentCaller`; ADR-0005). The
   only exceptions are listed in the ADR, and a test fails if a new route is
@@ -269,21 +269,15 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   and never let the approving device show or skip the code. The new device
   keeps a received key only after the confirmation code has been typed:
   never adopt a transferred key without it.
-- The browser talks to Supabase Auth only, through `@supabase/auth-js`. Never
-  add the full Supabase client or call the Data API from the browser.
-- The real auth client and the API's token check are tried against a
-  real Supabase Auth server by `./scripts/smoke-auth.sh`
-  (`tests/live/`, `docs/runbooks/sign-in-smoke-test.md`): a local one in
-  Docker by default, a hosted project with `--hosted`. It is not part of
-  `check-all.sh`. Never give it, or any script, a project's secret key,
-  service-role key, JWT secret or database password: the publishable key
-  is the only one it needs. That holds for every project, with no
-  exception. The local stack is not a project: it makes its own signing
-  key and database password at each start and throws them away, and
-  nothing a person or an agent supplies ever takes their place. An agent
-  never creates a hosted project.
-  When the server answers differently from what the code assumes, fix
-  the code with a unit test; never loosen the smoke test to pass.
+- The browser signs in only through the Creekmasons account
+  (`src/auth/creekmasons-account.ts`, ADR-0019), which is the app's
+  `AuthClient`. A build without the Creekmasons configuration gets
+  `UnavailableAuthClient` and cannot sign in. Never add a second sign-in
+  path; tests sign in through `src/testing/fake-creekmasons.ts`.
+- Never give any script a Clerk secret key, a JWT secret or a database
+  password: the publishable key is the only one the browser needs, and the
+  API needs none. An agent never creates a hosted project or a Clerk
+  instance.
 - New keys and a replacement recovery key are saved only after the user has
   confirmed the recovery key (`KeyVault.confirmRecoveryKey`). Never upload a
   recovery envelope before that, and never log, store or put a recovery key
