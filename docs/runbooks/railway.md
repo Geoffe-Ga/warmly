@@ -5,8 +5,14 @@ every setting and variable, the order to create them in, the domains, the
 check after a deploy, rollback, rotating the API's database password, and
 turning on backups.
 
-Geoff does every step here in Railway's dashboard. An agent never creates
-the project, and nothing in this repository holds a Railway token.
+An agent creates the project through Railway's API, because Geoff asked for
+that on 2026-12-12. Every setting it makes is one listed here, so each step
+can also be done, or checked, by hand in Railway's dashboard. After that an
+agent changes the project only when Geoff has said so for that change, and
+anything that costs money (moving to Pro, [backups](#backups)) waits for
+its own yes. The API token is given to the agent's session and nowhere
+else: nothing in this repository holds one, and it is never printed, logged
+or put in a message.
 
 ## What runs where
 

@@ -291,6 +291,10 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   `.railway/` or root `Dockerfile`: the settings live in
   `docs/runbooks/railway.md`, and a root Dockerfile would change how the
   Website builds. Add no deploy workflow, `pg_dump` job or Railway token.
+  The Railway project is the one hosted project an agent may create, and
+  only because the owner asked for it; change it only when the owner has
+  said so for that change, never spend money there (the plan, backups)
+  without a separate yes, and never print, log or store the API token.
   The API starts only through `warmly.entrypoint`, which removes the
   release-only variables (`warmly.config.RELEASE_ONLY_VARS`); never read
   them anywhere but `warmly/db/release.py`.
