@@ -165,6 +165,17 @@ def test_every_header_the_contract_takes_is_allowed(cors_app: FastAPI) -> None:
     assert taken <= allowed
 
 
+def test_the_allowed_methods_are_the_ones_the_contract_takes(cors_app: FastAPI) -> None:
+    """A method added to a route must be allowed; one no route takes must not be."""
+    taken = {
+        method.upper()
+        for path in cors_app.openapi()["paths"].values()
+        for method in path
+    }
+
+    assert taken == set(ALLOWED_METHODS)
+
+
 @pytest.mark.parametrize("method", ALLOWED_METHODS)
 def test_a_preflight_from_the_app_is_allowed(
     anonymous: TestClient, method: str

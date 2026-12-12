@@ -285,12 +285,16 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   path; tests sign in through `src/testing/fake-creekmasons.ts`.
 - Never give any script a Clerk secret key, a JWT secret or a database
   password: the publishable key is the only one the browser needs, and the
-  API needs none. An agent never creates a hosted project or a Clerk
-  instance.
+  API needs none. An agent never creates a Clerk instance, and never
+  creates a hosted project except the one the owner asked an agent to
+  create: Warmly's Railway project, under the conditions in the next rule.
 - Hosting is Railway (ADR-0020). Add no `railway.json`, `railway.toml`,
   `.railway/` or root `Dockerfile`: the settings live in
   `docs/runbooks/railway.md`, and a root Dockerfile would change how the
   Website builds. Add no deploy workflow, `pg_dump` job or Railway token.
+  An agent changes the Railway project only when the owner has said so
+  for that change, never spends money there (the plan, backups) without a
+  separate yes, and never prints, logs or stores the API token.
   The API starts only through `warmly.entrypoint`, which removes the
   release-only variables (`warmly.config.RELEASE_ONLY_VARS`); never read
   them anywhere but `warmly/db/release.py`.
