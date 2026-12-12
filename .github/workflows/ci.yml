@@ -469,6 +469,48 @@ jobs:
         env:
           SEMGREP_RULES: ${{ github.workspace }}/.semgrep-rules
 
+  api-image:
+    # Railway builds this image from every commit it deploys (ADR-0020).
+    # Building it on every pull request means main is never its first
+    # build: a stale base digest or a broken hash-locked install fails
+    # here, before merge. Build only: no registry, no secrets.
+    name: API Image (Docker build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Build the API image (no push)
+        run: docker build --pull -f deploy/api/Dockerfile -t warmly-api:ci .
+
+      - name: Check the image runs as a plain user and starts through the entrypoint
+        run: |
+          user="$(docker image inspect --format '{{.Config.User}}' warmly-api:ci)"
+          echo "Image user: ${user:-<none>}"
+          case "$user" in
+            ""|root|0|0:*|root:*) echo "::error::The API image runs as root"; exit 1 ;;
+          esac
+          cmd="$(docker image inspect --format '{{json .Config.Cmd}}' warmly-api:ci)"
+          echo "Image command: $cmd"
+          [ "$cmd" = '["python","-m","warmly.entrypoint"]' ] || {
+            echo "::error::The image must start through warmly.entrypoint"; exit 1;
+          }
+
+      - name: Check the image holds the release step and its migrations
+        run: |
+          docker run --rm warmly-api:ci python -c \
+            "from warmly.db.migrate import discover; import warmly.db.release; assert discover()"
+          # Without its variables the release step must refuse, not guess.
+          if docker run --rm warmly-api:ci python -m warmly.db.release 2> release.err; then
+            echo "::error::The release step ran without its variables"; exit 1
+          fi
+          grep -q 'WARMLY_MIGRATION_DATABASE_URL is required' release.err
+
   release-gate:
     # The one answer to "may this commit be released?" (PRD §10; AC-24).
     # It runs whatever happened to the jobs before it, reads their results
@@ -478,7 +520,7 @@ jobs:
     # change, and it must depend on this job.
     name: Release Gate
     runs-on: ubuntu-latest
-    needs: [quality, frontend, e2e, secret-scan, sast]
+    needs: [quality, frontend, e2e, secret-scan, sast, api-image]
     if: ${{ always() }}
     timeout-minutes: 10
     permissions:

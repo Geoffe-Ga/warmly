@@ -1,4 +1,4 @@
-"""What the Website may publish as the app (ADR-0020; PRD §10, AC-24).
+"""What the Website may publish as the app (ADR-0020; PRD §10).
 
 Railway's Website service builds the app with `npm run build` and serves
 `dist/`. That script ends with `scripts/deploy/verify-artefact.sh dist`,

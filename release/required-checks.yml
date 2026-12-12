@@ -157,6 +157,15 @@ checks:
     title: Static security analysis of all the app's code (Semgrep)
     job: SAST (Semgrep)
     prd: [REL-002]
+  - id: deploy
+    title: The release step, the image's start and the Website's build check (Railway)
+    job: Quality Checks (Python 3.12)
+    prd: [REL-001, AC-24]
+    paths: [tests/deploy, tests/db/test_release.py, tests/test_entrypoint.py]
+  - id: api-image
+    title: The API image builds, runs as a plain user and holds its release step
+    job: API Image (Docker build)
+    prd: [REL-001, AC-24]
 
 # Numbers that may go up freely and may come down only with the label.
 # `pattern` is a regular expression with one group, the number. `keep`
