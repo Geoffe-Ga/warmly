@@ -196,6 +196,11 @@ jobs:
       - name: Production build (PWA)
         run: npx vite build
 
+      # The check Railway's Website build runs too (`npm run build`,
+      # ADR-0020): headers file, policy, no source maps, no test doubles.
+      - name: Check the production build may be published
+        run: scripts/deploy/verify-artefact.sh dist
+
       - name: Upload coverage report
         uses: actions/upload-artifact@v4
         if: always()
