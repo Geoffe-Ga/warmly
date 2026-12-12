@@ -55,15 +55,12 @@ _FEATURE_SLUG = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _UNKNOWN_ENVIRONMENT = "WARMLY_ENV must be one of: development, test, production"
 _MISSING_DATABASE_URL = "WARMLY_DATABASE_URL is required in production"
 _UNENCRYPTED_DATABASE_IN_PRODUCTION = (
-    "WARMLY_DATABASE_URL must set sslmode to require, verify-ca or verify-full "
-    "in production"
+    "{} must set sslmode to require, verify-ca or verify-full in production"
 )
 # libpq sslmode values that guarantee an encrypted connection. The weaker
 # modes (prefer, allow, disable) can all end up in plain text.
 _ENCRYPTED_SSL_MODES = frozenset({"require", "verify-ca", "verify-full"})
-_LOCAL_DATABASE_IN_PRODUCTION = (
-    "WARMLY_DATABASE_URL must not point at a local database in production"
-)
+_LOCAL_DATABASE_IN_PRODUCTION = "{} must not point at a local database in production"
 
 
 _MALFORMED_CLERK_ISSUER = (
@@ -127,8 +124,12 @@ class Settings:
     clerk: ClerkSettings | None = None
 
 
-def _environment(env: Mapping[str, str]) -> Environment:
-    """Read and validate the environment name."""
+def read_environment(env: Mapping[str, str]) -> Environment:
+    """Read and validate the environment name (``development`` if unset).
+
+    Raises:
+        SettingsError: If it is not one of ``ENVIRONMENTS``.
+    """
     name = env.get(ENV_VAR, "development")
     for environment in ENVIRONMENTS:
         if name == environment:
@@ -160,6 +161,27 @@ def _requires_tls(database_url: str) -> bool:
     """Report whether a connection URL insists on an encrypted connection."""
     modes = parse_qs(urlsplit(database_url).query).get("sslmode", [])
     return len(modes) == 1 and modes[0] in _ENCRYPTED_SSL_MODES
+
+
+def check_production_database_url(database_url: str, name: str) -> None:
+    """Refuse a connection URL production must not use.
+
+    Used for the API's own URL and for the release step's administrative
+    one (``warmly.db.release``), so both are held to the same rules.
+
+    Args:
+        database_url: The URL to check.
+        name: The variable it came from, for the message. The URL itself is
+            never repeated: it can hold a password.
+
+    Raises:
+        SettingsError: If it points at this machine or does not insist on
+            an encrypted connection.
+    """
+    if _is_local(database_url):
+        raise SettingsError(_LOCAL_DATABASE_IN_PRODUCTION.format(name))
+    if not _requires_tls(database_url):
+        raise SettingsError(_UNENCRYPTED_DATABASE_IN_PRODUCTION.format(name))
 
 
 def _port_is_valid(parts: SplitResult) -> bool:
@@ -268,15 +290,12 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             or the Clerk issuer settings are incomplete or unsafe.
     """
     source = os.environ if env is None else env
-    environment = _environment(source)
+    environment = read_environment(source)
     database_url = source.get(DATABASE_URL_VAR, "")
     if environment == "production":
         if not database_url:
             raise SettingsError(_MISSING_DATABASE_URL)
-        if _is_local(database_url):
-            raise SettingsError(_LOCAL_DATABASE_IN_PRODUCTION)
-        if not _requires_tls(database_url):
-            raise SettingsError(_UNENCRYPTED_DATABASE_IN_PRODUCTION)
+        check_production_database_url(database_url, DATABASE_URL_VAR)
     return Settings(
         environment=environment,
         database_url=database_url or DEV_DATABASE_URL,
