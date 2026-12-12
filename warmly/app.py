@@ -24,6 +24,7 @@ from warmly.db.rate_limit_store import PostgresRateLimitStore
 from warmly.db.recovery_store import OwnerTransactions, PostgresRecoveryStore
 from warmly.db.sync_store import PostgresSyncStore
 from warmly.middleware.body_limit import BodyLimitMiddleware
+from warmly.middleware.cors import CorsMiddleware
 from warmly.middleware.request_log import RequestLogMiddleware
 from warmly.middleware.security_headers import SecurityHeadersMiddleware
 from warmly.schemas.sync import SYNC_VERSION_MAX, SYNC_VERSION_MIN
@@ -90,6 +91,28 @@ def _attach_stores(
     app.state.sync_store = sync_store or PostgresSyncStore(database)
 
 
+def _add_middleware(app: FastAPI, app_origin: str | None) -> None:
+    """Wrap the application in its middleware.
+
+    Starlette runs the middleware added last first. Order, outermost first:
+    log every request, add security headers to every response, answer
+    preflights and let the app's origin read answers (only when an app
+    origin is configured, ADR-0020), then refuse oversized bodies before the
+    application parses them. So every refusal, a 413 included, carries the
+    security headers and is readable by the app.
+
+    Args:
+        app: The application being built.
+        app_origin: The one origin allowed cross-origin access, or ``None``
+            for none.
+    """
+    app.add_middleware(BodyLimitMiddleware)
+    if app_origin is not None:
+        app.add_middleware(CorsMiddleware, origin=app_origin)
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(RequestLogMiddleware)
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -111,7 +134,9 @@ def create_app(
     ``/v1/openapi.json`` and committed to ``openapi/warmly.v1.json``.
 
     Args:
-        settings: Configuration to use; read from the environment if omitted.
+        settings: Configuration to use; read from the environment if omitted
+            and a database or a verifier has to be built from it. Its app
+            origin, if any, is the one origin allowed cross-origin access.
         database: Database handle to use instead of one built from the
             settings. Tests pass a double here.
         token_verifier: Verifier to use instead of one built from the
@@ -136,6 +161,7 @@ def create_app(
     Returns:
         The configured application.
     """
+    loaded = settings
     if database is None or token_verifier is None:
         loaded = settings or load_settings()
         if database is None:
@@ -180,10 +206,5 @@ def create_app(
     app.state.device_verifier = DeviceVerifier(app.state.device_store, clock=clock)
     install_error_handlers(app)
     app.include_router(build_api_router({"database": database.ping}))
-    # Starlette runs the middleware added last first. Order, outermost first:
-    # log every request, add security headers to every response, then refuse
-    # oversized bodies before the application parses them.
-    app.add_middleware(BodyLimitMiddleware)
-    app.add_middleware(SecurityHeadersMiddleware)
-    app.add_middleware(RequestLogMiddleware)
+    _add_middleware(app, loaded.app_origin if loaded is not None else None)
     return app

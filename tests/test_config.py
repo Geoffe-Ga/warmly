@@ -20,6 +20,7 @@ PRODUCTION = {
     "WARMLY_DATABASE_URL": PROD_URL,
     "WARMLY_CLERK_ISSUER": PROD_CLERK.issuer,
     "WARMLY_CLERK_AUTHORIZED_PARTIES": PROD_CLERK.authorized_parties[0],
+    "WARMLY_APP_ORIGIN": PROD_CLERK.authorized_parties[0],
 }
 
 
@@ -116,7 +117,9 @@ def test_settings_repr_never_shows_the_database_url() -> None:
     settings = load_settings({"WARMLY_DATABASE_URL": PROD_URL})
 
     assert "db.internal.example" not in repr(settings)
-    assert repr(settings) == "Settings(environment='development', clerk=None)"
+    assert repr(settings) == (
+        "Settings(environment='development', clerk=None, app_origin=None)"
+    )
 
 
 def test_production_accepts_a_remote_database() -> None:
@@ -124,8 +127,23 @@ def test_production_accepts_a_remote_database() -> None:
     settings = load_settings(PRODUCTION)
 
     assert settings == Settings(
-        environment="production", database_url=PROD_URL, clerk=PROD_CLERK
+        environment="production",
+        database_url=PROD_URL,
+        clerk=PROD_CLERK,
+        app_origin=PROD_CLERK.authorized_parties[0],
     )
+
+
+def test_production_accepts_railway_s_private_network_host() -> None:
+    """The API reaches Railway Postgres by its private name (ADR-0020)."""
+    url = (
+        "postgresql://warmly_api_login@postgres.railway.internal:5432"
+        "/railway?sslmode=require"
+    )
+
+    settings = load_settings(PRODUCTION | {"WARMLY_DATABASE_URL": url})
+
+    assert settings.database_url == url
 
 
 def test_settings_error_messages_never_include_the_url() -> None:

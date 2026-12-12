@@ -9,10 +9,11 @@ the whole product; items are added here as the work that creates them lands.
 
 Creekmasons is the only way to sign in.
 
-- [ ] **Every deployed environment**, including staging and previews, sets
-      `WARMLY_ENV=production`, `WARMLY_CLERK_ISSUER` and
-      `WARMLY_CLERK_AUTHORIZED_PARTIES`. Without them the API does not
-      start in production. Tracked in #61.
+- [ ] **Every deployed environment** sets `WARMLY_ENV=production` (the
+      API image does), `WARMLY_CLERK_ISSUER`,
+      `WARMLY_CLERK_AUTHORIZED_PARTIES` and `WARMLY_APP_ORIGIN`. Without
+      them the API does not start in production. On Railway they are in
+      the [runbook](runbooks/railway.md#warmly-api). Tracked in #61.
 - [ ] **The Clerk Production instance requires a verified email address** at
       sign-up. That is the control; the API's `email_verified` check is
       defence in depth.
@@ -42,6 +43,32 @@ Creekmasons is the only way to sign in.
       revoke a device after a recent sign-in, sign out. Until it has, the
       claim names and values (`sts`, `fva`, `fea`) rest on Clerk's
       documentation.
+
+## Hosting on Railway (ADR-0020, `docs/runbooks/railway.md`)
+
+- [ ] **Backups are on**: the project is on Railway Pro with Geoff's yes,
+      the `Postgres` service has the daily and weekly schedules, and the
+      monthly schedule is off (PRD §9, 30-day retention). Until then there
+      are no backups, and no real user may be onboarded. A restore has
+      been tried on a separate target (issue 65).
+- [ ] **`scripts/smoke.sh` passes** against
+      `https://warmly.geoffe-gallinger.com` and
+      `https://api.warmly.geoffe-gallinger.com` after the first deploy and
+      after every deploy since.
+- [ ] **The pre-deploy step connects with `sslmode=require`** on Railway's
+      private network. If it does not, nothing deploys; decide then
+      whether the private network's own isolation is accepted, in a new
+      ADR, never by dropping `sslmode` silently.
+- [ ] **The database has no public TCP proxy**: Railway's `Postgres`
+      service has no public networking.
+- [ ] **The API still answers after a second deploy**, which shows that
+      `WARMLY_API_LOGIN_PASSWORD` keeps its value, or is rotated safely,
+      from one deploy to the next.
+- [ ] **The deployed app's headers come from `_headers` on every path**,
+      the fallback page included (the smoke check's deep-link check), and
+      the Website was built with Node 24.
+- [ ] **Unauthenticated floods are an accepted risk** or have a fix:
+      Railway has no rate limiting in front of the API (threat model).
 
 ## Trusted-device unlock (issue #20, `docs/adr/0004-trusted-device-unlock.md`)
 

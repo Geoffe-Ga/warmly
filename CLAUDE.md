@@ -25,6 +25,7 @@ connected (a stand-in answers outside production builds).
 | Frontend | TypeScript PWA (`src/`), Preact, Vite + vite-plugin-pwa | Owns UI, client-side crypto (AEAD, key wrapping), IndexedDB, local search, `AIProvider` adapters (OpenAI, Anthropic) |
 | Backend | Python FastAPI (`warmly/`) | Owner-scoped ciphertext sync (`GET /v1/sync/changes`, `POST /v1/sync/operations`), devices, health. **Never receives plaintext.** |
 | Auth/DB | Clerk (Creekmasons) + PostgreSQL | Creekmasons is the only sign-in (ADR-0019); deny-by-default row-level ownership; service credentials never ship to the browser |
+| Hosting | Railway (ADR-0020): `Postgres`, `warmly-api` from `deploy/api/Dockerfile`, `warmly-web` (static Website, `dist/`) | Deploys each commit to `main` after CI; app and API are two origins, with CORS for exactly `WARMLY_APP_ORIGIN`; every setting in `docs/runbooks/railway.md` |
 | Tests | pytest; Vitest + jsdom + fake-indexeddb (`tests/frontend/`); Playwright + axe-core (`e2e/`, desktop Chromium + mobile Safari) | Unit coverage ≥90%; E2E runs against the production build |
 
 ## Non-negotiable invariants (PRD §0, §4–§6)
@@ -70,6 +71,8 @@ warmly/                  FastAPI backend: api/ (routers), schemas/ (wire models)
                          middleware/, db/ (pool, owner-scoped transactions, migrations)
 supabase/migrations/     Forward-only SQL migrations (ADR-0002); never edit one that
                          has been applied
+deploy/                  api/Dockerfile (the API image Railway builds);
+                         website/host-files.ts (writes dist/_headers at build)
 openapi/                 Committed API contract; src/api/schema.d.ts is generated from it
                          (regenerate both with ./scripts/contract.sh, never by hand)
 src/                     TypeScript PWA: app/ (route table, router, shell), ui/ (screens,
@@ -114,6 +117,7 @@ Always use the scripts rather than invoking the tools directly.
 ./scripts/python/<gate>.sh        # one language only
 ./scripts/typescript/<gate>.sh
 ./scripts/mutation.sh             # optional, release-time only
+scripts/smoke.sh <app> <api>      # after a deploy: both Railway origins (docs/runbooks/railway.md)
 ```
 
 ## Workflow (3 gates)
@@ -176,6 +180,11 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   and per device (`warmly/api/rate_limit.py`): 429 with `Retry-After`,
   counted in PostgreSQL. A new router is included with the `limited`
   dependency in `warmly/api/__init__.py`.
+- Cross-origin access is decided only in `warmly/middleware/cors.py`, for
+  the one origin in `WARMLY_APP_ORIGIN` (ADR-0020). Never allow a wildcard,
+  a second origin or credentials. A new request header the client sends
+  goes in `ALLOWED_REQUEST_HEADERS`; a response header the client reads
+  goes in `EXPOSED_RESPONSE_HEADERS`.
 - Every such route also has a row in `tests/security/matrix.py`, which
   attacks it from a second account against a real database. A route in the
   contract with no row fails the suite. After changing a route or an attack,
@@ -276,8 +285,19 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   path; tests sign in through `src/testing/fake-creekmasons.ts`.
 - Never give any script a Clerk secret key, a JWT secret or a database
   password: the publishable key is the only one the browser needs, and the
-  API needs none. An agent never creates a hosted project or a Clerk
-  instance.
+  API needs none. An agent never creates a Clerk instance, and never
+  creates a hosted project except the one the owner asked an agent to
+  create: Warmly's Railway project, under the conditions in the next rule.
+- Hosting is Railway (ADR-0020). Add no `railway.json`, `railway.toml`,
+  `.railway/` or root `Dockerfile`: the settings live in
+  `docs/runbooks/railway.md`, and a root Dockerfile would change how the
+  Website builds. Add no deploy workflow, `pg_dump` job or Railway token.
+  An agent changes the Railway project only when the owner has said so
+  for that change, never spends money there (the plan, backups) without a
+  separate yes, and never prints, logs or stores the API token.
+  The API starts only through `warmly.entrypoint`, which removes the
+  release-only variables (`warmly.config.RELEASE_ONLY_VARS`); never read
+  them anywhere but `warmly/db/release.py`.
 - New keys and a replacement recovery key are saved only after the user has
   confirmed the recovery key (`KeyVault.confirmRecoveryKey`). Never upload a
   recovery envelope before that, and never log, store or put a recovery key

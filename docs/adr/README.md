@@ -24,6 +24,7 @@ else was considered, and why. Write one before the code that depends on it.
 | [0017](0017-tabs-tell-each-other.md) | Tabs tell each other that something changed: a fixed word on a channel, and each tab reads the stored rows itself | Accepted |
 | [0018](0018-creekmasons-sign-in-and-workshop-plan.md) | Creekmasons (Clerk) sign-in beside Warmly's own: a second verified issuer, a derived owner ID, and sync gated on the Workshop plan | Accepted; two-issuer part superseded by 0019 |
 | [0019](0019-creekmasons-only-sign-in.md) | Creekmasons is the only sign-in: one issuer, no Warmly accounts of its own, every account on the Workshop plan | Accepted |
+| [0020](0020-host-warmly-on-railway.md) | Host Warmly on Railway: Postgres, the API from a Dockerfile and the PWA as a static Website, on two origins with CORS for exactly one | Accepted |
 
 ## How to add one
 

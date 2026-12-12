@@ -33,6 +33,19 @@ DATABASE_URL_VAR = "WARMLY_DATABASE_URL"
 CLERK_ISSUER_VAR = "WARMLY_CLERK_ISSUER"
 CLERK_PARTIES_VAR = "WARMLY_CLERK_AUTHORIZED_PARTIES"
 CLERK_FEATURE_VAR = "WARMLY_CLERK_REQUIRED_FEATURE"
+APP_ORIGIN_VAR = "WARMLY_APP_ORIGIN"
+
+# Read only by the pre-deploy release step (``warmly.db.release``): the
+# administrative connection that applies migrations, and the password it
+# gives the API's login role (ADR-0020). The running API must never hold
+# either, so ``warmly.entrypoint`` removes them before the server starts and
+# ``warmly.main.serve`` refuses to start while one is set.
+MIGRATION_DATABASE_URL_VAR = "WARMLY_MIGRATION_DATABASE_URL"
+API_LOGIN_CREDENTIAL_VAR = "WARMLY_API_LOGIN_PASSWORD"
+RELEASE_ONLY_VARS: tuple[str, ...] = (
+    MIGRATION_DATABASE_URL_VAR,
+    API_LOGIN_CREDENTIAL_VAR,
+)
 
 # The Clerk Billing feature a Creekmasons account needs to use Warmly
 # (ADR-0018). A session token lists it in ``fea`` as ``u:warmly``.
@@ -43,15 +56,12 @@ _FEATURE_SLUG = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _UNKNOWN_ENVIRONMENT = "WARMLY_ENV must be one of: development, test, production"
 _MISSING_DATABASE_URL = "WARMLY_DATABASE_URL is required in production"
 _UNENCRYPTED_DATABASE_IN_PRODUCTION = (
-    "WARMLY_DATABASE_URL must set sslmode to require, verify-ca or verify-full "
-    "in production"
+    "{} must set sslmode to require, verify-ca or verify-full in production"
 )
 # libpq sslmode values that guarantee an encrypted connection. The weaker
 # modes (prefer, allow, disable) can all end up in plain text.
 _ENCRYPTED_SSL_MODES = frozenset({"require", "verify-ca", "verify-full"})
-_LOCAL_DATABASE_IN_PRODUCTION = (
-    "WARMLY_DATABASE_URL must not point at a local database in production"
-)
+_LOCAL_DATABASE_IN_PRODUCTION = "{} must not point at a local database in production"
 
 
 _MALFORMED_CLERK_ISSUER = (
@@ -78,6 +88,18 @@ _MALFORMED_CLERK_FEATURE = (
 )
 _MISSING_CLERK = (
     "WARMLY_CLERK_ISSUER and WARMLY_CLERK_AUTHORIZED_PARTIES are required in production"
+)
+
+
+_MISSING_APP_ORIGIN = "WARMLY_APP_ORIGIN is required in production"
+_MALFORMED_APP_ORIGIN = (
+    "WARMLY_APP_ORIGIN must be one exact origin: a scheme and a host, no "
+    "path, query, fragment, user, list or wildcard (https on another machine "
+    "in production)"
+)
+_APP_ORIGIN_NOT_A_PARTY = (
+    "WARMLY_APP_ORIGIN must also be in WARMLY_CLERK_AUTHORIZED_PARTIES, or no "
+    "token the app sends would be accepted"
 )
 
 
@@ -113,10 +135,18 @@ class Settings:
     # The token issuer, or ``None`` (never in production): then no token is
     # accepted, and nobody can sign in.
     clerk: ClerkSettings | None = None
+    # The one origin the app is served from, which the API answers
+    # cross-origin requests from (ADR-0020). ``None`` (never in production):
+    # no CORS headers are sent.
+    app_origin: str | None = None
 
 
-def _environment(env: Mapping[str, str]) -> Environment:
-    """Read and validate the environment name."""
+def read_environment(env: Mapping[str, str]) -> Environment:
+    """Read and validate the environment name (``development`` if unset).
+
+    Raises:
+        SettingsError: If it is not one of ``ENVIRONMENTS``.
+    """
     name = env.get(ENV_VAR, "development")
     for environment in ENVIRONMENTS:
         if name == environment:
@@ -148,6 +178,27 @@ def _requires_tls(database_url: str) -> bool:
     """Report whether a connection URL insists on an encrypted connection."""
     modes = parse_qs(urlsplit(database_url).query).get("sslmode", [])
     return len(modes) == 1 and modes[0] in _ENCRYPTED_SSL_MODES
+
+
+def check_production_database_url(database_url: str, name: str) -> None:
+    """Refuse a connection URL production must not use.
+
+    Used for the API's own URL and for the release step's administrative
+    one (``warmly.db.release``), so both are held to the same rules.
+
+    Args:
+        database_url: The URL to check.
+        name: The variable it came from, for the message. The URL itself is
+            never repeated: it can hold a password.
+
+    Raises:
+        SettingsError: If it points at this machine or does not insist on
+            an encrypted connection.
+    """
+    if _is_local(database_url):
+        raise SettingsError(_LOCAL_DATABASE_IN_PRODUCTION.format(name))
+    if not _requires_tls(database_url):
+        raise SettingsError(_UNENCRYPTED_DATABASE_IN_PRODUCTION.format(name))
 
 
 def _port_is_valid(parts: SplitResult) -> bool:
@@ -240,6 +291,31 @@ def _clerk(source: Mapping[str, str], environment: Environment) -> ClerkSettings
     )
 
 
+def _app_origin(
+    source: Mapping[str, str], environment: Environment, clerk: ClerkSettings | None
+) -> str | None:
+    """Read the app's origin; ``None`` when unset outside production.
+
+    Raises:
+        SettingsError: If it is missing in production, is not exactly one
+            origin (https on another machine in production), or is not an
+            authorized party of the configured issuer.
+    """
+    origin = source.get(APP_ORIGIN_VAR, "").strip().rstrip("/")
+    production = environment == "production"
+    if not origin:
+        if production:
+            raise SettingsError(_MISSING_APP_ORIGIN)
+        return None
+    if not _is_origin(origin, production=production) or (
+        production and _is_local(origin)
+    ):
+        raise SettingsError(_MALFORMED_APP_ORIGIN)
+    if clerk is not None and origin not in clerk.authorized_parties:
+        raise SettingsError(_APP_ORIGIN_NOT_A_PARTY)
+    return origin
+
+
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     """Build settings from environment variables.
 
@@ -252,21 +328,21 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     Raises:
         SettingsError: If the environment name is unknown, or production is
             missing a database URL, points at a local database, does not
-            require an encrypted connection, or has no Creekmasons issuer;
-            or the Clerk issuer settings are incomplete or unsafe.
+            require an encrypted connection, or has no Creekmasons issuer
+            or app origin; or the Clerk issuer or app origin settings are
+            incomplete or unsafe.
     """
     source = os.environ if env is None else env
-    environment = _environment(source)
+    environment = read_environment(source)
     database_url = source.get(DATABASE_URL_VAR, "")
     if environment == "production":
         if not database_url:
             raise SettingsError(_MISSING_DATABASE_URL)
-        if _is_local(database_url):
-            raise SettingsError(_LOCAL_DATABASE_IN_PRODUCTION)
-        if not _requires_tls(database_url):
-            raise SettingsError(_UNENCRYPTED_DATABASE_IN_PRODUCTION)
+        check_production_database_url(database_url, DATABASE_URL_VAR)
+    clerk = _clerk(source, environment)
     return Settings(
         environment=environment,
         database_url=database_url or DEV_DATABASE_URL,
-        clerk=_clerk(source, environment),
+        clerk=clerk,
+        app_origin=_app_origin(source, environment, clerk),
     )
