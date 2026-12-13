@@ -177,7 +177,9 @@ The instance's session token gets one more custom claim, beside
   still holds no secret.
 - **A second way to be allowed in**, so one more thing to keep strict and
   to test, here and in every Workshop app that honours grants. The
-  account app's repository says how an app does it.
+  account app's repository says how an app does it
+  (`docs/onboarding-an-app.md` there; its ADR 0002 is this decision seen
+  from that side).
 - **Clerk Billing does not know about grants.** Its reports show paying
   subscribers only. Who holds a grant is a question for the instance's
   user list.

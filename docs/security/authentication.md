@@ -167,8 +167,11 @@ A granted account is an ordinary account. It opens what a plan opens, and
 nothing else: Warmly has no admin, and no account can read another's.
 Granting and taking back reach the API at the account's next token, within
 about a minute. The owner grants in the Clerk Dashboard (Users, the user,
-Metadata, Public) or through the account app; the account app's repository
-has the steps.
+User metadata, Public) or with Clerk's Backend API. Warmly has no part in
+it. The steps are in the account app's repository
+(`Geoffe-Ga/creekmasons-auth`): `docs/granting-access.md` for giving and
+taking back access, `docs/onboarding-an-app.md` for how an app joins the
+shared account, and `docs/runbooks/production.md` for where it runs.
 
 ## What the browser does
 
