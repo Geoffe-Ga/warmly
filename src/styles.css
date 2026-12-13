@@ -489,6 +489,95 @@ a.button {
   }
 }
 
+/* Pictures: a decorative band on blush. The drawing is fitted whole into
+   the band, so it is never cropped and can never widen the page. Nothing
+   moves. */
+
+.illustration {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-large);
+  background: var(--color-blush);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.illustration--column {
+  height: 7.5rem;
+}
+
+.illustration--lead {
+  height: 10.625rem;
+}
+
+.illustration__note {
+  fill: var(--color-surface);
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+}
+
+.illustration__rule {
+  fill: none;
+  stroke: var(--color-soft-pink);
+  stroke-width: 1.5;
+}
+
+.illustration__envelope {
+  fill: var(--color-surface);
+  stroke: var(--color-ink);
+  stroke-width: 2;
+}
+
+.illustration__flap {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 2;
+}
+
+.illustration__seal {
+  fill: var(--color-coral-strong);
+  stroke: none;
+}
+
+.illustration__seal-heart {
+  fill: var(--color-on-strong);
+  stroke: none;
+}
+
+.illustration__flight {
+  fill: none;
+  stroke: var(--color-plum);
+  stroke-width: 2;
+  stroke-dasharray: 0.1 5;
+}
+
+.illustration__flight-heart {
+  fill: var(--color-plum);
+  stroke: none;
+}
+
+@media (forced-colors: active) {
+  .illustration {
+    background: Canvas;
+  }
+
+  .illustration [class] {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .illustration .illustration__seal,
+  .illustration .illustration__flight-heart {
+    fill: CanvasText;
+  }
+
+  .illustration .illustration__seal-heart {
+    fill: Canvas;
+    stroke: none;
+  }
+}
+
 /* Fields */
 
 .field {

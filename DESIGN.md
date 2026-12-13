@@ -296,7 +296,7 @@ The owner chose this look on 2026-12-06 from a page of live samples (epic #154).
 | 1 | Typeface | High contrast | Headings in Instrument Serif 400, about 1.2× the size a sans would need; body and controls in Instrument Sans 400 and 600. Latin-subset woff2 files shipped with the app. | Built (#155) |
 | 2 | Page headings | Large with a wavy underline | The `h1` at 2.5rem in `{colors.ink}`, underlined wavy in `{colors.coral}`, 2px, offset 0.22em. | Built (#155) |
 | 3 | Icons | Hand-drawn | Line icons roughened by one fixed SVG filter (turbulence 0.9, displacement 1.8) with a pale `{colors.plum-surface}` wash. Static, decorative beside visible words. | Built (#156) |
-| 4 | Pictures | Letters | A line-drawn envelope with a wine heart seal, a ruled note behind it and a dotted flight path. | To be built in #157 |
+| 4 | Pictures | Letters | A line-drawn envelope with a wine heart seal, a ruled note behind it and a dotted flight path. | Built (#157) |
 | 5 | Home screen | Three squares | Home's three actions as three equal square tiles in one row (`minmax(0, 1fr)`), icon above the label, centred. | To be built in #158 |
 | 6 | Buttons and choices | Pressed paper | A 3px solid lip under each button and choice (primary: `{colors.lip-primary}`; secondary and choices: `{colors.border-strong}`) that collapses on press. | Built (#155) |
 | 7 | Cards and depth | Tinted | Cards and tiles borderless on a blush fill (cards `{colors.card}`, blush 55% on surface), corners `{rounded.lg}` (6px rounder than a control). | Built (#155) |
@@ -304,7 +304,7 @@ The owner chose this look on 2026-12-06 from a page of live samples (epic #154).
 | 9 | Motion | Tender | Screens rise over 700ms with a 110ms stagger; picture strokes draw in over 1.8s; the logo heart beats twice after saving. All of it off under `prefers-reduced-motion`. | To be built in #159 |
 | 10 | Evening | Evening theme | A darker palette that follows the device's `prefers-color-scheme` (values in #154). Needs a PRD UI-001 amendment first. | To be built in #160 |
 
-Until each issue lands, the parts of this document that describe its subject (pictures, Home's layout, motion, colour scheme) describe the app as it is today. What does not change with any pick: Home shows exactly three primary actions (PRD UX-001), Lock stays one press away (PRD §4.3), every pair meets WCAG 2.2 AA, every control is 44px, nothing is fetched from another host, and colour comes only from tokens.
+Until each issue lands, the parts of this document that describe its subject (Home's layout, motion, colour scheme) describe the app as it is today. What does not change with any pick: Home shows exactly three primary actions (PRD UX-001), Lock stays one press away (PRD §4.3), every pair meets WCAG 2.2 AA, every control is 44px, nothing is fetched from another host, and colour comes only from tokens.
 
 ## Colors
 
@@ -426,7 +426,14 @@ No gradients, textures or blurs. Three decorations are part of the look: the wav
 There are no pills and no circles. Control borders are 2px everywhere; the banner's leading edge is 0.5rem (8px); the button lip is 3px.
 
 ### Photography & Illustrations
-No photography, stock imagery, avatars, mascots or emoji-as-decoration. The one picture is **Letters**, built in #157: a line-drawn envelope with a wine heart seal, a ruled note behind it and a dotted flight path, shipped with the app as an image from this origin (`img-src 'self'`) and decorative (empty alternative text). Until #157 lands there is no picture, and nothing else may be added.
+No photography, stock imagery, avatars, mascots or emoji-as-decoration. The one picture is **Letters** (`Illustration`, `src/ui/illustrations/`): an envelope in `{colors.surface}` with a 2px `{colors.ink}` outline and its flap as a V, sealed with a `{colors.coral-strong}` circle holding a small white heart; a ruled note tucked behind it, tilted 8°, in `{colors.surface}` with a `{colors.border-strong}` edge and three `{colors.soft-pink}` rules; and a dotted `{colors.plum}` path ending in a small heart. It is inline SVG coloured by the stylesheet, so nothing is fetched and `img-src` is unchanged.
+
+- It sits in a full-width band on `{colors.blush}` with `{rounded.lg}` corners: 170px tall where it opens a screen (`lead`), 120px among other content (`column`). The drawing is fitted whole and centred into the band at any width, never cropped, so it cannot cause sideways scrolling.
+- Where it is: above the heading on Home and on the sign-in screen, and above the words of an empty list of entries.
+- It is decoration: hidden from assistive technology (`aria-hidden="true"`), with no words in it, and the screen says everything without it. Nothing in it shows or suggests another person.
+- It does not move. Each line that the motion of #159 may draw in is a path of its own (`illustration__draws`).
+- In forced colours it is drawn in the system's text colour on the system's background.
+- Nothing else may be added: no second picture without a new decision.
 
 ## Components
 
@@ -607,8 +614,8 @@ Today nothing animates or transitions; a pressed button moves 3px at once, with 
 
 - **Most screens are not designed yet.** The journal entry, timeline, search, Reflect, conversation card, presentation mode, settings and device management screens are placeholders. Their components will be added here as they are built.
 - **No hover styling** is defined; controls rely on the browser's defaults, the pressed-paper lip and the focus ring.
-- **Icons are in few places.** Home's actions, the menu's links, Lock and Sync now. No empty state has a picture or an icon yet, and the feeling choices show the browser's own tick.
-- **Some picks are not built:** pictures (#157), Home as three squares (#158), motion (#159) and the evening theme (#160).
+- **Icons are in few places.** Home's actions, the menu's links, Lock and Sync now. No empty state has an icon, and the feeling choices show the browser's own tick.
+- **Some picks are not built:** Home as three squares (#158), motion (#159) and the evening theme (#160).
 - **The fallback fonts are not metric-matched** to Instrument Serif and Instrument Sans, so text may shift slightly when a face finishes loading on a first visit.
 - **No loading, empty-state or skeleton patterns** exist yet.
 - **No tags, mood selectors or conflict-resolution views** exist yet, although the PRD calls for them.
