@@ -1,0 +1,23 @@
+{
+  "id": "msg_synthetic",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "synthetic"
+    },
+    {
+      "type": "text",
+      "text": "{\"markdown\": \"You wrote about a calm walk [c1] and about wanting to listen more [c2].\", \"citations\": [{\"claimId\": \"c1\", \"evidence\": [{\"alias\": \"E1\", \"key\": \"good\", \"quote\": \"a calm walk by the river\"}]}, {\"claimId\": \"c2\", \"evidence\": [{\"alias\": \"E2\", \"key\": \"improve\", \"quote\": \"listen before I answer\"}]}]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 1200,
+    "output_tokens": 300
+  }
+}

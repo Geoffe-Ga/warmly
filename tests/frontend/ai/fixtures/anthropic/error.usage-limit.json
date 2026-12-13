@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "error": {
+    "type": "invalid_request_error",
+    "message": "You have reached your specified API usage limits. SYNTHETIC-PROVIDER-TEXT You will regain access later."
+  },
+  "request_id": "req_synthetic"
+}

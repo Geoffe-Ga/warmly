@@ -131,6 +131,7 @@ Reflect can follow up, leave, resume after extended time; new session has no pri
 Large journal truncates deterministically within context budget and discloses omitted coverage; response cannot assert complete history coverage.
 
 - Frontend (Vitest):
+  - `tests/frontend/ai/anthropic.test.ts`
   - `tests/frontend/ai/gateway.test.ts`
   - `tests/frontend/ai/openai.test.ts`
   - `tests/frontend/app/reflect.test.tsx`
@@ -207,6 +208,7 @@ Presentation starts at first card every time, displays one card with next/previo
 A failed OpenAI or Anthropic request preserves the selected entries, drafts and cards; no retry occurs until user explicitly clicks Retry; no automatic fallback provider.
 
 - Frontend (Vitest):
+  - `tests/frontend/ai/anthropic.test.ts`
   - `tests/frontend/ai/openai.test.ts`
   - `tests/frontend/ai/request-controller.test.ts`
   - `tests/frontend/cards/alternatives.test.tsx`
