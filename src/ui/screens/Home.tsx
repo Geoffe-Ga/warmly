@@ -2,6 +2,7 @@ import type { JSX } from "preact";
 
 import { Link } from "../../app/navigation";
 import { PRIMARY_ACTIONS } from "../../app/routes";
+import { Icon } from "../icons/Icon";
 import { PageHeading } from "../components/PageHeading";
 
 /**
@@ -19,6 +20,7 @@ export function Home(): JSX.Element {
           {PRIMARY_ACTIONS.map((action) => (
             <li key={action.path}>
               <Link href={action.path} class="action">
+                {action.icon !== undefined && <Icon name={action.icon} />}
                 {action.label}
               </Link>
             </li>

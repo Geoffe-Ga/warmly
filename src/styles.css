@@ -76,6 +76,7 @@
   --lip: 3px; /* the pressed-paper edge under a button */
   --focus-width: 3px;
   --touch-target: 2.75rem; /* 44px: comfortable touch target */
+  --icon-size: 1.5rem; /* 24px: the grid an icon is drawn on */
   --measure: 40rem;
 }
 
@@ -418,6 +419,74 @@ a.button {
   display: flex;
   flex-wrap: wrap;
   gap: calc(var(--space-2) + var(--lip)) var(--space-2);
+}
+
+/* Icons: hand-drawn lines in plum beside words that already
+   name the link or button. Decoration only, and they never move. */
+
+.icon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  margin-inline-end: var(--space-2);
+  color: var(--color-plum);
+}
+
+.icon__line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon__wash {
+  fill: var(--color-plum-surface);
+  stroke: none;
+}
+
+/* Plum would not show on a filled button: there an icon takes the words'
+   colour and has no wash. */
+.button--primary .icon,
+.button--danger .icon {
+  color: inherit;
+}
+
+.button--primary .icon__wash,
+.button--danger .icon__wash {
+  fill: none;
+}
+
+/* The gallery's list of every icon beside its name */
+.icon-samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.icon-samples li {
+  display: flex;
+  align-items: center;
+}
+
+/* The filter the icons share. It holds no drawing and takes no room. */
+.icon-filter {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+@media (forced-colors: active) {
+  .icon {
+    color: CanvasText;
+  }
+
+  .icon__wash {
+    fill: none;
+  }
 }
 
 /* Fields */

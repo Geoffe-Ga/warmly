@@ -13,6 +13,8 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { TextArea, TextField } from "../components/Field";
 import { PageLayout } from "../components/PageLayout";
 import { StatusBanner } from "../components/StatusBanner";
+import { Icon } from "../icons/Icon";
+import { ICON_NAMES } from "../icons/names";
 
 /** A synthetic request for the disclosure sample. It is never sent. */
 const SAMPLE_REQUEST: ReflectRequest = {
@@ -141,6 +143,27 @@ export function Gallery(): JSX.Element {
           <Button>Secondary</Button>
           <Button variant="danger">Danger</Button>
           <Button disabled>Unavailable</Button>
+        </div>
+      </Card>
+
+      <Card heading="Icons">
+        <ul class="icon-samples">
+          {ICON_NAMES.map((name) => (
+            <li key={name}>
+              <Icon name={name} />
+              {name}
+            </li>
+          ))}
+        </ul>
+        <div class="button-row">
+          <Button variant="primary">
+            <Icon name="check" />
+            Icon on a main action
+          </Button>
+          <Button variant="danger">
+            <Icon name="lock" />
+            Icon on a destructive action
+          </Button>
         </div>
       </Card>
 
