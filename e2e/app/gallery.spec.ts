@@ -297,4 +297,39 @@ test.describe("the look the owner chose (#154)", () => {
       "rgb(109, 59, 99)",
     );
   });
+
+  test("icons are plum lines with a pale wash, roughened by the one filter, and stay still (#156)", async ({
+    page,
+  }) => {
+    await openGallery(page);
+    const icon = '.icon-samples svg[data-icon="lock"]';
+
+    expect(await computed(page, `${icon} .icon__line`, "stroke")).toBe(
+      "rgb(109, 59, 99)",
+    );
+    expect(await computed(page, `${icon} .icon__wash`, "fill")).toBe(
+      "rgb(236, 219, 232)",
+    );
+    expect(await computed(page, icon, "width")).toBe("24px");
+    expect(await computed(page, icon, "animation-name")).toBe("none");
+    expect(await page.locator("filter#icon-roughen").count()).toBe(1);
+    // On a filled button plum would not show: the icon takes the words' colour.
+    expect(await computed(page, ".button--primary .icon__line", "stroke")).toBe(
+      await computed(page, ".button--primary:has(.icon)", "color"),
+    );
+  });
+
+  test("in forced colours an icon is the system text colour with no wash (#156)", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await openGallery(page);
+    const icon = '.icon-samples svg[data-icon="lock"]';
+
+    expect(await computed(page, `${icon} .icon__wash`, "fill")).toBe("none");
+    // The system's text colour, whatever it is: no longer the plum token.
+    expect(await computed(page, `${icon} .icon__line`, "stroke")).not.toBe(
+      "rgb(109, 59, 99)",
+    );
+  });
 });

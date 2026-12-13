@@ -16,6 +16,7 @@ import { Button } from "../ui/components/Button";
 import { PAGE_HEADING_ATTRIBUTE } from "../ui/components/PageHeading";
 import { PageLayout } from "../ui/components/PageLayout";
 import { Menu } from "../ui/components/Menu";
+import { Icon, IconFilter } from "../ui/icons/Icon";
 import { SyncNow, SyncStatus } from "../ui/components/SyncStatus";
 import {
   SessionControls,
@@ -80,13 +81,19 @@ function Header(props: {
       )}
       <SyncStatus sync={sync} />
       <div class="app-header__controls">
-        <Button onClick={actions.lock}>Lock</Button>
+        <Button onClick={actions.lock}>
+          <Icon name="lock" />
+          Lock
+        </Button>
         <Menu label="Menu">
           <nav aria-label="Secondary">
             <ul class="menu__list">
               {MENU_NAV.map((item) => (
                 <li key={item.label}>
-                  <Link href={item.path}>{item.label}</Link>
+                  <Link href={item.path}>
+                    {item.icon !== undefined && <Icon name={item.icon} />}
+                    {item.label}
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -441,6 +448,7 @@ export function App(props: AppProps): JSX.Element {
     <ServicesProvider value={services}>
       <NavigationContext.Provider value={navigation}>
         <div class="shell">
+          <IconFilter />
           <Header
             showHomeLink={view?.isHome !== true}
             state={state}

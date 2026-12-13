@@ -295,7 +295,7 @@ The owner chose this look on 2026-12-06 from a page of live samples (epic #154).
 |---|---|---|---|---|
 | 1 | Typeface | High contrast | Headings in Instrument Serif 400, about 1.2× the size a sans would need; body and controls in Instrument Sans 400 and 600. Latin-subset woff2 files shipped with the app. | Built (#155) |
 | 2 | Page headings | Large with a wavy underline | The `h1` at 2.5rem in `{colors.ink}`, underlined wavy in `{colors.coral}`, 2px, offset 0.22em. | Built (#155) |
-| 3 | Icons | Hand-drawn | Line icons roughened by one fixed SVG filter (turbulence 0.9, displacement 1.8) with a pale `{colors.plum-surface}` wash. Static, decorative beside visible words. | To be built in #156 |
+| 3 | Icons | Hand-drawn | Line icons roughened by one fixed SVG filter (turbulence 0.9, displacement 1.8) with a pale `{colors.plum-surface}` wash. Static, decorative beside visible words. | Built (#156) |
 | 4 | Pictures | Letters | A line-drawn envelope with a wine heart seal, a ruled note behind it and a dotted flight path. | To be built in #157 |
 | 5 | Home screen | Three squares | Home's three actions as three equal square tiles in one row (`minmax(0, 1fr)`), icon above the label, centred. | To be built in #158 |
 | 6 | Buttons and choices | Pressed paper | A 3px solid lip under each button and choice (primary: `{colors.lip-primary}`; secondary and choices: `{colors.border-strong}`) that collapses on press. | Built (#155) |
@@ -304,7 +304,7 @@ The owner chose this look on 2026-12-06 from a page of live samples (epic #154).
 | 9 | Motion | Tender | Screens rise over 700ms with a 110ms stagger; picture strokes draw in over 1.8s; the logo heart beats twice after saving. All of it off under `prefers-reduced-motion`. | To be built in #159 |
 | 10 | Evening | Evening theme | A darker palette that follows the device's `prefers-color-scheme` (values in #154). Needs a PRD UI-001 amendment first. | To be built in #160 |
 
-Until each issue lands, the parts of this document that describe its subject (icons, pictures, Home's layout, motion, colour scheme) describe the app as it is today. What does not change with any pick: Home shows exactly three primary actions (PRD UX-001), Lock stays one press away (PRD §4.3), every pair meets WCAG 2.2 AA, every control is 44px, nothing is fetched from another host, and colour comes only from tokens.
+Until each issue lands, the parts of this document that describe its subject (pictures, Home's layout, motion, colour scheme) describe the app as it is today. What does not change with any pick: Home shows exactly three primary actions (PRD UX-001), Lock stays one press away (PRD §4.3), every pair meets WCAG 2.2 AA, every control is 44px, nothing is fetched from another host, and colour comes only from tokens.
 
 ## Colors
 
@@ -316,8 +316,8 @@ Until each issue lands, the parts of this document that describe its subject (ic
 - **Focus** (`{colors.focus}` — #a8324e): The focus ring on every control.
 
 ### Plum
-- **Plum** (`{colors.plum}` — #6d3b63): The second colour. Small labels that sit beside content: the "Last changed" date of a version, the labels of a detail list (a device's "Added"), the kind of a card's part ("Need"). The icons of #156 will be drawn in it. 8.11:1 on paper, 7.10:1 on blush, 7.72:1 on a card.
-- **Plum Surface** (`{colors.plum-surface}` — #ecdbe8): A pale wash, for the fill inside an icon (#156). Plum on it is 6.46:1. Nothing uses it yet.
+- **Plum** (`{colors.plum}` — #6d3b63): The second colour. Small labels that sit beside content: the "Last changed" date of a version, the labels of a detail list (a device's "Added"), the kind of a card's part ("Need"). The icons are drawn in it. 8.11:1 on paper, 7.10:1 on blush, 7.72:1 on a card.
+- **Plum Surface** (`{colors.plum-surface}` — #ecdbe8): A pale wash: the fill inside the closed shapes of an icon. Plum on it is 6.46:1.
 
 ### Surface
 - **Paper** (`{colors.paper}` — #fff7f8): The page floor. Warm and faintly pink, deliberately not pure white.
@@ -411,7 +411,7 @@ Generous and even. One thing per row, the same gap between every row. A journal 
 A card has no border, so it is a group of content, never a control: anything inside it that can be pressed or typed in keeps its own 2px border at 3:1 against `{colors.card}` (`src/ui/contrast.ts`).
 
 ### Decorative Depth
-No gradients, textures or blurs. Two decorations are part of the look: the wavy coral underline under a page heading, and the lip under a button. The hand-drawn icons, with their fixed roughening filter and pale wash, are built in #156; until then the app icon (a coral heart on a blush rounded square) is the only brand graphic.
+No gradients, textures or blurs. Three decorations are part of the look: the wavy coral underline under a page heading, the lip under a button, and the hand-drawn icons with their fixed roughening filter and pale wash (see Icons).
 
 ## Shapes
 
@@ -532,6 +532,19 @@ All buttons share one shape: at least 44 × 44px, padding `{spacing.sm}` × `{sp
 
 **`dialog`** — The confirm dialog. A `{colors.surface}` panel up to 28rem wide with a `{colors.border-strong}` border, centred over the ink scrim. The title is the question ("Delete this entry?"), the body says plainly what will happen, and the confirm button names the action ("Delete entry"), never a bare "OK". Focus is kept inside while it is open.
 
+### Icons
+
+One set of ten line icons (`Icon`, `src/ui/icons/`): journal, reflect, cards, collections, lock, sync, devices, settings, heart, check. Each is drawn on a 24 by 24 grid and shown at 24px, with a 1.75 stroke, round caps and round joins, in `{colors.plum}`. Closed shapes (a book's cover, a lock's body) carry a `{colors.plum-surface}` wash; open ones (sync, check) carry none.
+
+Every icon passes through one SVG filter, defined once in the app shell (`IconFilter`): fractal noise at base frequency 0.9, one octave and a fixed seed, displacing the drawing by 1.8. The seed never changes, so an icon looks the same each time it is shown, and nothing about an icon moves.
+
+- An icon sits before the words of a link or button, `{spacing.sm}` away. It is never shown alone and is never the only sign of a state or an action.
+- It is hidden from assistive technology (`aria-hidden="true"`, `focusable="false"`), so the name of a link or button is its words and nothing else.
+- Where they are: Home's three actions (journal, reflect, cards), the menu's links (collections, settings, devices, heart, lock), the Lock button (lock) and Sync now (sync). The check has no place yet.
+- On a primary or danger button an icon takes the colour of the button's words and has no wash, because plum would not show there.
+- In forced colours (Windows high contrast) an icon is drawn in the system's text colour with no wash.
+- An icon is for a handful of fixed places on a screen. Don't put one on every row of a list that grows (entries, cards, devices): each icon is filtered separately, and a long list of them costs time to paint.
+
 ## Do's and Don'ts
 
 ### Do
@@ -594,8 +607,8 @@ Today nothing animates or transitions; a pressed button moves 3px at once, with 
 
 - **Most screens are not designed yet.** The journal entry, timeline, search, Reflect, conversation card, presentation mode, settings and device management screens are placeholders. Their components will be added here as they are built.
 - **No hover styling** is defined; controls rely on the browser's defaults, the pressed-paper lip and the focus ring.
-- **No icon set yet.** The interface uses text labels only until the hand-drawn icons of #156.
-- **The rest of the picks are not built:** pictures (#157), Home as three squares (#158), motion (#159) and the evening theme (#160).
+- **Icons are in few places.** Home's actions, the menu's links, Lock and Sync now. No empty state has a picture or an icon yet, and the feeling choices show the browser's own tick.
+- **Some picks are not built:** pictures (#157), Home as three squares (#158), motion (#159) and the evening theme (#160).
 - **The fallback fonts are not metric-matched** to Instrument Serif and Instrument Sans, so text may shift slightly when a face finishes loading on a first visit.
 - **No loading, empty-state or skeleton patterns** exist yet.
 - **No tags, mood selectors or conflict-resolution views** exist yet, although the PRD calls for them.

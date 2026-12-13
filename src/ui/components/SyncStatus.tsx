@@ -4,6 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { Link } from "../../app/navigation";
 import { pathFor } from "../../app/routes";
 import type { SyncControl, SyncState } from "../../sync/engine";
+import { Icon } from "../icons/Icon";
 import { Button } from "./Button";
 
 /**
@@ -91,6 +92,7 @@ export function SyncNow(props: { readonly sync: SyncControl }): JSX.Element {
         });
       }}
     >
+      <Icon name="sync" />
       Sync now
     </Button>
   );

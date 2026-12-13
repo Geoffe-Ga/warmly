@@ -8,6 +8,7 @@
  * text, search queries and card text must never be placed in a path or query
  * string, so parameters are restricted to {@link OPAQUE_ID}.
  */
+import type { IconName } from "../ui/icons/names";
 
 /** Identifier of every screen in the MVP. */
 export type RouteId =
@@ -70,6 +71,8 @@ export interface RouteDef {
 export interface NavItem {
   readonly label: string;
   readonly path: string;
+  /** Shown beside the label where there is room. Never instead of it. */
+  readonly icon?: IconName;
 }
 
 /** Values substituted into the `:name` segments of a route path. */
@@ -299,16 +302,16 @@ export const ROUTES: readonly RouteDef[] = [
 
 /** The three primary Home actions, exactly as PRD UX-001 specifies. */
 export const PRIMARY_ACTIONS: readonly NavItem[] = [
-  { label: "Journal", path: "/journal" },
-  { label: "Reflect", path: "/reflect" },
-  { label: "Prepare for a Conversation", path: "/prepare" },
+  { label: "Journal", path: "/journal", icon: "journal" },
+  { label: "Reflect", path: "/reflect", icon: "reflect" },
+  { label: "Prepare for a Conversation", path: "/prepare", icon: "cards" },
 ];
 
 /** Secondary navigation (PRD UX-001): collections, settings, devices. */
 export const SECONDARY_NAV: readonly NavItem[] = [
-  { label: "Collections", path: "/prepare" },
-  { label: "Settings", path: "/settings" },
-  { label: "Manage Devices", path: "/settings/devices" },
+  { label: "Collections", path: "/prepare", icon: "collections" },
+  { label: "Settings", path: "/settings", icon: "settings" },
+  { label: "Manage Devices", path: "/settings/devices", icon: "devices" },
 ];
 
 /**
@@ -317,8 +320,8 @@ export const SECONDARY_NAV: readonly NavItem[] = [
  */
 export const MENU_NAV: readonly NavItem[] = [
   ...SECONDARY_NAV,
-  { label: "What Warmly is and is not", path: "/help" },
-  { label: "Privacy and its limits", path: "/privacy" },
+  { label: "What Warmly is and is not", path: "/help", icon: "heart" },
+  { label: "Privacy and its limits", path: "/privacy", icon: "lock" },
 ];
 
 /**

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseTokens } from "../../../src/ui/contrast";
+import { ICON_NAMES } from "../../../src/ui/icons/names";
 import css from "../../../src/styles.css?raw";
 import design from "../../../DESIGN.md?raw";
 
@@ -225,7 +226,10 @@ describe("DESIGN.md sections", () => {
       .filter((line) => /^\| (?:[1-9]|10) \|/.test(line));
 
     expect(rows).toHaveLength(10);
-    for (const issue of ["#156", "#157", "#158", "#159", "#160"]) {
+    for (const issue of ["#155", "#156"]) {
+      expect(section).toContain(`Built (${issue})`);
+    }
+    for (const issue of ["#157", "#158", "#159", "#160"]) {
       expect(section).toContain(`built in ${issue}`);
     }
   });
@@ -234,6 +238,19 @@ describe("DESIGN.md sections", () => {
     expect(body).not.toMatch(
       /no web fonts|There are no shadows|no illustration and no animation|There is no animation or transition|^None\. No gradients/im,
     );
+  });
+
+  it("describes the icon set as built, and where it is shown (#156)", () => {
+    const start = body.indexOf("### Icons");
+    expect(start).toBeGreaterThan(-1);
+    const section = body.slice(start, body.indexOf("\n## ", start));
+
+    for (const name of ICON_NAMES) {
+      expect(section).toContain(name);
+    }
+    expect(section).toMatch(/aria-hidden="true"/);
+    expect(section).toMatch(/forced colours/i);
+    expect(body).not.toMatch(/No icon set yet|icons of #156 will/);
   });
 
   it("documents a light theme only (UI-001)", () => {
