@@ -57,7 +57,7 @@ class Owner:
     # account comes from Creekmasons, and the verifier sets this from the
     # verified token alone: the feature ``u:warmly`` of a paid plan
     # (ADR-0018, ADR-0019), or access the Workshop's owner granted (ADR-0021).
-    has_plan: bool = True
+    may_use: bool = True
 
 
 class AccessTokenVerifier(Protocol):
