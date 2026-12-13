@@ -105,6 +105,15 @@ describe("Home's squares", () => {
 });
 
 describe("breakable", () => {
+  it("still finds its word in the labels Home shows", () => {
+    // If a label is reworded, the place to break must be named again.
+    expect(
+      PRIMARY_ACTIONS.filter(
+        (action) => breakable(action.label) !== action.label,
+      ).map((action) => action.label),
+    ).toEqual(["Prepare for a Conversation"]);
+  });
+
   it("lets Conversation break after Conver, and changes nothing else", () => {
     expect(breakable("Prepare for a Conversation")).toBe(
       `Prepare for a Conver${SOFT_HYPHEN}sation`,

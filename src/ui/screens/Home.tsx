@@ -15,6 +15,9 @@ const SOFT_HYPHEN = "\u00AD";
  * "Conversation" on one line. {@link SquareLabel} keeps the link's name the
  * plain label.
  *
+ * The word is named here, so if the label in `PRIMARY_ACTIONS` is reworded
+ * this does nothing and a test in `home-squares.test.tsx` fails.
+ *
  * @param label - The label as it is named.
  * @returns The label to show, with the place it may break.
  */
