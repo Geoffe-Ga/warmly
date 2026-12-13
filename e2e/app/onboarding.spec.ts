@@ -60,11 +60,17 @@ test.describe("onboarding (AC-01, AC-23, DEV-006)", () => {
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Warmly");
     const primary = page.getByRole("navigation", { name: "Primary" });
-    await expect(primary.getByRole("link")).toHaveText([
+    // By the name each link is known by: the long label is shown with a
+    // place to break, and named by its plain words.
+    const links = primary.getByRole("link");
+    await expect(links).toHaveCount(3);
+    for (const [index, name] of [
       "Journal",
       "Reflect",
       "Prepare for a Conversation",
-    ]);
+    ].entries()) {
+      await expect(links.nth(index)).toHaveAccessibleName(name);
+    }
     await expectNoViolations(page);
   });
 
