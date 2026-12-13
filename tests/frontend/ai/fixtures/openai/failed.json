@@ -1,0 +1,28 @@
+{
+  "id": "resp_synthetic",
+  "object": "response",
+  "created_at": 1790000000,
+  "status": "failed",
+  "error": {
+    "code": "server_error",
+    "message": "SYNTHETIC-PROVIDER-TEXT failed"
+  },
+  "incomplete_details": null,
+  "model": "gpt-6.2-sol",
+  "output": [
+    {
+      "id": "rs_synthetic",
+      "type": "reasoning",
+      "content": [],
+      "summary": []
+    },
+    {
+      "id": "msg_synthetic",
+      "type": "message",
+      "status": "completed",
+      "role": "assistant",
+      "content": []
+    }
+  ],
+  "store": false
+}

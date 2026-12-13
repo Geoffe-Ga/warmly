@@ -178,6 +178,21 @@ output tokens and reasoning tokens", and Anthropic's models page lists
 for a full answer, on either provider, is not known until a real request
 is made. It is the first thing to measure with a test key.
 
+## What the OpenAI adapter relies on
+
+Read again on 2026-12-13, for the adapter (`src/ai/providers/openai.ts`,
+issue #44). No setting in `src/ai/config.ts` changed. The adapter exists
+and is tested against made-up responses; it is connected to nothing, and
+no request has been made.
+
+| What the adapter does | Where it is documented | How sure |
+| --- | --- | --- |
+| Sends `model`, `instructions`, `input` (one string), `max_output_tokens`, `store: false` and `text.format` (`type: "json_schema"`, `name`, `schema`, `strict: true`). | [Migrate to Responses](https://developers.openai.com/api/docs/guides/migrate-to-responses), [Structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs) | Field names read on the pages. |
+| Sends no `reasoning` setting, so the model's default effort applies. | [Create a response](https://developers.openai.com/api/reference/resources/responses/methods/create) | The default was read as `medium`. Whether 4,000 output tokens is enough with it is check 2 below. |
+| Uses only types, `enum`, `required` on every field and `additionalProperties: false` in a schema. No length or count limits. | [Structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs) | The limits are left out so that the same schemas suit Anthropic, which refuses them. The app's own parsers enforce them. |
+| Reads the answer from the one `output_text` part of a `message` item in `output`, only when `status` is `completed` and no part is a `refusal`. | [Create a response](https://developers.openai.com/api/reference/resources/responses/methods/create) | The part and item names were read on the page. The list of `status` values was read from part of a very long page, not all of it. Any status but `completed` is refused, so a value missing from that list cannot become an answer. |
+| Names a failure by HTTP status alone: 401 and 403 the key, 429 a limit (rate, spend or balance), 408 a timeout, anything else the provider. | [Error codes](https://developers.openai.com/api/docs/guides/error-codes) | The page gives no example of an error body. The adapter never reads one, so it does not depend on its shape. It therefore cannot tell a rate limit from a spend limit; the words shown cover both. |
+
 ## What has to be checked with real keys
 
 In order, each with a key that has a small hard spend limit:

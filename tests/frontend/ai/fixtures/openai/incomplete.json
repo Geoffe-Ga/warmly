@@ -1,0 +1,34 @@
+{
+  "id": "resp_synthetic",
+  "object": "response",
+  "created_at": 1790000000,
+  "status": "incomplete",
+  "error": null,
+  "incomplete_details": {
+    "reason": "max_output_tokens"
+  },
+  "model": "gpt-6.2-sol",
+  "output": [
+    {
+      "id": "rs_synthetic",
+      "type": "reasoning",
+      "content": [],
+      "summary": []
+    },
+    {
+      "id": "msg_synthetic",
+      "type": "message",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "annotations": [],
+          "logprobs": [],
+          "text": "{\"markdown\": \"You wrote about a calm walk [c1] and about wanting to listen more [c2].\", \"citations\": [{\"claimId\": \"c1\", \"evidence\": [{\"alias\": \"E1\", \"key\": \"good\", \"quote\": \"a calm walk by the river\"}]}, {\"claimId\": \"c2\", \"evidence\": [{\"alias\": \"E2\", \"key\": \"improve\", \"quote\": \"listen before I answer\"}]}]}"
+        }
+      ]
+    }
+  ],
+  "store": false
+}

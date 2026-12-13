@@ -100,17 +100,46 @@ describe("the AI layer's boundaries (D-17, SEC-009)", () => {
     );
   });
 
-  it("nothing in the AI layer reaches the network or the Warmly API", () => {
+  it("only a provider adapter reaches the network, and nothing reaches the Warmly API", () => {
     const ai = Object.entries(SOURCES).filter(([path]) =>
       path.includes("/src/ai/"),
     );
 
     expect(ai.length).toBeGreaterThanOrEqual(4);
     for (const [path, source] of ai) {
-      expect(source, path).not.toMatch(
-        /\bfetch\(|XMLHttpRequest|WebSocket|api\/client/,
-      );
+      // Invariant 1: there is never a Warmly server between the person
+      // and their provider.
+      expect(source, path).not.toMatch(/XMLHttpRequest|WebSocket|api\/client/);
+      if (!path.includes("/src/ai/providers/")) {
+        expect(source, path).not.toMatch(/\bfetch\(/);
+      }
     }
+  });
+
+  it("an adapter sends to its provider's one endpoint, through one function", () => {
+    const adapters = Object.entries(SOURCES).filter(([path]) =>
+      path.includes("/src/ai/providers/"),
+    );
+    const fetching = adapters
+      .filter(([, source]) => /\bfetch\(/.test(source))
+      .map(([path]) => path.replace("../../../", ""));
+
+    // One place calls `fetch`, with the endpoint it is handed.
+    expect(fetching).toEqual(["src/ai/providers/request.ts"]);
+    expect(SOURCES["../../../src/ai/providers/request.ts"]).toContain(
+      "fetch(outgoing.endpoint, {",
+    );
+    for (const [path, source] of adapters) {
+      // No address is written in an adapter: each comes from `PROVIDERS`.
+      expect(source, path).not.toMatch(/https?:\/\//);
+      expect(source, path).not.toMatch(/localStorage|sessionStorage|indexedDB/);
+    }
+  });
+
+  // ADR-0007 is not accepted: an adapter exists and is tested, but no
+  // build may be able to call a real provider yet.
+  it("no adapter is connected while ADR-0007 is not accepted", () => {
+    expect(importers(/\/ai\/providers\/|^\.\/providers\//)).toEqual([]);
   });
 
   it("nothing calls the gateway on a timer or from storage or sync code", () => {
