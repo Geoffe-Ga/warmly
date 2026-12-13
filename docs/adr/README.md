@@ -27,6 +27,7 @@ else was considered, and why. Write one before the code that depends on it.
 | [0020](0020-host-warmly-on-railway.md) | Host Warmly on Railway: Postgres, the API from a Dockerfile and the PWA as a static Website, on two origins with CORS for exactly one | Accepted |
 | [0021](0021-access-the-owner-grants.md) | Access the Workshop's owner grants without payment: a list in the account's Clerk public metadata, carried by a custom claim, counts like the plan's feature | Accepted |
 | [0022](0022-evening-theme-follows-the-device.md) | An evening theme that follows the device's light or dark setting: one block of token values, no switch and nothing stored; amends PRD UI-001 | Accepted |
+| [0023](0023-the-provider-key-as-a-record.md) | The person's provider key is one private record (type 7): the saved key is the choice of provider, it is only ever shown by a label, and no production build offers the form until ADR-0007 is accepted | Accepted |
 
 ## How to add one
 

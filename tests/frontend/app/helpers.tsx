@@ -12,6 +12,7 @@ import { createEventBus } from "../../../src/domain/events";
 import { browserPersistence } from "../../../src/storage/persistence";
 import type { JournalEntry } from "../../../src/domain/journal/types";
 import { MemoryRecordStore } from "../../../src/storage/record-store";
+import { ProviderCredentials } from "../../../src/ai/credentials";
 import { createGateway } from "../../../src/ai/gateway";
 import { createPlanSignal } from "../../../src/api/plan-signal";
 import { createUpdates } from "../../../src/app/updates";
@@ -103,6 +104,7 @@ export function testServices(state: SessionState = "signed_out"): TestServices {
     persistence: browserPersistence(undefined),
     updates: createUpdates(),
     ai: createGateway(),
+    credentials: new ProviderCredentials(records),
     cards: new RecordCardsStore(records),
     reflect: new RecordReflectSessions(records),
     passage: new CitedPassage(),

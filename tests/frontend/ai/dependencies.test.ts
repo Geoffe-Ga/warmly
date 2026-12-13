@@ -79,6 +79,27 @@ describe("the AI layer's boundaries (D-17, SEC-009)", () => {
     expect(rules).toContain("REFLECT_SESSION_RULE");
   });
 
+  // ADR-0023: a saved provider key is read in one module. The stores hold
+  // every kind, and the conflict code shows a key by its label only.
+  it("only the credentials module and the stores name the provider key's kind", () => {
+    const naming = Object.entries(SOURCES)
+      .filter(([, source]) => source.includes('"provider-credential"'))
+      .map(([path]) => path.replace("../../../", ""))
+      .sort();
+
+    expect(naming).toEqual([
+      "src/ai/credentials.ts",
+      "src/storage/encrypted-record-store.ts",
+      "src/storage/record-store.ts",
+      "src/sync/card-conflicts.ts",
+      "src/ui/screens/sync/CardConflicts.tsx",
+    ]);
+    // The screen that shows a key changed in two places shows its label.
+    expect(SOURCES["../../../src/ui/screens/sync/CardConflicts.tsx"]).toContain(
+      "credentialWords(describeCredential(",
+    );
+  });
+
   it("nothing in the AI layer reaches the network or the Warmly API", () => {
     const ai = Object.entries(SOURCES).filter(([path]) =>
       path.includes("/src/ai/"),

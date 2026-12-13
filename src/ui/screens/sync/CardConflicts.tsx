@@ -13,6 +13,11 @@ import {
   type ReflectSession,
 } from "../../../domain/reflect/types";
 import {
+  credentialWords,
+  describeCredential,
+  type ProviderCredential,
+} from "../../../domain/settings/credential";
+import {
   ConflictChangedError,
   RecordDeletedError,
 } from "../../../storage/record-store";
@@ -130,6 +135,23 @@ function AfterVersion(props: {
   );
 }
 
+/**
+ * One version of a saved provider key: whose it is and how it ends, never
+ * the key.
+ */
+function CredentialVersion(props: {
+  readonly heading: string;
+  readonly credential: ProviderCredential;
+}): JSX.Element {
+  return (
+    <Card heading={props.heading}>
+      <p class="card-reading">
+        {credentialWords(describeCredential(props.credential))}
+      </p>
+    </Card>
+  );
+}
+
 function Version(props: {
   readonly heading: string;
   readonly conflict: CardsConflict;
@@ -146,6 +168,12 @@ function Version(props: {
     const after = conflict[which];
     return after === undefined ? null : (
       <AfterVersion heading={props.heading} after={after} />
+    );
+  }
+  if (conflict.record === "provider-credential") {
+    const credential = conflict[which];
+    return credential === undefined ? null : (
+      <CredentialVersion heading={props.heading} credential={credential} />
     );
   }
   if (conflict.record === "card-collection") {
@@ -166,6 +194,7 @@ const NAMES = {
   "conversation-card": "card",
   "reflect-session": "reflection",
   "post-conversation": "piece of writing",
+  "provider-credential": "provider key",
 } as const;
 
 /** What is said when both versions exist. */
@@ -177,6 +206,8 @@ const EDITED = {
     "This reflection was added to, or finished, here and on another device. The version you do not keep is removed, with any questions and answers only it has.",
   "post-conversation":
     "What you wrote after a conversation was changed here and on another device. Read both before you choose: the version you do not keep is removed.",
+  "provider-credential":
+    "Your AI provider key was replaced here and on another device. Choose which key to keep: the other is removed from every device.",
 } as const;
 
 /** What is said when the other device deleted it. */
@@ -188,6 +219,8 @@ const DELETED_ELSEWHERE = {
     "This reflection was deleted on another device after you added to it here. A deleted reflection does not come back. You can keep yours as a new reflection, with all of its questions and answers, or let it go.",
   "post-conversation":
     "What you wrote after a conversation was deleted on another device after you changed it here. Something deleted does not come back. You can keep your words as a new piece of writing, or let them go.",
+  "provider-credential":
+    "Your AI provider key was deleted on another device after you replaced it here. You can save the key you have here again, or let it go.",
 } as const;
 
 /** What each kind of difference is, in a sentence. */

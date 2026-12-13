@@ -14,6 +14,7 @@ import {
   type UnfinishedEdit,
 } from "../domain/journal/unfinished";
 import { isPostConversationReflection } from "../domain/post-conversation/types";
+import { isProviderCredential } from "../domain/settings/credential";
 import { isReflectSession } from "../domain/reflect/types";
 import {
   DecryptError,
@@ -91,6 +92,11 @@ const FORMATS: { readonly [K in RecordKind]: KindFormat<K> } = {
     type: 5,
     schemaVersion: 1,
     isValid: isPostConversationReflection,
+  },
+  "provider-credential": {
+    type: 7,
+    schemaVersion: 1,
+    isValid: isProviderCredential,
   },
 };
 
@@ -237,6 +243,7 @@ async function openStore(
       "conversation-card": new Map(),
       "reflect-session": new Map(),
       "post-conversation": new Map(),
+      "provider-credential": new Map(),
     },
     unreadable: {
       "journal-entry": new Set(),
@@ -244,6 +251,7 @@ async function openStore(
       "conversation-card": new Set(),
       "reflect-session": new Set(),
       "post-conversation": new Set(),
+      "provider-credential": new Set(),
     },
     superseded: false,
   };

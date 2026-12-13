@@ -4,6 +4,7 @@
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
 
+import { ProviderCredentials } from "../ai/credentials";
 import { createGateway, type AiGateway } from "../ai/gateway";
 import { ApiClient } from "../api/client";
 import {
@@ -111,6 +112,8 @@ export interface Services {
   readonly sync: SyncControl;
   /** The only way to reach an AI provider (D-17). */
   readonly ai: AiGateway;
+  /** The person's saved provider key, as labels (ADR-0023). */
+  readonly credentials: ProviderCredentials;
   /** Reflect sessions, read from the private records. */
   readonly reflect: ReflectSessions;
   /** The cited passage being carried to the entry screen, in memory. */
@@ -480,6 +483,7 @@ export function createServices(): Services {
     sync,
     updates: appUpdates,
     ai: createGateway(),
+    credentials: new ProviderCredentials(records),
     cards: new RecordCardsStore(records),
     reflect: new RecordReflectSessions(records),
     passage: new CitedPassage(),

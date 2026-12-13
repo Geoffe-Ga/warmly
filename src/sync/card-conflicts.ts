@@ -15,6 +15,7 @@ import { keptCardsCollection } from "../domain/cards/collections";
 import type { CardCollection, ConversationCard } from "../domain/cards/types";
 import type { PostConversationReflection } from "../domain/post-conversation/types";
 import type { ReflectSession } from "../domain/reflect/types";
+import type { ProviderCredential } from "../domain/settings/credential";
 import type {
   Keep,
   RecordConflict,
@@ -60,13 +61,24 @@ export interface AfterConflict extends Base {
   readonly theirs?: PostConversationReflection;
 }
 
+/** A saved provider key with two versions. */
+export interface CredentialConflict extends Base {
+  readonly record: "provider-credential";
+  readonly mine?: ProviderCredential;
+  readonly theirs?: ProviderCredential;
+}
+
 /**
- * A collection, a card, a Reflect session or something written after a
- * conversation, waiting for the person to choose a version. (The name is
- * from when this covered cards only.)
+ * A collection, a card, a Reflect session, something written after a
+ * conversation or a saved provider key, waiting for the person to choose a
+ * version. (The name is from when this covered cards only.)
  */
 export type CardsConflict =
-  CollectionConflict | CardConflict | SessionConflict | AfterConflict;
+  | CollectionConflict
+  | CardConflict
+  | SessionConflict
+  | AfterConflict
+  | CredentialConflict;
 
 function kindOf(found: RecordConflict<unknown>): ConflictKind {
   if (found.mine !== undefined && found.theirs !== undefined) {
@@ -97,22 +109,24 @@ function describe<R extends CardsConflict["record"], T>(
  *
  * @param records - The record store.
  * @returns Collections first, then cards, then Reflect sessions, then
- *   what was written after conversations.
+ *   what was written after conversations, then saved provider keys.
  */
 export async function listCardConflicts(
   records: RecordStore,
 ): Promise<CardsConflict[]> {
-  const [collections, cards, sessions, after] = await Promise.all([
+  const [collections, cards, sessions, after, credentials] = await Promise.all([
     records.conflicts("card-collection"),
     records.conflicts("conversation-card"),
     records.conflicts("reflect-session"),
     records.conflicts("post-conversation"),
+    records.conflicts("provider-credential"),
   ]);
   return [
     ...collections.map((found) => describe("card-collection", found)),
     ...cards.map((found) => describe("conversation-card", found)),
     ...sessions.map((found) => describe("reflect-session", found)),
     ...after.map((found) => describe("post-conversation", found)),
+    ...credentials.map((found) => describe("provider-credential", found)),
   ];
 }
 
@@ -207,6 +221,13 @@ export async function keepAsNew(
   } else if (conflict.record === "post-conversation") {
     // The same words, written on the same day, under a new ID.
     await records.put("post-conversation", {
+      ...conflict.mine,
+      id,
+      updatedAt: at,
+    });
+  } else if (conflict.record === "provider-credential") {
+    // The same key, saved again under a new ID.
+    await records.put("provider-credential", {
       ...conflict.mine,
       id,
       updatedAt: at,
