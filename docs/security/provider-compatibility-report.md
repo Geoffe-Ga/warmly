@@ -193,6 +193,38 @@ no request has been made.
 | Reads the answer from the one `output_text` part of a `message` item in `output`, only when `status` is `completed` and no part is a `refusal`. | [Create a response](https://developers.openai.com/api/reference/resources/responses/methods/create) | The part and item names were read on the page. The list of `status` values was read from part of a very long page, not all of it. Any status but `completed` is refused, so a value missing from that list cannot become an answer. |
 | Names a failure by HTTP status alone: 401 and 403 the key, 429 a limit (rate, spend or balance), 408 a timeout, anything else the provider. | [Error codes](https://developers.openai.com/api/docs/guides/error-codes) | The page gives no example of an error body. The adapter never reads one, so it does not depend on its shape. It therefore cannot tell a rate limit from a spend limit; the words shown cover both. |
 
+## What the Anthropic adapter relies on
+
+Written on 2026-12-13, for the adapter (`src/ai/providers/anthropic.ts`,
+issue #45). No setting in `src/ai/config.ts` changed. The request and
+response shapes below were taken from Anthropic's API reference as the
+agent writing this had it on that date; `platform.claude.com` was not
+opened again from here. The adapter exists and is tested against made-up
+responses; it is connected to nothing, and no request has been made.
+
+| What the adapter does | How sure |
+| --- | --- |
+| Sends `model`, `max_tokens`, `system` (the instructions), one `user` message (the material) and `output_config.format` (`type: "json_schema"`, `schema`), with the headers `x-api-key`, `anthropic-version` and the browser switch. No `temperature`, `top_p`, `top_k` or `thinking`. | Field and header names are in the reference. |
+| Uses the same schemas as for OpenAI: types, `enum`, `required` and `additionalProperties: false` only. | Chosen to stay inside what this report found Anthropic accepts. Not sent to the API. |
+| Reads the answer from the one `text` block of `content`, only when `stop_reason` is `end_turn`. A `refusal` or `max_tokens` response is not used at all. `thinking` blocks are not read. | Block and stop-reason names are in the reference. |
+| Names a failure from the status: 401 and 403 the key, 402 and 429 a limit, 413 too large, 408 a timeout, anything else (529 among them) the provider. | Statuses are in the reference. |
+| Treats a `400` whose message starts `You have reached your specified API usage limits` as a limit. This is the only time an error body is read; the text is compared and dropped. | The opening is quoted in this report from the rate-limits page. No real response has been seen. |
+
+**Not done, and needed before Anthropic is connected.** ADR-0007 says the
+app tells a person whose organization has zero data retention that it
+cannot be used from a browser. The adapter does not: such a person gets a
+`401`, which is shown as "did not accept your API key". Saying the right
+thing needs a failure of its own in `src/ai/errors.ts`, with its words,
+and a real response to confirm what the browser is given. It is check 4
+below.
+
+**Two things both adapters do that can mislead.** A redirect from a
+provider is refused, so the key is never sent to a second address; it is
+shown as "could not be reached". A `403` is shown as "did not accept your
+API key", though a provider can also answer `403` for a region it does
+not serve. Telling the two apart means reading the error body, which the
+adapters do not do.
+
 ## What has to be checked with real keys
 
 In order, each with a key that has a small hard spend limit:

@@ -28,6 +28,7 @@ import {
   isRecord,
   jsonOf,
   keyCheck,
+  parsedAnswer,
   sendOnce,
   type ReadKey,
 } from "./request";
@@ -105,15 +106,10 @@ export function answerIn(body: unknown): unknown {
     throw new MalformedResponseError("response.refusal");
   }
   const texts = parts.filter((part) => part["type"] === "output_text");
-  const text = texts[0]?.["text"];
-  if (texts.length !== 1 || typeof text !== "string") {
+  if (texts.length !== 1) {
     throw new MalformedResponseError("response.output.text");
   }
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    throw new MalformedResponseError("answer");
-  }
+  return parsedAnswer(texts[0]?.["text"], "response.output.text");
 }
 
 /** The OpenAI adapter. Only the gateway may hold one. */

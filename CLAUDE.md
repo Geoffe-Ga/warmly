@@ -457,14 +457,18 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   the person deletes one: never pick for them. No production build offers
   the form while `REAL_PROVIDERS_ACCEPTED` (`src/ai/config.ts`) is false,
   and only the owner accepting ADR-0007 makes it true.
-- A real provider's adapter lives in `src/ai/providers/` (OpenAI:
-  `openai.ts`) and is connected to nothing while ADR-0007 is not
+- A real provider's adapter lives in `src/ai/providers/` (`openai.ts`,
+  `anthropic.ts`) and is connected to nothing while ADR-0007 is not
   accepted: a test fails if any module imports one. An adapter sends one
   request through `sendOnce` (`request.ts`), the only code that calls
   `fetch` for a provider, to the endpoint in `PROVIDERS` and nowhere
-  else; it writes no address of its own. It never tries again, never
-  reads a provider's error body (a failure is named from the status
-  alone, `failureFor`), and returns only a finished answer that is not a
+  else; it writes no address of its own. It never tries again, and
+  never keeps or shows a provider's error text: a failure is named from
+  the status (`failureFor`). The one exception is Anthropic's `400`,
+  whose message is compared with one fixed opening
+  (`USAGE_LIMIT_OPENING`) and dropped, because a spend limit and a wrong
+  request share that status. Never read an error body for anything else.
+  An adapter returns only a finished answer that is not a
   refusal (`answerIn`): never half of one. The key is asked for when a
   request is sent, goes in the header the provider documents and nowhere
   else, and is not kept. Every adapter passes

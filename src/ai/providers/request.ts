@@ -9,6 +9,7 @@
  * Nothing here reads, keeps or shows a provider's own error text: a
  * failure is named by kind (`errors.ts`) and nothing else.
  */
+import { MalformedResponseError } from "../contracts";
 import { AiError } from "../errors";
 import { alternativesTexts } from "../prompts/alternatives";
 import { cardsTexts } from "../prompts/cards";
@@ -210,4 +211,24 @@ export async function discard(response: Response): Promise<void> {
  */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Parse the text a provider gave as its answer.
+ *
+ * @param text - What the provider's response holds where the answer's
+ *   text should be.
+ * @param path - Where that is in the response, for the error.
+ * @returns The answer, parsed and unchecked.
+ * @throws `MalformedResponseError` if it is not text, or not JSON.
+ */
+export function parsedAnswer(text: unknown, path: string): unknown {
+  if (typeof text !== "string") {
+    throw new MalformedResponseError(path);
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new MalformedResponseError("answer");
+  }
 }
