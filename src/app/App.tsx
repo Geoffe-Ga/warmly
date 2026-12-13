@@ -320,8 +320,12 @@ export const PLAN_REQUIRED =
  * because its plan leaves Warmly out (ADR-0018). Fixed words: no plan name
  * and no price. The region is always in the page, empty otherwise, so a
  * screen reader hears it when it appears.
+ *
+ * It is about a device that syncs, so it is not said to someone who is
+ * signed out: the screen that refused them says it, once. Nor is it said
+ * on the page it links to, whose heading says the same.
  */
-function PlanNotice(): JSX.Element {
+function PlanNotice(props: { readonly show: boolean }): JSX.Element {
   const { plan } = useServices();
   const [required, setRequired] = useState(() => plan.required());
   useEffect(() => {
@@ -334,7 +338,7 @@ function PlanNotice(): JSX.Element {
   return (
     <div class="plan-notice">
       <p role="status">
-        {required && (
+        {required && props.show && (
           <>
             {PLAN_REQUIRED}{" "}
             <Link href={pathFor("workshop-plan")}>What this means</Link>
@@ -446,7 +450,9 @@ export function App(props: AppProps): JSX.Element {
           <OfflineNotice state={state} />
           <UpdateNotice />
           <RemovedNotice state={state} />
-          <PlanNotice />
+          <PlanNotice
+            show={state !== "signed_out" && path !== pathFor("workshop-plan")}
+          />
           <main>
             {view === undefined ? (
               <PageLayout title="Opening Warmly" />

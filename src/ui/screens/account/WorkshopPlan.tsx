@@ -9,7 +9,8 @@ import { PageLayout } from "../../components/PageLayout";
 /**
  * What it means when a Creekmasons account's plan does not include Warmly
  * (ADR-0018). Fixed words only: no plan name and no price, which live on
- * the account app's pricing page. Nothing private is shown, so anyone may
+ * the account app's pricing page. The heading says it, once: the shell's
+ * line about the plan is left off this page. Nothing private is shown, so anyone may
  * see it in any state.
  *
  * @returns The screen.
@@ -17,14 +18,12 @@ import { PageLayout } from "../../components/PageLayout";
 export function WorkshopPlan(): JSX.Element {
   const { creekmasons } = useServices();
   return (
-    <PageLayout
-      title="Your plan doesn't include Warmly"
-      lead="Your Creekmasons account can sign in, but its plan doesn't include Warmly, so your journal isn't syncing."
-    >
+    <PageLayout title="Your plan doesn't include Warmly">
       <Card heading="Nothing is lost">
         <p>
-          Everything you've written is still saved on this device, encrypted,
-          and you can keep writing. It will sync once your plan includes Warmly.
+          Your journal isn't syncing, but everything you've written is still
+          saved on this device, encrypted, and you can keep writing. It will
+          sync once your plan includes Warmly.
         </p>
         <p>
           You can still see and remove the devices on your account in{" "}

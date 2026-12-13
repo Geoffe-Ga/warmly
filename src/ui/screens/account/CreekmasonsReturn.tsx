@@ -4,6 +4,7 @@ import { useContext, useEffect, useState } from "preact/hooks";
 import { Link, NavigationContext } from "../../../app/navigation";
 import { pathFor } from "../../../app/routes";
 import { useServices } from "../../../app/services";
+import { ApiError } from "../../../api/client";
 import { Button } from "../../components/Button";
 import { PageLayout } from "../../components/PageLayout";
 import { StatusBanner } from "../../components/StatusBanner";
@@ -14,7 +15,20 @@ type Progress =
   | { readonly kind: "working" }
   | { readonly kind: "nothing" }
   | { readonly kind: "refused" }
+  | { readonly kind: "plan" }
   | { readonly kind: "error"; readonly message: string };
+
+/**
+ * Said here when the account's plan leaves Warmly out. The shell's own line
+ * about it is for a signed-in device, so this is the one place it is said.
+ */
+export const PLAN_LEAVES_WARMLY_OUT =
+  "Your Creekmasons plan doesn't include Warmly.";
+
+/** Whether the server refused because of the account's plan (ADR-0018). */
+function isPlanRefusal(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "plan_required";
+}
 
 /**
  * Where the Creekmasons account app sends the person back to (ADR-0018,
@@ -54,7 +68,11 @@ export function CreekmasonsReturn(): JSX.Element {
         navigate(destination);
       } catch (error) {
         if (current) {
-          setProgress({ kind: "error", message: describeError(error) });
+          setProgress(
+            isPlanRefusal(error)
+              ? { kind: "plan" }
+              : { kind: "error", message: describeError(error) },
+          );
         }
       }
     })();
@@ -77,16 +95,24 @@ export function CreekmasonsReturn(): JSX.Element {
   }
 
   return (
-    <PageLayout
-      title="Sign in with Creekmasons"
-      lead="Finishing signing in with your Creekmasons account."
-    >
+    <PageLayout title="Sign in with Creekmasons">
       {progress.kind === "working" && <p role="status">Signing you in…</p>}
       {progress.kind === "nothing" && (
         <p>
           There's no sign-in to finish here.{" "}
           <Link href={pathFor("sign-in")}>Sign in</Link>
         </p>
+      )}
+      {progress.kind === "plan" && (
+        <>
+          <StatusBanner tone="error" label="Not signed in">
+            {PLAN_LEAVES_WARMLY_OUT}{" "}
+            <Link href={pathFor("workshop-plan")}>What this means</Link>
+          </StatusBanner>
+          <p>
+            <Link href={pathFor("sign-in")}>Back to sign in</Link>
+          </p>
+        </>
       )}
       {(progress.kind === "refused" || progress.kind === "error") && (
         <>
