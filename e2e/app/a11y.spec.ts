@@ -204,6 +204,7 @@ const PLAN: readonly Swept[] = [
   sweeping("help", "error", "a browser that cannot add a device"),
   sweeping("home", "menu", "the menu, open"),
   sweeping("settings", "menu", "the menu, open, on its own page"),
+  sweeping("settings", "content", "a section link followed"),
   sweeping("home", "offline", "unlocked, no connection"),
   sweeping("locked", "offline", "locked, no connection"),
   sweeping("journal", "content", "an entry and a note"),
@@ -340,6 +341,21 @@ test.describe("the sweep (UI-001 to UI-008, AC-23)", () => {
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await sweep(page, route.id, "empty", "unlocked, nothing written");
     }
+  });
+
+  test("Settings after one of its section links is followed", async ({
+    page,
+  }) => {
+    await onboard(page);
+    await openInApp(page, "/settings");
+    await page
+      .getByRole("navigation", { name: "On this page" })
+      .getByRole("link", { name: "Storage on this device" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Storage on this device" }),
+    ).toBeFocused();
+    await sweep(page, "settings", "content", "a section link followed");
   });
 
   test("the menu, open", async ({ page }) => {

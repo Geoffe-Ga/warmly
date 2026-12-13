@@ -9,6 +9,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "preact/hooks";
 
@@ -400,6 +401,9 @@ export function App(props: AppProps): JSX.Element {
   const [path, setPath] = useState(currentPath);
   // Counts in-app navigations. Zero means first render: focus is left alone.
   const [navigations, setNavigations] = useState(0);
+  // The path on screen, for the history listener below.
+  const shown = useRef(path);
+  shown.current = path;
 
   const navigate = useCallback((target: string): void => {
     const next = normalisePath(target);
@@ -412,6 +416,12 @@ export function App(props: AppProps): JSX.Element {
 
   useEffect(() => {
     const onPopState = (): void => {
+      // Back or Forward between sections of one page (`SectionLinks`)
+      // changes the fragment and not the path: the screen is the same, so
+      // it is not an arrival and focus is not taken to the page heading.
+      if (currentPath() === shown.current) {
+        return;
+      }
       setPath(currentPath());
       setNavigations((count) => count + 1);
     };

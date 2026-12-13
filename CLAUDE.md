@@ -382,6 +382,13 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   Sign out. Anything new about the account or the app goes in the menu,
   not in the bar. Nothing private, and no count but the sync status's
   own, goes in either.
+- A link to a section of the page it is on is a `SectionLinks` link
+  (`src/ui/components/SectionLinks.tsx`), the only code that writes a
+  `#fragment` into the address. A fragment is a fixed name from the
+  source (`sectionHref` refuses anything else): never build one from
+  what the person wrote or from a record ID. `Link` takes whole paths
+  only, routes are matched on the path alone, and the shell does not
+  treat a change of fragment as an arrival.
 - The offline notice in the app shell (`OfflineNotice`, `src/app/App.tsx`)
   is fixed text only. Never put private text, counts or sync details that
   could reveal content in it.

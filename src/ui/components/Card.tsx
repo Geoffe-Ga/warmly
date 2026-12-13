@@ -5,6 +5,11 @@ export interface CardProps {
   readonly children: ComponentChildren;
   /** Optional heading; when present the card is a labelled region. */
   readonly heading?: string;
+  /**
+   * An `id` for the heading, when a link on the same page goes to it
+   * (see `SectionLinks`). The heading can then take focus.
+   */
+  readonly headingId?: string;
 }
 
 /**
@@ -16,7 +21,14 @@ export interface CardProps {
 export function Card(props: CardProps): JSX.Element {
   return (
     <section class="card">
-      {props.heading !== undefined && <h2>{props.heading}</h2>}
+      {props.heading !== undefined &&
+        (props.headingId === undefined ? (
+          <h2>{props.heading}</h2>
+        ) : (
+          <h2 id={props.headingId} tabIndex={-1}>
+            {props.heading}
+          </h2>
+        ))}
       {props.children}
     </section>
   );

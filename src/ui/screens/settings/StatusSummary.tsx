@@ -49,9 +49,13 @@ export const DELETING_STATUS =
  * person wrote, and none claims more than the app does. The screen is
  * private, so none of it is shown while the app is locked.
  *
+ * @param props - `headingId`: an `id` for the card's heading, when a link
+ *   on the same page goes to it.
  * @returns The card.
  */
-export function StatusSummary(): JSX.Element {
+export function StatusSummary(props: {
+  readonly headingId?: string;
+}): JSX.Element {
   const { ai, sync } = useServices();
   const online = useOnline();
   const [syncState, setSyncState] = useState(() => sync.state());
@@ -93,7 +97,12 @@ export function StatusSummary(): JSX.Element {
 
   return (
     <section aria-label="Privacy and status">
-      <Card heading="Privacy and status">
+      <Card
+        heading="Privacy and status"
+        {...(props.headingId === undefined
+          ? {}
+          : { headingId: props.headingId })}
+      >
         <dl class="status-list">
           {STATUS_ITEMS.map((label) => (
             <div key={label}>

@@ -1,5 +1,5 @@
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { Link } from "../../app/navigation";
 import { pathFor } from "../../app/routes";
@@ -7,6 +7,7 @@ import { useServices } from "../../app/services";
 import type { Persistence } from "../../storage/persistence";
 import { Card } from "../components/Card";
 import { PageLayout } from "../components/PageLayout";
+import { SectionLinks, type Section } from "../components/SectionLinks";
 import { StatusBanner } from "../components/StatusBanner";
 import { AiProviderCard } from "./settings/AiProvider";
 import { StatusSummary } from "./settings/StatusSummary";
@@ -26,9 +27,26 @@ export const STORAGE_KEPT: Record<Persistence, string> = {
 };
 
 /**
+ * The sections of Settings a link at the top of the page goes to. Each
+ * `id` is in the address after its link is followed, so each is a fixed
+ * name and never anything the person wrote.
+ */
+export const SETTINGS_SECTIONS = {
+  status: { id: "privacy-and-status", label: "Privacy and status" },
+  recovery: { id: "recovery-key", label: "Recovery key" },
+  fingerprint: {
+    id: "account-key-fingerprint",
+    label: "Account key fingerprint",
+  },
+  ai: { id: "ai-provider", label: "AI provider" },
+  storage: { id: "storage-on-this-device", label: "Storage on this device" },
+} as const satisfies Record<string, Section>;
+
+/**
  * Account settings. For now it covers the recovery key, the account key's
  * fingerprint and whether the browser will keep this device's data; the
- * remaining settings arrive with their own issues.
+ * remaining settings arrive with their own issues. It opens with links to
+ * its own sections; a section that is not shown yet has no link.
  *
  * @returns The settings screen.
  */
@@ -66,13 +84,25 @@ export function Settings(): JSX.Element {
     };
   }, [vault]);
 
+  const sections = useMemo(
+    () => [
+      SETTINGS_SECTIONS.status,
+      SETTINGS_SECTIONS.recovery,
+      ...(fingerprint === undefined ? [] : [SETTINGS_SECTIONS.fingerprint]),
+      SETTINGS_SECTIONS.ai,
+      ...(kept === undefined ? [] : [SETTINGS_SECTIONS.storage]),
+    ],
+    [fingerprint, kept],
+  );
+
   return (
     <PageLayout title="Settings" lead="Your account and your recovery key.">
-      <StatusSummary />
+      <SectionLinks sections={sections} />
+      <StatusSummary headingId={SETTINGS_SECTIONS.status.id} />
       <p>
         <Link href={pathFor("privacy")}>Privacy and its limits</Link>
       </p>
-      <Card heading="Recovery key">
+      <Card heading="Recovery key" headingId={SETTINGS_SECTIONS.recovery.id}>
         <p>
           Your recovery key opens your journal on a new device. If you think
           someone else has seen it, replace it. You'll need the current key to
@@ -87,7 +117,10 @@ export function Settings(): JSX.Element {
         </p>
       </Card>
       {fingerprint !== undefined && (
-        <Card heading="Account key fingerprint">
+        <Card
+          heading="Account key fingerprint"
+          headingId={SETTINGS_SECTIONS.fingerprint.id}
+        >
           <p class="recovery-key" data-testid="key-fingerprint">
             {fingerprint}
           </p>
@@ -98,9 +131,12 @@ export function Settings(): JSX.Element {
           </p>
         </Card>
       )}
-      <AiProviderCard />
+      <AiProviderCard headingId={SETTINGS_SECTIONS.ai.id} />
       {kept !== undefined && (
-        <Card heading="Storage on this device">
+        <Card
+          heading="Storage on this device"
+          headingId={SETTINGS_SECTIONS.storage.id}
+        >
           <p data-testid="storage-persistence">{STORAGE_KEPT[kept]}</p>
           <p>
             What you write is encrypted before it is saved here. Clearing this
