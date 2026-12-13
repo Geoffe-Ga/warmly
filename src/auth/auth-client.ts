@@ -40,11 +40,15 @@ export interface AuthClient {
   /** The signed-in session, or `undefined` when signed out. */
   currentSession(): Promise<AuthSession | undefined>;
   /**
-   * Prove again that the person at this device knows the account password,
-   * before something that cannot be undone. The session continues, with a
-   * record that the password was just entered.
+   * Prove again that the person at this device is the account's owner,
+   * before something that cannot be undone. With Creekmasons this is a
+   * fresh check of the first factor, the account's password; the session
+   * continues, and its next token says when that check was made (the `fva`
+   * claim), which is what the API judges.
    *
-   * @throws AuthError `invalid_credentials` if the password is wrong.
+   * @throws AuthError `invalid_credentials` if the check does not pass: the
+   *   password is wrong, or there is no session to check it against.
+   *   `rate_limited` or `offline` if it could not be made.
    */
   reauthenticate(password: string): Promise<void>;
   /**

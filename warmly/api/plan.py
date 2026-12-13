@@ -44,5 +44,5 @@ async def require_plan(owner: CurrentOwner) -> None:
         ProblemError: 403 ``billing.plan_required`` if the account has
             neither.
     """
-    if not owner.has_plan:
+    if not owner.may_use:
         raise ProblemError(HTTPStatus.FORBIDDEN, PLAN_REQUIRED_CODE)

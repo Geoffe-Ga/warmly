@@ -44,11 +44,18 @@ Creekmasons is the only way to sign in.
       The automated tests use a stand-in for Clerk, so they cannot show
       this. If Clerk needs another origin, add it to
       `config/security-headers.ts` narrowly, never as a wildcard.
-- [ ] **The live smoke test has passed** against the Production instance:
-      sign in, sync with the plan, `403 billing.plan_required` without it,
-      revoke a device after a recent sign-in, sign out. Until it has, the
-      claim names and values (`sts`, `fva`, `fea`) rest on Clerk's
-      documentation.
+- [ ] **A person has signed in on the deployed app** with a real
+      Creekmasons account, against the Production instance. No script does
+      this: `scripts/smoke.sh` signs in as nobody, and the automated tests
+      sign their own tokens, so this is the only check of the real token
+      path. By hand: sign in, and confirm the API accepts the token (the
+      sync status reaches "All changes saved"), which shows that its
+      issuer (`iss`), authorized party (`azp`) and the plan's feature
+      (`u:warmly` in `fea`) are accepted. Then: `403 billing.plan_required`
+      for an account without the plan or a grant, revoke a device straight
+      after entering the password (which shows `fva` is counted), and sign
+      out. Until it has been done, the claim names and values (`sts`,
+      `fva`, `fea`) rest on Clerk's documentation.
 
 ## Hosting on Railway (ADR-0020, `docs/runbooks/railway.md`)
 

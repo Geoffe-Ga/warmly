@@ -65,7 +65,7 @@ async def test_a_valid_token_names_the_derived_owner(
     owner = await verifier.verify(signer.token())
 
     assert owner.id == clerk_owner_id(ISSUER, SUBJECT)
-    assert owner.has_plan is True
+    assert owner.may_use
 
 
 async def test_another_user_is_another_owner(
@@ -123,7 +123,7 @@ async def test_the_plan_is_read_from_the_user_scoped_feature(
     """
     owner = await verifier.verify(signer.token(fea=fea))
 
-    assert owner.has_plan is expected
+    assert owner.may_use is expected
 
 
 @pytest.mark.parametrize(
@@ -171,7 +171,7 @@ async def test_access_the_owner_granted_counts_as_the_plan(
     """
     owner = await verifier.verify(signer.token(fea="", workshop=workshop))
 
-    assert owner.has_plan is expected
+    assert owner.may_use is expected
 
 
 @pytest.mark.parametrize(
@@ -189,7 +189,7 @@ async def test_a_grant_never_takes_a_paid_plan_away(
     """An account that pays keeps its plan whatever ``workshop`` holds."""
     owner = await verifier.verify(signer.token(workshop=workshop))
 
-    assert owner.has_plan is True
+    assert owner.may_use
 
 
 @pytest.mark.parametrize(
@@ -262,7 +262,7 @@ async def test_a_full_owner_is_returned(
     assert owner == Owner(
         id=clerk_owner_id(ISSUER, SUBJECT),
         first_factor_at=issued_at,
-        has_plan=True,
+        may_use=True,
     )
 
 
@@ -290,7 +290,7 @@ async def test_a_second_authorized_party_is_accepted(signer: Signer) -> None:
         keys=StaticKeySource([signer.jwk()]),
     )
 
-    assert (await verifier.verify(signer.token())).has_plan
+    assert (await verifier.verify(signer.token())).may_use
 
 
 async def test_a_token_within_the_clock_leeway_is_still_accepted(
@@ -299,7 +299,7 @@ async def test_a_token_within_the_clock_leeway_is_still_accepted(
     """Clerk tokens live a minute; a few seconds of skew must not refuse them."""
     token = signer.token(exp=int(time.time()) - LEEWAY_SECONDS + 10)
 
-    assert (await verifier.verify(token)).has_plan
+    assert (await verifier.verify(token)).may_use
 
 
 NOW = int(time.time())
@@ -353,7 +353,7 @@ async def test_an_active_session_status_is_accepted(
     verifier: ClerkTokenVerifier, signer: Signer
 ) -> None:
     """``active`` is the one status besides none that is not refused."""
-    assert (await verifier.verify(signer.token(sts="active"))).has_plan
+    assert (await verifier.verify(signer.token(sts="active"))).may_use
 
 
 @pytest.mark.parametrize(

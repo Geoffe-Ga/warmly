@@ -55,7 +55,7 @@ _WORKSHOP_CLAIM = "workshop"
 _GRANTS = "grants"
 # A grant of every Workshop app. It can never be mistaken for one app: a
 # feature slug cannot hold ``*`` (``warmly.config``).
-EVERY_APP = "*"
+_EVERY_APP = "*"
 
 
 def clerk_owner_id(issuer: str, subject: str) -> UUID:
@@ -152,7 +152,7 @@ class ClerkTokenVerifier:
         self._issuer = issuer
         self._parties = frozenset(authorized_parties)
         self._plan_feature = _USER_SCOPE + required_feature
-        self._opening_grants = frozenset({required_feature, EVERY_APP})
+        self._opening_grants = frozenset({required_feature, _EVERY_APP})
         self._keys = keys
 
     def _check_session(self, claims: dict[str, object]) -> str:
@@ -230,5 +230,5 @@ class ClerkTokenVerifier:
             first_factor_at=(
                 _first_factor_at(claims, issued_at) if type(issued_at) is int else None
             ),
-            has_plan=self._may_use(claims),
+            may_use=self._may_use(claims),
         )
