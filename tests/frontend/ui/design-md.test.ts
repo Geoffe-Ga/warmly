@@ -226,10 +226,10 @@ describe("DESIGN.md sections", () => {
       .filter((line) => /^\| (?:[1-9]|10) \|/.test(line));
 
     expect(rows).toHaveLength(10);
-    for (const issue of ["#155", "#156", "#157", "#158"]) {
+    for (const issue of ["#155", "#156", "#157", "#158", "#159"]) {
       expect(section).toContain(`Built (${issue})`);
     }
-    for (const issue of ["#159", "#160"]) {
+    for (const issue of ["#160"]) {
       expect(section).toContain(`built in ${issue}`);
     }
   });

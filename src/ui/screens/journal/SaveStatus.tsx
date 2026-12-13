@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { useRef } from "preact/hooks";
 
+import { useAnnounceSaved } from "../../../app/saved-beat";
 import type { SaveState } from "../../../domain/journal/drafts";
 import { describeStorageError } from "../../storage-messages";
 
@@ -32,6 +33,7 @@ export function SaveStatus(props: {
   } else if (props.state === "idle") {
     settled.current = "";
   }
+  useAnnounceSaved(props.state === "saved");
   const busy = props.state === "waiting" || props.state === "saving";
   return (
     <div class="save-status">

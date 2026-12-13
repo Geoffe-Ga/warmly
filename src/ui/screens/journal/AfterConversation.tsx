@@ -3,6 +3,7 @@ import { useContext, useEffect, useRef, useState } from "preact/hooks";
 
 import { NavigationContext } from "../../../app/navigation";
 import { pathFor, type RouteParams } from "../../../app/routes";
+import { useAnnounceSaved } from "../../../app/saved-beat";
 import { useServices } from "../../../app/services";
 import {
   createAfter,
@@ -102,6 +103,7 @@ function AfterForm(props: {
   const [saved, setSaved] = useState(false);
   const [outOfDate, setOutOfDate] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  useAnnounceSaved(saved);
   const empty = !canSaveAfter(responses);
   // What is typed here needs the keys to be saved, so it is saved before
   // they are dropped when the app locks (ADR-0004). An empty or unchanged

@@ -79,6 +79,11 @@
   --icon-size: 1.5rem; /* 24px: the grid an icon is drawn on */
   --icon-size-large: 2rem; /* 32px: an icon above the label of a square */
   --measure: 40rem;
+  --rise-duration: 700ms; /* a screen's part rising into place */
+  --rise-stagger: 110ms; /* between one part and the next */
+  --rise-distance: 0.75rem; /* 12px: how far a part rises */
+  --draw-duration: 1.8s; /* a picture's lines drawing in */
+  --beat-duration: 2.2s; /* the heart's two beats after a save */
 }
 
 /* The two typefaces ship with the app (SIL Open Font License, beside the
@@ -213,6 +218,11 @@ a {
   display: flex;
   gap: var(--space-2);
   margin-left: auto;
+}
+
+/* The heart beside the app's name. Still, except after a save. */
+.app-heart {
+  display: inline-flex;
 }
 
 .home-link,
@@ -491,8 +501,9 @@ a.button {
 }
 
 /* Pictures: a decorative band on blush. The drawing is fitted whole into
-   the band, so it is never cropped and can never widen the page. Nothing
-   moves. */
+   the band, so it is never cropped and can never widen the page. Its
+   outlines draw in once, for people who have not asked for less motion
+   (see Motion, below). */
 
 .illustration {
   display: block;
@@ -1244,6 +1255,103 @@ textarea.field__control {
   /* A card is not split across two pages where that can be avoided. */
   .print-sheet__cards > li {
     break-inside: avoid;
+  }
+}
+
+/* Motion ("Tender"): a screen's parts rise into place, a picture's lines
+   draw in, and the heart beside the app's name beats twice after a save.
+   All of it is decoration and only for people who have not asked their
+   device for less motion. Only opacity and transform change, so nothing
+   moves a control out from under a pointer; `backwards` means a part
+   looks exactly as it would with no animation once its own has run, and
+   when none runs at all. Each animation exists under two names: the app
+   swaps the name to run it again (`turn`, src/app/saved-beat.tsx), with
+   no timer. */
+@media (prefers-reduced-motion: no-preference) {
+  main > :not(.stack),
+  main > .stack > * {
+    animation: rise-a var(--rise-duration) ease-out backwards;
+  }
+
+  main[data-arrival="b"] > :not(.stack),
+  main[data-arrival="b"] > .stack > * {
+    animation-name: rise-b;
+  }
+
+  main > :nth-child(2) {
+    animation-delay: calc(var(--rise-stagger) * 1);
+  }
+
+  main > :nth-child(3) {
+    animation-delay: calc(var(--rise-stagger) * 2);
+  }
+
+  main > :nth-child(n + 4),
+  main > .stack > :nth-child(1) {
+    animation-delay: calc(var(--rise-stagger) * 3);
+  }
+
+  main > .stack > :nth-child(2) {
+    animation-delay: calc(var(--rise-stagger) * 4);
+  }
+
+  main > .stack > :nth-child(n + 3) {
+    animation-delay: calc(var(--rise-stagger) * 5);
+  }
+
+  .illustration__draws {
+    stroke-dasharray: 1;
+    animation: draw var(--draw-duration) ease-out backwards;
+  }
+
+  .app-heart--a {
+    animation: beat-a var(--beat-duration) ease-in-out;
+  }
+
+  .app-heart--b {
+    animation: beat-b var(--beat-duration) ease-in-out;
+  }
+}
+
+@keyframes rise-a {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise-distance));
+  }
+}
+
+@keyframes rise-b {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise-distance));
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes beat-a {
+  25%,
+  75% {
+    transform: scale(1.3);
+  }
+
+  50% {
+    transform: scale(1);
+  }
+}
+
+@keyframes beat-b {
+  25%,
+  75% {
+    transform: scale(1.3);
+  }
+
+  50% {
+    transform: scale(1);
   }
 }
 
