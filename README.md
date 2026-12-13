@@ -204,7 +204,8 @@ To sign in with a real Creekmasons account, set the variables listed, commented 
 in `.env.example`: three `VITE_` values for the build, and `WARMLY_CLERK_ISSUER` and
 `WARMLY_CLERK_AUTHORIZED_PARTIES` for the API. In production the API does not start
 without them; elsewhere, leaving them unset makes it refuse every token. Every
-account needs the Workshop plan's `warmly` feature to sync, and
+account needs the Workshop plan's `warmly` feature to sync, or access the Workshop's
+owner granted it ([ADR-0021](docs/adr/0021-access-the-owner-grants.md)), and
 [ADR-0018](docs/adr/0018-creekmasons-sign-in-and-workshop-plan.md) says what the API
 checks. Use only the **publishable** key in the frontend: a Clerk secret key never
 goes in a `VITE_` variable or in this repository. Clerk is identity only and never

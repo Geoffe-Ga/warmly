@@ -3,7 +3,9 @@
 - **Source:** PRD §2.1 (accounts), §8, §4.2 [SEC-006]; issue #18;
   [ADR-0018](../adr/0018-creekmasons-sign-in-and-workshop-plan.md)
   (Creekmasons accounts); [ADR-0019](../adr/0019-creekmasons-only-sign-in.md)
-  (Creekmasons is the only sign-in).
+  (Creekmasons is the only sign-in);
+  [ADR-0021](../adr/0021-access-the-owner-grants.md) (access the owner
+  grants without payment).
 - **Scope:** who a request is from. What a user may decrypt is a separate
   question, answered by keys the server never sees (ADR-0003).
 
@@ -127,13 +129,49 @@ devices. This gap is known and not yet closed (ADR-0019).
 ### The Workshop plan
 
 Clerk Billing lists the account's features in `fea`. An account whose `fea`
-lacks `u:<WARMLY_CLERK_REQUIRED_FEATURE>` gets `403 billing.plan_required`
+lacks `u:<WARMLY_CLERK_REQUIRED_FEATURE>`, and which the Workshop's owner has
+not granted access (below), gets `403 billing.plan_required`
 (`warmly/api/plan.py`) from every signed-in route except listing devices and
 revoking one, which never need a plan. Every account is gated: there are no
-Warmly accounts outside the plan (ADR-0019). 403 rather than 402: RFC 9110
+Warmly accounts of another kind (ADR-0019). 403 rather than 402: RFC 9110
 reserves 402 and gives it no meaning clients can rely on.
 `tests/api/test_workshop_plan.py` runs every route in the contract, so a new
 route is gated unless it is added to the exempt list on purpose.
+
+### Access the owner grants
+
+The Workshop's owner can let an account use Warmly without a paid plan
+([ADR-0021](../adr/0021-access-the-owner-grants.md)). The grant is a list on
+the Clerk user, in its **public** metadata, which a browser can read and
+cannot write:
+
+```json
+{ "workshop": { "grants": ["warmly"] } }
+```
+
+An item is an app's feature slug (`WARMLY_CLERK_REQUIRED_FEATURE`, without
+`u:`) or `"*"`, which means every Workshop app. The instance copies the
+object into each of the account's session tokens with the custom claim
+`"workshop": "{{user.public_metadata.workshop}}"`.
+
+`warmly/auth/clerk.py` reads it from the verified token and nowhere else:
+
+- `workshop` must be an object, `grants` a list, every item a string. Any
+  other shape grants nothing, and so does a missing claim.
+- Names are compared exactly. `*` counts only as a whole item, and it can
+  never be an app's name: the configuration refuses a slug that holds it.
+- A grant only adds access, and passes no other check: an unverified
+  address, an impersonation token or another origin is refused as always.
+
+A granted account is an ordinary account. It opens what a plan opens, and
+nothing else: Warmly has no admin, and no account can read another's.
+Granting and taking back reach the API at the account's next token, within
+about a minute. The owner grants in the Clerk Dashboard (Users, the user,
+User metadata, Public) or with Clerk's Backend API. Warmly has no part in
+it. The steps are in the account app's repository
+(`Geoffe-Ga/creekmasons-auth`): `docs/granting-access.md` for giving and
+taking back access, `docs/onboarding-an-app.md` for how an app joins the
+shared account, and `docs/runbooks/production.md` for where it runs.
 
 ## What the browser does
 
@@ -194,8 +232,9 @@ not available, and every other build uses the in-memory stand-in.
 | What | Why | Tracked in |
 | --- | --- | --- |
 | Smoke-test the verifier and the browser flow against Geoff's Clerk Production instance | Every Clerk claim name and value (`sts`, `fva`, `fea`, the `email_verified` shortcode's type) was taken from Clerk's documentation, not from a live token | ADR-0018 |
-| Configure the Clerk instance: require a verified email address; add the `email_verified` session-token claim; attach a `warmly` feature to the Workshop plan(s); allow redirects to Warmly's origin; connect Stripe for production Billing | The API's checks assume each of these | ADR-0018 |
-| Grant the `warmly` feature to every account that should use Warmly, Geoff's own included | Every account is gated on the plan | ADR-0019 |
+| Configure the Clerk instance: require a verified email address; add the `email_verified` and `workshop` session-token claims; attach a `warmly` feature to the Workshop plan(s); allow redirects to Warmly's origin; connect Stripe for production Billing | The API's checks assume each of these | ADR-0018, ADR-0021 |
+| Give every account that should use Warmly the `warmly` feature of a plan, or a grant; Geoff's own included | Every account is gated | ADR-0019, ADR-0021 |
+| See the `workshop` claim in a live token, with and without a grant, and that a browser cannot change its own public metadata | Taken from Clerk's documentation, not from a live token | ADR-0021 |
 | Revoking a device from an account with no password | Reverification in Warmly needs a password today | ADR-0019 |
 
 ## Tests

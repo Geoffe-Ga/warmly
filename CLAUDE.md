@@ -157,6 +157,14 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   tokens with `tests/auth/tokens.py`; no test contacts Clerk. With no
   Clerk configuration outside production the API refuses every token
   (`RefuseAllVerifier`).
+- Whether an account may use Warmly is decided only in
+  `warmly/auth/clerk.py`, from the verified token: the plan's feature in
+  `fea` (ADR-0018), or access the Workshop's owner granted, in the
+  `workshop.grants` claim (ADR-0021). Never read a grant from a header, a
+  query, a body, the database or a list in configuration, and never let
+  the browser decide. A claim of the wrong shape grants nothing. A grant
+  opens what a plan opens and nothing else: never add an admin, or any way
+  for one account to reach another's records.
 - Every authenticated route also requires a device signature
   (`warmly.auth.device.require_device` or `CurrentCaller`; ADR-0005). The
   only exceptions are listed in the ADR, and a test fails if a new route is

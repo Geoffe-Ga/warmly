@@ -23,7 +23,13 @@ Creekmasons is the only way to sign in.
 - [ ] **A feature with the slug in `WARMLY_CLERK_REQUIRED_FEATURE`**
       (default `warmly`) is attached to each Workshop plan that includes
       Warmly, and production Billing is connected to Stripe. Every account
-      needs it, Geoff's own included (grant it in the Clerk dashboard).
+      needs it, or a grant from the owner (next item), Geoff's own
+      included.
+- [ ] **The session token carries
+      `"workshop": "{{user.public_metadata.workshop}}"`**, and a live token
+      shows it: an object holding the list for an account with a grant,
+      nothing that grants for an account without one. A signed-in browser
+      cannot change its own public metadata (ADR-0021).
 - [ ] **`WARMLY_CLERK_AUTHORIZED_PARTIES` is exactly Warmly's origin**, and
       the instance allows redirects back to it.
 - [ ] **Only the publishable key** appears in any `VITE_` variable. Tracked

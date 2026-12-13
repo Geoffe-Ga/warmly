@@ -25,6 +25,7 @@ else was considered, and why. Write one before the code that depends on it.
 | [0018](0018-creekmasons-sign-in-and-workshop-plan.md) | Creekmasons (Clerk) sign-in beside Warmly's own: a second verified issuer, a derived owner ID, and sync gated on the Workshop plan | Accepted; two-issuer part superseded by 0019 |
 | [0019](0019-creekmasons-only-sign-in.md) | Creekmasons is the only sign-in: one issuer, no Warmly accounts of its own, every account on the Workshop plan | Accepted |
 | [0020](0020-host-warmly-on-railway.md) | Host Warmly on Railway: Postgres, the API from a Dockerfile and the PWA as a static Website, on two origins with CORS for exactly one | Accepted |
+| [0021](0021-access-the-owner-grants.md) | Access the Workshop's owner grants without payment: a list in the account's Clerk public metadata, carried by a custom claim, counts like the plan's feature | Accepted |
 
 ## How to add one
 
