@@ -72,6 +72,12 @@ Set by the image, not here: `WARMLY_ENV=production`, `WARMLY_HOST=0.0.0.0`,
 IPv4 only, so it is not reachable over Railway's private network; nothing
 needs that, because the browser calls it through its public domain.
 
+`0.0.0.0` means every network interface of the container. That is right
+on Railway, where the only way in is Railway's public proxy, which ends
+TLS and passes the request on. The image is not meant to be run directly
+on a network you do not trust: it serves plain HTTP and expects something
+in front of it to provide TLS.
+
 Why each one is the way it is:
 
 - **`WARMLY_API_LOGIN_PASSWORD`** must be 32 to 128 letters and digits;
@@ -91,7 +97,14 @@ Why each one is the way it is:
 - **The two release variables are present in the API's service** because
   Railway gives the pre-deploy container the service's variables. The
   API's entrypoint removes both before the server starts, and the server
-  refuses to start if either is still set.
+  refuses to start if either is still set. That protects the running
+  server, not the dashboard: the pre-deploy container and the server
+  share one set of variables, so **anyone who can open this project in
+  Railway can read the database owner's URL** and the login password
+  there. Keep the project's members to the people who may hold that. Who
+  they are is in Railway (the project's Settings, Members) and is not
+  recorded here. Whether Railway can give a variable to the pre-deploy
+  step alone has not been checked; if it can, move these two there.
 - **`WARMLY_APP_ORIGIN`** is the one origin whose pages may read the
   API's answers. It must also be in `WARMLY_CLERK_AUTHORIZED_PARTIES`, or
   the API does not start.
@@ -204,6 +217,18 @@ Exit 0 means all passed, 1 that a check failed (each failure is named),
 (`/v1/ready`) already holds a deploy back until the API can use its
 database; the smoke check adds what Railway cannot see.
 
+How long it can take: each of its six checks is tried up to 10 times, 6
+seconds apart (`SMOKE_ATTEMPTS`, `SMOKE_DELAY_SECONDS`), so that a deploy
+still starting is not called a failure. A deploy that is up answers in
+seconds. One that is down takes several minutes to report: about five
+when requests fail at once, longer when they time out.
+
+No shared cache sits in front of the API. Its answers to the app's origin
+carry `Vary: Origin`, so that a cache which did sit there would not give
+one origin's answer to another. If a cache or CDN is ever put in front of
+the API, it must honour `Vary: Origin` and must not cache answers to
+requests that carry `Authorization`.
+
 ## Rollback
 
 In the service's Deployments list, pick the last good deployment and
@@ -216,6 +241,13 @@ and what the old code needed is removed only in a later release, once no
 deployment running it remains. If a release cannot be rolled back that
 way, stop deploying, keep the data, and fix forward (PRD §10). Never
 restore a backup to undo a release.
+
+The same rule covers a release step that fails part way. Migrations and
+the login role are two steps, not one transaction: if the step fails
+after its migrations are applied, Railway does not start the new
+deployment, and the **previous deployment keeps serving against the newer
+schema**. Expand-then-contract is what makes that safe. Fix the cause and
+deploy again: both steps can be run again.
 
 ## Rotating the API's database password
 

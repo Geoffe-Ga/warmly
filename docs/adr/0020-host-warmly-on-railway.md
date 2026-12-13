@@ -102,6 +102,14 @@ exactly one origin, `WARMLY_APP_ORIGIN`.**
   party. Requests are signed (ADR-0005) and carry a bearer token, not a
   cookie, so CORS is not what protects them; it decides only which page
   may read the answers.
+- **The API never sees a caller's address.** Uvicorn runs behind
+  Railway's proxy without `--proxy-headers`, so the address it sees is the
+  proxy's and `X-Forwarded-For` is ignored. Nothing uses an address today:
+  rate limits are per account and per device, and logs hold no address.
+  If anything ever needs one (a limit on callers who are not signed in,
+  say), it must trust forwarded headers from Railway's proxy only, which
+  means setting `--proxy-headers` with `--forwarded-allow-ips` to the
+  proxy's addresses, never to `*`, and a new decision here.
 - **No build-once-promote.** Railway builds each service from the
   commit. The image is built on every pull request in CI (the "API
   Image" job), so `main` is never its first build, but the bytes Railway

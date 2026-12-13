@@ -45,7 +45,7 @@ jobs:
       WARMLY_TEST_DATABASE_URL: postgresql://warmly_admin@127.0.0.1:5432/postgres
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
@@ -162,7 +162,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -219,7 +219,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -255,7 +255,7 @@ jobs:
     continue-on-error: true
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
@@ -305,7 +305,7 @@ jobs:
     continue-on-error: true
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -334,7 +334,7 @@ jobs:
     needs: quality
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -378,7 +378,7 @@ jobs:
     needs: quality
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -497,7 +497,9 @@ jobs:
           esac
           cmd="$(docker image inspect --format '{{json .Config.Cmd}}' warmly-api:ci)"
           echo "Image command: $cmd"
-          [ "$cmd" = '["python","-m","warmly.entrypoint"]' ] || {
+          # Compared as a parsed list, so spacing in the JSON cannot matter.
+          printf '%s' "$cmd" | python3 -c \
+            'import json, sys; sys.exit(json.load(sys.stdin) != ["python", "-m", "warmly.entrypoint"])' || {
             echo "::error::The image must start through warmly.entrypoint"; exit 1;
           }
 
@@ -506,10 +508,13 @@ jobs:
           docker run --rm warmly-api:ci python -c \
             "from warmly.db.migrate import discover; import warmly.db.release; assert discover()"
           # Without its variables the release step must refuse, not guess.
-          if docker run --rm warmly-api:ci python -m warmly.db.release 2> release.err; then
-            echo "::error::The release step ran without its variables"; exit 1
+          # It says so with an exit code of its own (78, REFUSED_EXIT in
+          # warmly/db/release.py): 0 would mean it ran, 1 that it crashed.
+          code=0
+          docker run --rm warmly-api:ci python -m warmly.db.release || code=$?
+          if [ "$code" -ne 78 ]; then
+            echo "::error::The release step exited $code without its variables; a refusal is 78"; exit 1
           fi
-          grep -q 'WARMLY_MIGRATION_DATABASE_URL is required' release.err
 
   release-gate:
     # The one answer to "may this commit be released?" (PRD §10; AC-24).

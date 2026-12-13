@@ -19,6 +19,11 @@ route. A preflight from any other origin, or for anything the app never
 sends, is refused with no allow headers, so the browser does not send the
 request. Every other request goes on as usual; only an answer to the app's
 origin carries the headers that let the app read it, refusals included.
+
+Starlette's ``CORSMiddleware`` is not used. It can be configured to allow
+credentials, a wildcard or a pattern of origins, and it answers a preflight
+by its own rules for matching request headers. Here none of that can be
+switched on: one origin, compared exactly, and fixed lists.
 """
 
 from http import HTTPStatus

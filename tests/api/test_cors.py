@@ -208,7 +208,16 @@ def test_a_preflight_asking_for_fewer_headers_is_allowed(anonymous: TestClient) 
 
 @pytest.mark.parametrize(
     "origin",
-    [OTHER, "null", f"{APP}.evil.example", APP.replace("https", "http"), f"{APP}/"],
+    [
+        OTHER,
+        "null",
+        f"{APP}.evil.example",
+        APP.replace("https", "http"),
+        f"{APP}/",
+        # The same origin in other letter case: compared exactly, so refused.
+        APP.upper(),
+        APP.replace("warmly", "Warmly"),
+    ],
 )
 def test_a_preflight_from_any_other_origin_gets_no_allow_headers(
     anonymous: TestClient, origin: str
@@ -372,6 +381,24 @@ def test_an_options_request_that_is_not_a_preflight_reaches_the_router(
 
     assert response.status_code == 405
     assert response.headers["access-control-allow-origin"] == APP
+
+
+def test_an_options_request_to_a_private_route_is_no_way_past_sign_in(
+    anonymous: TestClient, signed: TestClient
+) -> None:
+    """Only a preflight is answered here; anything else meets the router.
+
+    An ``OPTIONS`` without ``Access-Control-Request-Method`` to a private
+    route gets the router's own answer, and the route's method still
+    needs a signed-in caller.
+    """
+    options = anonymous.options(CHANGES, headers={"Origin": APP})
+    unsigned = anonymous.get(CHANGES, headers={"Origin": APP})
+
+    assert options.status_code == 405
+    assert not options.content or "changes" not in options.json()
+    assert unsigned.status_code == 401
+    assert signed.options(CHANGES, headers={"Origin": APP}).status_code == 405
 
 
 def test_the_app_still_starts_and_stops_with_cors_in_front(

@@ -1,9 +1,12 @@
 """Tests for the ASGI entry point."""
 
+import importlib
+
 import pytest
 import uvicorn
 
 from warmly import main as main_module
+from warmly.config import SettingsError
 
 
 def test_app_is_importable_by_an_asgi_server() -> None:
@@ -118,8 +121,33 @@ def test_serve_refuses_to_run_with_a_release_only_secret(
     """
     calls, _ = _record_runs(monkeypatch)
 
-    with pytest.raises(RuntimeError, match=name) as error:
+    with pytest.raises(SettingsError, match=name) as error:
         main_module.serve({name: "postgresql://admin@db.example/canary-value"})
 
     assert "canary-value" not in str(error.value)
     assert not calls
+
+
+@pytest.mark.parametrize(
+    "name", ["WARMLY_MIGRATION_DATABASE_URL", "WARMLY_API_LOGIN_PASSWORD"]
+)
+def test_the_module_refuses_to_build_the_app_with_a_release_only_secret(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """An ASGI server pointed at ``warmly.main:app`` is refused as well.
+
+    Importing the module builds the application. The check comes first, so
+    no setting is read in a process that holds one of these, whether or not
+    it was started through the entrypoint.
+    """
+    built: list[bool] = []
+    monkeypatch.setenv(name, "canary-value")
+    monkeypatch.setattr("warmly.app.create_app", lambda: built.append(True))
+
+    with pytest.raises(SettingsError, match=name) as error:
+        importlib.reload(main_module)
+
+    assert "canary-value" not in str(error.value)
+    assert not built
+    monkeypatch.undo()
+    importlib.reload(main_module)

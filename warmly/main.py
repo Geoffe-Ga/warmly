@@ -11,9 +11,34 @@ from collections.abc import Mapping
 import uvicorn
 
 from warmly.app import create_app
-from warmly.config import RELEASE_ONLY_VARS
+from warmly.config import RELEASE_ONLY_VARS, SettingsError
 from warmly.logs import configure_logging
 
+_RELEASE_VARIABLE_PRESENT = (
+    "{} is set. It is for the pre-deploy release step only: start the API "
+    "with 'python -m warmly.entrypoint', which removes it."
+)
+
+
+def refuse_release_variables(source: Mapping[str, str]) -> None:
+    """Stop if a release-only secret is in the environment.
+
+    Args:
+        source: The variables to look at.
+
+    Raises:
+        SettingsError: If one is set. The message names the variable, never
+            its value.
+    """
+    for name in RELEASE_ONLY_VARS:
+        if name in source:
+            raise SettingsError(_RELEASE_VARIABLE_PRESENT.format(name))
+
+
+# Before the application is built, so that no setting is read in a process
+# that holds a release-only secret, however the module came to be imported
+# (an ASGI server pointed at ``warmly.main:app``, as well as ``serve``).
+refuse_release_variables(os.environ)
 app = create_app()
 
 DEV_HOST = "127.0.0.1"
@@ -29,10 +54,6 @@ PLATFORM_PORT_VAR = "PORT"
 SERVE_PORT = 8080
 _HIGHEST_PORT = 65535
 _BAD_PORT = "{} must be a port number from 1 to 65535"
-_RELEASE_VARIABLE_PRESENT = (
-    "{} is set. It is for the pre-deploy release step only: start the API "
-    "with 'python -m warmly.entrypoint', which removes it."
-)
 
 
 def main() -> None:
@@ -73,13 +94,11 @@ def serve(env: Mapping[str, str] | None = None) -> None:
             ``WARMLY_PORT`` (default: 8080).
 
     Raises:
-        RuntimeError: If a release-only secret is in the environment.
+        SettingsError: If a release-only secret is in the environment.
         ValueError: If the port is not a port number.
     """
     source = os.environ if env is None else env
-    for name in RELEASE_ONLY_VARS:
-        if name in source:
-            raise RuntimeError(_RELEASE_VARIABLE_PRESENT.format(name))
+    refuse_release_variables(source)
     host = source.get(HOST_VAR, DEV_HOST)
     port = _port(source)
     configure_logging()
