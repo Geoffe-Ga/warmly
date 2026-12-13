@@ -38,11 +38,12 @@ describe("App shell while unlocked", () => {
     await renderApp("/", testServices("unlocked"));
 
     const primary = screen.getByRole("navigation", { name: "Primary" });
-    const names = within(primary)
-      .getAllByRole("link")
-      .map((link) => link.textContent);
+    // Each link is found by the name it is known by, in order.
+    const named = ["Journal", "Reflect", "Prepare for a Conversation"].map(
+      (name) => within(primary).getByRole("link", { name }),
+    );
 
-    expect(names).toEqual(["Journal", "Reflect", "Prepare for a Conversation"]);
+    expect(within(primary).getAllByRole("link")).toEqual(named);
   });
 
   it("offers collections, settings and devices as secondary navigation (UX-001)", async () => {

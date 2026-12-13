@@ -47,11 +47,11 @@ describe("icons in the app", () => {
     await renderApp("/", testServices("unlocked"));
     const primary = screen.getByRole("navigation", { name: "Primary" });
 
-    expect(
-      within(primary)
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual(PRIMARY_ACTIONS.map((action) => action.label));
+    expect(within(primary).getAllByRole("link")).toEqual(
+      PRIMARY_ACTIONS.map((action) =>
+        within(primary).getByRole("link", { name: action.label }),
+      ),
+    );
   });
 
   it.each([

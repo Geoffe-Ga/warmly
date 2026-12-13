@@ -297,14 +297,14 @@ The owner chose this look on 2026-12-06 from a page of live samples (epic #154).
 | 2 | Page headings | Large with a wavy underline | The `h1` at 2.5rem in `{colors.ink}`, underlined wavy in `{colors.coral}`, 2px, offset 0.22em. | Built (#155) |
 | 3 | Icons | Hand-drawn | Line icons roughened by one fixed SVG filter (turbulence 0.9, displacement 1.8) with a pale `{colors.plum-surface}` wash. Static, decorative beside visible words. | Built (#156) |
 | 4 | Pictures | Letters | A line-drawn envelope with a wine heart seal, a ruled note behind it and a dotted flight path. | Built (#157) |
-| 5 | Home screen | Three squares | Home's three actions as three equal square tiles in one row (`minmax(0, 1fr)`), icon above the label, centred. | To be built in #158 |
+| 5 | Home screen | Three squares | Home's three actions as three equal square tiles in one row (`minmax(0, 1fr)`), icon above the label, centred. | Built (#158) |
 | 6 | Buttons and choices | Pressed paper | A 3px solid lip under each button and choice (primary: `{colors.lip-primary}`; secondary and choices: `{colors.border-strong}`) that collapses on press. | Built (#155) |
 | 7 | Cards and depth | Tinted | Cards and tiles borderless on a blush fill (cards `{colors.card}`, blush 55% on surface), corners `{rounded.lg}` (6px rounder than a control). | Built (#155) |
 | 8 | Second colour | Plum | `{colors.plum}` for small labels and icons, `{colors.plum-surface}` for washes. | Built (#155) |
 | 9 | Motion | Tender | Screens rise over 700ms with a 110ms stagger; picture strokes draw in over 1.8s; the logo heart beats twice after saving. All of it off under `prefers-reduced-motion`. | To be built in #159 |
 | 10 | Evening | Evening theme | A darker palette that follows the device's `prefers-color-scheme` (values in #154). Needs a PRD UI-001 amendment first. | To be built in #160 |
 
-Until each issue lands, the parts of this document that describe its subject (Home's layout, motion, colour scheme) describe the app as it is today. What does not change with any pick: Home shows exactly three primary actions (PRD UX-001), Lock stays one press away (PRD §4.3), every pair meets WCAG 2.2 AA, every control is 44px, nothing is fetched from another host, and colour comes only from tokens.
+Until each issue lands, the parts of this document that describe its subject (motion, colour scheme) describe the app as it is today. What does not change with any pick: Home shows exactly three primary actions (PRD UX-001), Lock stays one press away (PRD §4.3), every pair meets WCAG 2.2 AA, every control is 44px, nothing is fetched from another host, and colour comes only from tokens.
 
 ## Colors
 
@@ -475,7 +475,9 @@ All buttons share one shape: at least 44 × 44px, padding `{spacing.sm}` × `{sp
 
 **`card`** — A `<section>` tinted `{colors.card}` with no border, `{rounded.lg}` corners and `{spacing.lg}` padding. An optional `h2` in `{typography.title}` makes it a labelled group. Fields, buttons and choices inside it keep their own border, at 3:1 or more against the tint.
 
-**`action-link`** — The large tiles on the home screen, the journal's list and a collection's cards. A full-width link on `{colors.blush}` with no border, `{rounded.lg}` corners, `{typography.label}` text in `{colors.ink}`, and no underline: the whole tile is the target, and its words name it. Home's tiles become three squares in a row, each with an icon above its label, in #158. A tile may carry a second line in `{typography.small}` and `{colors.ink-muted}`, such as the piece of an entry that matched a search.
+**`action-link`** — The large tiles on the home screen, the journal's list and a collection's cards. A full-width link on `{colors.blush}` with no border, `{rounded.lg}` corners, `{typography.label}` text in `{colors.ink}`, and no underline: the whole tile is the target, and its words name it. On Home they are squares (`action-square`, below). A tile may carry a second line in `{typography.small}` and `{colors.ink-muted}`, such as the piece of an entry that matched a search.
+
+**`action-square`** — Home's three primary actions: three equal tiles in one row (`repeat(3, minmax(0, 1fr))`, `{spacing.sm}` apart), each a `{component.action-link}` with a 32px icon above its label, both centred, in `{typography.small-strong}`. A tile is at least as tall as it is wide and grows if its words need the room; the other two grow with it. "Conversation" may break after "Conver" with a hyphen where a tile is too narrow for it; the link's name is always the plain label (the words that are seen are hidden from assistive technology and a hidden plain copy names the link, so find-in-page may count that label twice). Narrower than 320px of default-size text (a narrow phone at 200% text), the tiles become full-width rows again, icon beside label, with no break inside a word. Nothing else goes on Home.
 
 **`detail-list`** — Short label and value pairs inside a card, such as a device's "Added" date. A two-column `<dl>`: labels in `{colors.plum}` (`{component.date-label}`), values in `{colors.ink}`, with `{spacing.xs}` between rows. The label column is as wide as its longest label, up to half the card, and both columns wrap, so the list never scrolls sideways at large text.
 
@@ -615,7 +617,7 @@ Today nothing animates or transitions; a pressed button moves 3px at once, with 
 - **Most screens are not designed yet.** The journal entry, timeline, search, Reflect, conversation card, presentation mode, settings and device management screens are placeholders. Their components will be added here as they are built.
 - **No hover styling** is defined; controls rely on the browser's defaults, the pressed-paper lip and the focus ring.
 - **Icons are in few places.** Home's actions, the menu's links, Lock and Sync now. No empty state has an icon, and the feeling choices show the browser's own tick.
-- **Some picks are not built:** Home as three squares (#158), motion (#159) and the evening theme (#160).
+- **Some picks are not built:** motion (#159) and the evening theme (#160).
 - **The fallback fonts are not metric-matched** to Instrument Serif and Instrument Sans, so text may shift slightly when a face finishes loading on a first visit.
 - **No loading, empty-state or skeleton patterns** exist yet.
 - **No tags, mood selectors or conflict-resolution views** exist yet, although the PRD calls for them.

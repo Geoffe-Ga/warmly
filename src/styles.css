@@ -77,6 +77,7 @@
   --focus-width: 3px;
   --touch-target: 2.75rem; /* 44px: comfortable touch target */
   --icon-size: 1.5rem; /* 24px: the grid an icon is drawn on */
+  --icon-size-large: 2rem; /* 32px: an icon above the label of a square */
   --measure: 40rem;
 }
 
@@ -700,6 +701,82 @@ textarea.field__control {
 /* An action offered inside a banner sits clear of its text */
 .banner .button-row {
   margin-top: var(--space-2);
+}
+
+/* Home's three actions: equal squares in one row, an icon above each
+   label. A square grows taller if its words need the room, and its
+   neighbours grow with it. */
+.action-list--squares {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.action--square {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  font-size: var(--font-size-small);
+  line-height: 1.25;
+  text-align: center;
+}
+
+/* Lines of about equal length, so a label breaks between words where it
+   can and inside a word only where it must. */
+.action--square .action__label {
+  text-wrap: balance;
+}
+
+/* A cell is at least as tall as it is wide: an empty box whose padding is
+   the cell's width shares the cell with the link. So a square is square
+   until its words need more room, then it grows, and its neighbours grow
+   with it. */
+.action-list--squares > li {
+  display: grid;
+}
+
+.action-list--squares > li::before {
+  content: "";
+  grid-area: 1 / 1;
+  padding-block-end: 100%;
+}
+
+.action-list--squares > li > .action--square {
+  grid-area: 1 / 1;
+}
+
+.action--square .icon {
+  width: var(--icon-size-large);
+  height: var(--icon-size-large);
+  margin-inline-end: 0;
+}
+
+/* Narrower than 320px at the default text size, which is also what a
+   narrow phone at 200% text is: the squares become rows again, so no
+   label is squeezed. */
+@media (max-width: 19.99rem) {
+  .action-list--squares {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .action-list--squares > li::before {
+    content: none;
+  }
+
+  .action--square {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: var(--space-3);
+    font-size: inherit;
+    text-align: start;
+    /* A row has room for whole words: no break inside one. */
+    hyphens: none;
+  }
+
+  .action--square .icon {
+    width: var(--icon-size);
+    height: var(--icon-size);
+  }
 }
 
 /* A second line inside an action link, such as a search snippet */
