@@ -161,6 +161,10 @@ def create_app(
     Returns:
         The configured application.
     """
+    # When a caller passes both the database and the verifier (tests do),
+    # nothing has to be built from settings, so none are loaded: ``loaded``
+    # stays ``None`` unless settings were passed too, and there is then no
+    # app origin and no cross-origin access. A test of CORS passes settings.
     loaded = settings
     if database is None or token_verifier is None:
         loaded = settings or load_settings()

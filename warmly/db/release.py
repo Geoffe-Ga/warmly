@@ -23,6 +23,7 @@ Run with ``python -m warmly.db.release``.
 import hmac
 import os
 import re
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from urllib.parse import unquote, urlsplit
@@ -52,6 +53,10 @@ _CREDENTIAL = re.compile(r"[A-Za-z0-9]{32,128}")
 
 # Identifies this step among advisory locks, next to the migration lock.
 _PROVISION_LOCK_ID = 7_274_651_002
+
+# The exit code for "the variables do not describe a safe release": 78,
+# ``EX_CONFIG`` in sysexits.h. Anything else that goes wrong exits 1.
+REFUSED_EXIT = 78
 
 _MISSING = "{} is required by the release step"
 _BAD_CREDENTIAL = (
@@ -126,6 +131,9 @@ def load_release_settings(env: Mapping[str, str] | None = None) -> ReleaseSettin
     """
     source = os.environ if env is None else env
     environment = read_environment(source)
+    # Only production checks the URLs below, and that is deliberate: a
+    # development database is local and unencrypted, and the API there may
+    # log in as any role.
     admin_url = _required(source, MIGRATION_DATABASE_URL_VAR)
     credential = _required(source, API_LOGIN_CREDENTIAL_VAR)
     if not _CREDENTIAL.fullmatch(credential):
@@ -140,7 +148,13 @@ def load_release_settings(env: Mapping[str, str] | None = None) -> ReleaseSettin
 
 
 def _is_unsafe(conn: Connection[TupleRow], role: str) -> bool:
-    """Report whether an existing role has more power than the API may have."""
+    """Report whether an existing role has more power than the API may have.
+
+    It does not look at ``rolcreaterole``, ``rolcreatedb`` or
+    ``rolcanlogin``: the ``ALTER ROLE`` that follows sets all three to what
+    they must be, so nothing is left open by not refusing them here. The
+    three it does check are the ones only a superuser may change.
+    """
     row = conn.execute(
         "SELECT r.rolsuper OR r.rolbypassrls OR r.rolreplication OR EXISTS ("
         "  SELECT 1 FROM pg_auth_members m JOIN pg_roles g ON g.oid = m.roleid"
@@ -218,6 +232,11 @@ def run(settings: ReleaseSettings, *, role: str = API_LOGIN_ROLE) -> list[str]:
         settings: Where and with what password.
         role: The login role's name. Tests pass one of their own.
 
+    The two steps are not one transaction. If provisioning the role fails,
+    the migrations already applied stay applied. That is safe because both
+    steps can be run again: a migration is applied once and skipped after,
+    and provisioning brings the role back to what it must be each time.
+
     Returns:
         The migration versions applied by this run.
     """
@@ -242,5 +261,28 @@ def main(env: Mapping[str, str] | None = None) -> None:
     print(f"The API login role {API_LOGIN_ROLE} is ready.")
 
 
+def cli(env: Mapping[str, str] | None = None) -> int:
+    """Run the release step as a command, and say how it ended.
+
+    A refusal over the variables is an ordinary outcome with an exit code of
+    its own, so a caller (the image check in CI) can tell "refused to run"
+    from "ran and failed" without reading the message.
+
+    Args:
+        env: Variables to read; defaults to the process environment.
+
+    Returns:
+        0 when the step ran; :data:`REFUSED_EXIT` when the variables do not
+        describe a safe release, with the reason on standard error. The
+        reason names a variable, never a value.
+    """
+    try:
+        main(env)
+    except SettingsError as error:
+        print(f"Release step refused: {error}", file=sys.stderr)
+        return REFUSED_EXIT
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    raise SystemExit(cli())

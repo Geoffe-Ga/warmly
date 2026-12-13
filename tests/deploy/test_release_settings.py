@@ -5,6 +5,7 @@ login role its password (ADR-0020). Both come from Railway variables; a
 missing or unsafe one stops the deploy before anything changes.
 """
 
+import psycopg
 import pytest
 
 from warmly.config import SettingsError
@@ -192,6 +193,56 @@ def test_main_reports_versions_and_the_role_and_nothing_secret(
     assert "railway.internal" not in out
 
 
+def test_the_command_refuses_with_its_own_exit_code_when_a_variable_is_missing(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A caller can tell "refused to run" from "ran and failed" by the code."""
+    code = release.cli({})
+
+    captured = capsys.readouterr()
+    assert code == release.REFUSED_EXIT == 78
+    assert "WARMLY_MIGRATION_DATABASE_URL is required" in captured.err
+    assert not captured.out
+
+
+def test_the_command_refusal_never_repeats_a_value(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The reason names the variable that is wrong, and nothing it held."""
+    canary = "canary"
+    too_short = f"too-short-{canary}"
+    env = PRODUCTION | {"WARMLY_API_LOGIN_PASSWORD": too_short}
+    with_canary = ADMIN_URL.replace("postgres@", f"postgres:{canary}@")
+    assert canary in with_canary
+    env["WARMLY_MIGRATION_DATABASE_URL"] = with_canary
+
+    code = release.cli(env)
+
+    captured = capsys.readouterr()
+    assert code == release.REFUSED_EXIT
+    assert captured.err.startswith("Release step refused: ")
+    assert canary not in captured.err
+
+
+def test_the_command_exits_zero_when_the_step_ran(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Success is 0, and a failure of the work itself is not a refusal."""
+    monkeypatch.setattr(release, "run", lambda _settings: [])
+
+    assert release.cli(PRODUCTION) == 0
+    assert "is ready" in capsys.readouterr().out
+
+    def broken(_settings: ReleaseSettings) -> list[str]:
+        """Stand in for database work that fails."""
+        message = "the role is unsafe"
+        raise release.ReleaseError(message)
+
+    monkeypatch.setattr(release, "run", broken)
+    with pytest.raises(release.ReleaseError):
+        release.cli(PRODUCTION)
+
+
 def test_main_reads_the_process_environment_by_default(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -203,3 +254,18 @@ def test_main_reads_the_process_environment_by_default(
     release.main()
 
     assert capsys.readouterr().out.startswith("Applied 0 migration(s): none\n")
+
+
+def test_a_failed_connection_never_shows_the_password() -> None:
+    """What the driver says when it cannot connect goes to the deploy log.
+
+    Nothing listens on port 1, so the connection is refused at once.
+    """
+    canary = "Canary" * 6
+    url = f"postgresql://postgres@127.0.0.1:1/railway?password={canary}"
+
+    with pytest.raises(psycopg.OperationalError) as refused:
+        release.run(ReleaseSettings("development", url, CREDENTIAL))
+
+    assert canary not in str(refused.value)
+    assert canary not in repr(refused.value)

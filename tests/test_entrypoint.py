@@ -34,6 +34,25 @@ def test_without_release_secrets_keeps_everything_else() -> None:
     assert "WARMLY_API_LOGIN_PASSWORD" in env
 
 
+def test_a_variable_that_only_starts_like_a_release_secret_is_kept() -> None:
+    """Names are matched whole, never by how they begin.
+
+    Matching by prefix would one day remove a setting the server needs, or
+    leave a secret in place because its name grew.
+    """
+    lookalikes = dict.fromkeys(
+        (
+            "WARMLY_API_LOGIN_PASSWORD_X",
+            "WARMLY_MIGRATION_DATABASE_URL_OLD",
+            "XWARMLY_API_LOGIN_PASSWORD",
+        ),
+        "kept",
+    )
+    env = lookalikes | {"WARMLY_API_LOGIN_PASSWORD": "a" * 32}
+
+    assert entrypoint.without_release_secrets(env) == lookalikes
+
+
 def test_main_replaces_the_process_with_the_server_in_a_clean_environment() -> None:
     """The server starts as a new program, so its environment never held them.
 

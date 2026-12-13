@@ -19,6 +19,8 @@ from warmly.api.errors import ProblemError
 from warmly.auth.dependency import CurrentOwner
 from warmly.schemas.problem import Problem
 
+# "Plan" in these names means "a plan, or a grant in its place" (ADR-0021).
+# The code is part of the API's contract, so it keeps its first name.
 PLAN_REQUIRED_CODE = "billing.plan_required"
 
 # The OpenAPI entry for every route that needs the plan.
