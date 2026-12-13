@@ -13,7 +13,12 @@ import { browserPersistence } from "../../../src/storage/persistence";
 import type { JournalEntry } from "../../../src/domain/journal/types";
 import { MemoryRecordStore } from "../../../src/storage/record-store";
 import { createGateway } from "../../../src/ai/gateway";
+import { createPlanSignal } from "../../../src/api/plan-signal";
 import { createUpdates } from "../../../src/app/updates";
+import {
+  CREEKMASONS_RETURN_PATH,
+  type CreekmasonsAccount,
+} from "../../../src/auth/creekmasons-account";
 import { SyncEngine } from "../../../src/sync/engine";
 import { SyncScheduler } from "../../../src/sync/scheduler";
 import type { SyncSource } from "../../../src/sync/source";
@@ -24,6 +29,7 @@ import { Invalidator } from "../../../src/domain/deps/invalidate";
 import { CitedPassage } from "../../../src/domain/reflect/passage";
 import { RecordReflectSessions } from "../../../src/domain/reflect/sessions";
 import { FakeAuthClient } from "../../../src/testing/fake-auth-client";
+import { createFakeCreekmasons } from "../../../src/testing/fake-creekmasons";
 import { FakeDeviceDirectory } from "../../../src/testing/fake-device-directory";
 import { FakeDevicePairing } from "../../../src/testing/fake-device-pairing";
 import {
@@ -79,6 +85,8 @@ export function testServices(state: SessionState = "signed_out"): TestServices {
   devices.onThisDeviceRevoked = revocation.report;
   return {
     auth: new FakeAuthClient(),
+    creekmasons: undefined,
+    plan: createPlanSignal(),
     vault,
     devices,
     revocation,
@@ -103,6 +111,52 @@ export function testServices(state: SessionState = "signed_out"): TestServices {
       new SyncEngine(NOTHING_TO_SYNC, UNAVAILABLE_TRANSPORT),
     ),
   };
+}
+
+/** Test services that sign in with the stand-in Creekmasons account. */
+export type CreekmasonsServices = TestServices & {
+  readonly creekmasons: CreekmasonsAccount;
+};
+
+/**
+ * Build services for a test that signs in with Creekmasons (ADR-0019). The
+ * stand-in account app never navigates: where it would send the page is
+ * recorded in `left`.
+ *
+ * @param state - The session state to start in.
+ * @returns The services, and the addresses the page was sent to.
+ */
+export function creekmasonsServices(state: SessionState = "signed_out"): {
+  services: CreekmasonsServices;
+  left: string[];
+} {
+  const left: string[] = [];
+  const services = {
+    ...testServices(state),
+    creekmasons: createFakeCreekmasons(sessionStorage, {
+      origin: "https://warmly.example.test",
+      assign: (url) => {
+        left.push(url);
+      },
+    }),
+  };
+  return { services, left };
+}
+
+/**
+ * Sign in with the stand-in Creekmasons account and come back: what pressing
+ * "Continue with your Creekmasons account" and returning from the account app
+ * does.
+ *
+ * @param services - Services from {@link creekmasonsServices}.
+ * @returns The services in use.
+ */
+export async function returnFromCreekmasons(
+  services: CreekmasonsServices,
+): Promise<CreekmasonsServices> {
+  services.creekmasons.begin();
+  await renderApp(CREEKMASONS_RETURN_PATH, services);
+  return services;
 }
 
 /**

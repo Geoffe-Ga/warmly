@@ -1,11 +1,14 @@
-"""Sign access tokens with a locally generated key pair.
+"""Sign Creekmasons (Clerk) session tokens with a locally generated key pair.
 
 No test contacts a real auth provider. The verifier under test is given the
-public half of a key made here, exactly as the provider would publish it.
+public half of a key made here, exactly as the Clerk instance would publish
+it. Tokens have the claims Clerk's session-token reference describes
+(ADR-0018), and every account is a Creekmasons account (ADR-0019).
 """
 
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -13,13 +16,48 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from jwt.algorithms import ECAlgorithm, RSAAlgorithm
 
-ISSUER = "https://auth.example.test/auth/v1"
-AUDIENCE = "authenticated"
-OWNER_ID = "0a1b2c3d-0000-4000-8000-00000000000a"
-OTHER_OWNER_ID = "0a1b2c3d-0000-4000-8000-00000000000b"
-KEY_ID = "test-key-1"
+from warmly.auth.clerk import ClerkTokenVerifier, clerk_owner_id
+from warmly.auth.keys import StaticKeySource
+
+# A Clerk instance's Frontend API origin, the app's origin and two users, all
+# made up. A Clerk user ID is not a UUID; the API derives the owner from it.
+ISSUER = "https://clerk.example.test"
+PARTY = "https://warmly.example.test"
+SUBJECT = "user_2TestUserAbc123"
+OTHER_SUBJECT = "user_2TestUserXyz789"
+KEY_ID = "ins_test_key_1"
+FEATURE = "warmly"
+
+# The owners the API names for the two users.
+OWNER_ID = str(clerk_owner_id(ISSUER, SUBJECT))
+OTHER_OWNER_ID = str(clerk_owner_id(ISSUER, OTHER_SUBJECT))
 
 _REMOVE = object()
+
+
+def clerk_claims(now: int) -> dict[str, Any]:
+    """Return the claims of a Clerk v2 session token issued at ``now``.
+
+    The default claims are those in Clerk's session-token reference. The
+    account holds the Warmly feature, its first factor was verified when the
+    token was issued, and ``email_verified`` is the custom claim the
+    instance adds from ``{{user.email_verified}}`` (ADR-0018).
+    """
+    return {
+        "iss": ISSUER,
+        "sub": SUBJECT,
+        "azp": PARTY,
+        "sid": "sess_test123",
+        "jti": "test-jti-1",
+        "iat": now,
+        "nbf": now - 10,
+        "exp": now + 60,
+        "v": 2,
+        "fva": [0, -1],
+        "pla": "u:workshop",
+        "fea": f"u:{FEATURE},u:other_app",
+        "email_verified": True,
+    }
 
 
 @dataclass
@@ -29,6 +67,8 @@ class Signer:
     key_id: str = KEY_ID
     algorithm: str = "ES256"
     private_key: Any = field(default=None)
+    # The claims every token has unless a test overrides them.
+    claims: Callable[[int], dict[str, Any]] = clerk_claims
 
     def __post_init__(self) -> None:
         """Generate the key pair unless one was supplied."""
@@ -60,22 +100,7 @@ class Signer:
         Returns:
             The compact JWT.
         """
-        now = int(time.time())
-        payload: dict[str, Any] = {
-            "iss": ISSUER,
-            "aud": AUDIENCE,
-            "sub": OWNER_ID,
-            "iat": now,
-            "exp": now + 3600,
-            "role": "authenticated",
-            "aal": "aal1",
-            # The password was entered when the token was issued.
-            "amr": [{"method": "password", "timestamp": now}],
-            "session_id": "5e55105e-0000-4000-8000-000000000001",
-            "email": "person@example.test",
-            "is_anonymous": False,
-            "user_metadata": {"email_verified": True},
-        } | claims
+        payload: dict[str, Any] = self.claims(int(time.time())) | claims
         payload = {k: v for k, v in payload.items() if v is not _REMOVE}
         return jwt.encode(
             payload,
@@ -83,6 +108,23 @@ class Signer:
             algorithm=self.algorithm,
             headers={"kid": self.key_id, **(headers or {})},
         )
+
+
+def verifier(*signers: Signer) -> ClerkTokenVerifier:
+    """Return the verifier the API would build, trusting these keys.
+
+    Args:
+        *signers: The key pairs the test Clerk instance publishes.
+
+    Returns:
+        A verifier for the test instance, its app origin and the feature.
+    """
+    return ClerkTokenVerifier(
+        issuer=ISSUER,
+        authorized_parties=(PARTY,),
+        required_feature=FEATURE,
+        keys=StaticKeySource([signer.jwk() for signer in signers]),
+    )
 
 
 REMOVE: Any = _REMOVE

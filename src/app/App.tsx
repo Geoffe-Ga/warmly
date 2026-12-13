@@ -311,6 +311,40 @@ function RemovedNotice(props: { readonly state: SessionState }): JSX.Element {
   );
 }
 
+/** Said while the server refuses the account's plan (ADR-0018). */
+export const PLAN_REQUIRED =
+  "Your Creekmasons plan doesn't include Warmly, so changes aren't syncing. They're saved on this device.";
+
+/**
+ * A line under the header while the server refuses a Creekmasons account
+ * because its plan leaves Warmly out (ADR-0018). Fixed words: no plan name
+ * and no price. The region is always in the page, empty otherwise, so a
+ * screen reader hears it when it appears.
+ */
+function PlanNotice(): JSX.Element {
+  const { plan } = useServices();
+  const [required, setRequired] = useState(() => plan.required());
+  useEffect(() => {
+    const update = (): void => {
+      setRequired(plan.required());
+    };
+    update();
+    return plan.subscribe(update);
+  }, [plan]);
+  return (
+    <div class="plan-notice">
+      <p role="status">
+        {required && (
+          <>
+            {PLAN_REQUIRED}{" "}
+            <Link href={pathFor("workshop-plan")}>What this means</Link>
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
 /**
  * Root component. Restores the signed-in session, owns the current path and
  * keeps it in step with the browser history, enforces the access rules, sets
@@ -412,6 +446,7 @@ export function App(props: AppProps): JSX.Element {
           <OfflineNotice state={state} />
           <UpdateNotice />
           <RemovedNotice state={state} />
+          <PlanNotice />
           <main>
             {view === undefined ? (
               <PageLayout title="Opening Warmly" />

@@ -9,6 +9,7 @@ include_external_packages = True
 name = Enforce layered architecture
 type = layers
 layers =
+    warmly.entrypoint
     warmly.main
     warmly.contract
     warmly.app

@@ -41,14 +41,13 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ["*.config.{js,ts}", "e2e/**/*.ts", "config/**/*.ts"],
+    files: [
+      "*.config.{js,ts}",
+      "e2e/**/*.ts",
+      "config/**/*.ts",
+      "deploy/**/*.ts",
+    ],
     languageOptions: { globals: globals.node },
-  },
-  {
-    // The sign-in smoke test runs the app's browser code under Node, and
-    // reads files and the environment to find the server it talks to.
-    files: ["tests/live/**/*.ts"],
-    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   {
     // Throwaway spikes: pages that run in a browser, and the Node scripts

@@ -7,6 +7,10 @@ Account B attacks account A. Whatever B sends, three things must hold:
 3. Where a request names A's data, the answer is the same as for data that
    does not exist, so B cannot even tell that A's data is there.
 
+The application trusts one issuer, the Creekmasons Clerk instance
+(ADR-0019), so the attacks include tokens that misuse its claims and
+tokens it never signed.
+
 PRD SEC-005, SEC-006, SYNC-007; AC-05, AC-20.
 """
 
@@ -19,6 +23,7 @@ import pytest
 from httpx2 import Response
 
 from tests.auth.devices import TestDevice
+from tests.auth.tokens import Signer
 from tests.security.matrix import (
     ATTACKS,
     CASES,
@@ -126,7 +131,9 @@ def _owner_fields(world: World, operation: Operation) -> list[Response]:
 
 def _expired_token(world: World, operation: Operation) -> list[Response]:
     past = int(time.time()) - 7200
-    stale = world.signer.token(sub=world.b.owner_id, iat=past, exp=past + 3600)
+    stale = world.signer.token(
+        sub=world.b.subject, iat=past, nbf=past - 10, exp=past + 3600
+    )
     answer = _send(world, world.b, operation, world.a.ids, token=stale)
     assert answer.status_code == 401, answer.text
     assert answer.json()["code"].startswith("auth.")
@@ -178,6 +185,23 @@ def _borrowed_device(world: World, operation: Operation) -> list[Response]:
     return [theirs, nobodys]
 
 
+def _refused_token(world: World, operation: Operation, token: str) -> list[Response]:
+    answer = _send(world, world.b, operation, world.a.ids, token=token)
+    assert answer.status_code == 401, answer.text
+    assert answer.json()["code"] == "auth.invalid_token"
+    return [answer]
+
+
+def _owner_id_as_subject(world: World, operation: Operation) -> list[Response]:
+    token = world.signer.token(sub=world.a.owner_id)
+    return _refused_token(world, operation, token)
+
+
+def _forged(world: World, operation: Operation) -> list[Response]:
+    impostor = Signer(key_id=world.signer.key_id)
+    return _refused_token(world, operation, impostor.token(sub=world.a.subject))
+
+
 RUNS: dict[str, Run] = {
     "another account's identifiers": _foreign_ids,
     "an owner field in the query, a header and the body": _owner_fields,
@@ -186,6 +210,8 @@ RUNS: dict[str, Run] = {
     "a replayed request": _replayed,
     "a revoked device": _revoked,
     "another account's device": _borrowed_device,
+    "a subject naming the other account's owner ID": _owner_id_as_subject,
+    "a forged token for the other account": _forged,
 }
 
 

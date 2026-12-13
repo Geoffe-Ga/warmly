@@ -21,20 +21,28 @@ the working rules.
 | Dependency-invalidation cascade | [ADR-0010](adr/0010-dependency-invalidation.md), [architecture/overview.md](architecture/overview.md) | Written |
 | Local development and CI | [`README.md`](../README.md), [`CLAUDE.md`](../CLAUDE.md), [runbooks/release-gates.md](runbooks/release-gates.md) | Written |
 | Provider compatibility report | [security/provider-compatibility-report.md](security/provider-compatibility-report.md), decided in [ADR-0007](adr/0007-ai-provider-browser-access.md) | **Partly.** Written from each provider's documentation and a spike with no key. Nothing has been checked with a real key, and ADR-0007 is proposed, not accepted (issue 41) |
-| Backup and restore drill | None | **Not written.** Needs hosting and a real backup service (issue 65) |
-| Incident response and rollback runbook | None | **Not written.** Needs a deploy pipeline to roll back (issues 61 and 64) |
-| Machine-executable release checklist | [release-checklist.md](release-checklist.md) is a list for people; the checks that are executable today are the Release Gate ([runbooks/release-gates.md](runbooks/release-gates.md)) | **Partly.** The items that need hosting cannot be run yet |
+| Backup and restore drill | [runbooks/railway.md](runbooks/railway.md#backups) says how to turn backups on | **Not written.** There are no backups until Railway Pro is turned on with Geoff's yes, and no restore has been tried (issue 65) |
+| Incident response and rollback runbook | [runbooks/railway.md](runbooks/railway.md#rollback) (rollback only) | **Partly.** Rollback is written but has not been tried on the deployed app; incident response is not written (issue 64) |
+| Machine-executable release checklist | [release-checklist.md](release-checklist.md) is a list for people; the checks that are executable today are the Release Gate ([runbooks/release-gates.md](runbooks/release-gates.md)) | **Partly.** The hosting items that can be checked from outside were checked once, on 2026-12-12 ([what the first deploys showed](runbooks/railway.md#what-the-first-deploys-showed)); after a deploy only the smoke check covers them, and a person has to run it |
 
 ## Everything else
 
 - **Decisions:** [adr/](adr/README.md).
+- **Creekmasons sign-in and the Workshop plan:**
+  [ADR-0018](adr/0018-creekmasons-sign-in-and-workshop-plan.md);
+  Creekmasons is the only sign-in:
+  [ADR-0019](adr/0019-creekmasons-only-sign-in.md);
+  access the owner grants without payment:
+  [ADR-0021](adr/0021-access-the-owner-grants.md).
 - **Security:** [authentication](security/authentication.md), the
   [isolation test matrix](security/isolation-test-matrix.md) (generated),
   the [threat model](security/threat-model.md).
-- **Runbooks:** [release gates](runbooks/release-gates.md),
-  [sync versions](runbooks/sync-versions.md), the
-  [sign-in smoke test](runbooks/sign-in-smoke-test.md) against a real
-  auth server.
+- **Hosting:** Warmly runs on Railway
+  ([ADR-0020](adr/0020-host-warmly-on-railway.md)); every setting and
+  variable is in the [Railway runbook](runbooks/railway.md).
+- **Runbooks:** [Railway](runbooks/railway.md),
+  [release gates](runbooks/release-gates.md),
+  [sync versions](runbooks/sync-versions.md).
 - **Accessibility:** [accessibility.md](accessibility.md): what is checked
   by machine and what no person has checked.
 - **Browsers and devices:** [support/browsers.md](support/browsers.md),

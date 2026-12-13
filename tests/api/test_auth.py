@@ -16,12 +16,22 @@ from tests.api.conftest import (
     InMemoryEnrollmentStore,
     InMemoryRequestCounters,
 )
-from tests.auth.tokens import AUDIENCE, ISSUER, OTHER_OWNER_ID, OWNER_ID, Signer
+from tests.auth.jwks_server import serving
+from tests.auth.tokens import (
+    FEATURE,
+    ISSUER,
+    OTHER_OWNER_ID,
+    OTHER_SUBJECT,
+    OWNER_ID,
+    PARTY,
+    Signer,
+    verifier,
+)
 from warmly.api.errors import PROBLEM_MEDIA_TYPE
 from warmly.app import create_app
+from warmly.auth.clerk import ClerkTokenVerifier
 from warmly.auth.dependency import CurrentOwner
-from warmly.auth.keys import KeysUnavailableError, StaticKeySource
-from warmly.auth.verifier import TokenVerifier
+from warmly.auth.keys import KeysUnavailableError
 from warmly.config import load_settings
 from warmly.logs import LOGGER_NAME
 from warmly.schemas.problem import Problem
@@ -119,13 +129,18 @@ def test_a_header_that_is_not_a_bearer_token_counts_as_missing(
     [
         pytest.param({"exp": 1}, "auth.invalid_token", id="expired"),
         pytest.param(
-            {"iss": "https://evil.example.test/auth/v1"},
+            {"iss": "https://evil.example.test"},
             "auth.invalid_token",
             id="wrong issuer",
         ),
-        pytest.param({"aud": "other"}, "auth.invalid_token", id="wrong audience"),
+        pytest.param({"aud": "other"}, "auth.invalid_token", id="an audience"),
         pytest.param(
-            {"user_metadata": {"email_verified": False}},
+            {"azp": "https://evil.example.test"},
+            "auth.invalid_token",
+            id="another site's token",
+        ),
+        pytest.param(
+            {"email_verified": False},
             "auth.email_not_verified",
             id="unverified email",
         ),
@@ -203,7 +218,7 @@ def test_two_tokens_resolve_to_two_owners(whoami: FastAPI, signer: Signer) -> No
 
     first = client.get("/test/whoami", headers=_bearer(signer.token()))
     second = client.get(
-        "/test/whoami", headers=_bearer(signer.token(sub=OTHER_OWNER_ID))
+        "/test/whoami", headers=_bearer(signer.token(sub=OTHER_SUBJECT))
     )
 
     assert UUID(first.json()["owner_id"]) == UUID(OWNER_ID)
@@ -214,12 +229,10 @@ def test_a_given_verifier_is_used_with_a_database_built_from_settings(
     signer: Signer, enrollment_store: InMemoryEnrollmentStore
 ) -> None:
     """Supplying only the verifier still gives a working application."""
-    verifier = TokenVerifier(
-        issuer=ISSUER, audience=AUDIENCE, keys=StaticKeySource([signer.jwk()])
-    )
+    token_verifier = verifier(signer)
     app = create_app(
         load_settings({}),
-        token_verifier=verifier,
+        token_verifier=token_verifier,
         enrollment_store=enrollment_store,
         request_counters=InMemoryRequestCounters(),
     )
@@ -233,12 +246,20 @@ def test_a_given_verifier_is_used_with_a_database_built_from_settings(
     assert response.status_code == 200
 
 
+def _clerk_settings(issuer: str) -> dict[str, str]:
+    """Return the environment of an API that trusts one Clerk instance."""
+    return {"WARMLY_CLERK_ISSUER": issuer, "WARMLY_CLERK_AUTHORIZED_PARTIES": PARTY}
+
+
 def test_the_default_verifier_refuses_a_token_it_cannot_check() -> None:
     """With no provider reachable, the built-in verifier fails closed."""
-    settings = load_settings({"WARMLY_AUTH_ISSUER": "http://127.0.0.1:9/auth/v1"})
+    unreachable = "http://127.0.0.1:9"
+    settings = load_settings(_clerk_settings(unreachable))
     app = create_app(settings, database=FakeDatabase())
 
-    response = TestClient(app).get("/v1/devices", headers=_bearer(Signer().token()))
+    response = TestClient(app).get(
+        "/v1/devices", headers=_bearer(Signer().token(iss=unreachable))
+    )
 
     assert response.status_code == 503
     assert response.json()["code"] == "auth.unavailable"
@@ -252,10 +273,51 @@ class _NoKeys:
         raise KeysUnavailableError
 
 
+@pytest.mark.parametrize(
+    "token",
+    [
+        Signer(key_id="unpublished-key").token(),
+        Signer().token(iss="https://unknown.example.test"),
+    ],
+    ids=["a key the issuer does not publish", "an issuer that is not configured"],
+)
+def test_a_token_the_configured_issuer_did_not_sign_is_refused(token: str) -> None:
+    """Built from settings, a token is judged only by the issuer's published keys.
+
+    The key set is really fetched, from a loopback server. A key it does not
+    publish, or a token naming another issuer, is a 401.
+    """
+    with serving({"": [Signer().jwk()]}) as origin:
+        settings = load_settings(_clerk_settings(origin))
+        app = create_app(settings, database=FakeDatabase())
+
+        response = TestClient(app).get("/v1/devices", headers=_bearer(token))
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "auth.invalid_token"
+
+
+def test_the_api_built_from_settings_checks_creekmasons_tokens() -> None:
+    """The Creekmasons instance is the one issuer the API trusts (ADR-0019)."""
+    app = create_app(
+        load_settings(_clerk_settings("https://clerk.example.test")),
+        database=FakeDatabase(),
+    )
+
+    assert isinstance(app.state.token_verifier, ClerkTokenVerifier)
+
+
 def test_unreachable_signing_keys_are_a_503_not_a_401(signer: Signer) -> None:
     """The client must keep its session when the fault is the server's."""
-    verifier = TokenVerifier(issuer=ISSUER, audience=AUDIENCE, keys=_NoKeys())
-    app = create_app(token_verifier=verifier, database=FakeDatabase())
+    app = create_app(
+        token_verifier=ClerkTokenVerifier(
+            issuer=ISSUER,
+            authorized_parties=(PARTY,),
+            required_feature=FEATURE,
+            keys=_NoKeys(),
+        ),
+        database=FakeDatabase(),
+    )
     response = TestClient(app).get("/v1/devices", headers=_bearer(signer.token()))
 
     assert response.status_code == 503

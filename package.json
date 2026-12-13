@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "npm run type-check && vite build",
+    "build": "npm run type-check && vite build && scripts/deploy/verify-artefact.sh dist",
     "preview": "vite preview --port 4173 --strictPort",
     "build:e2e": "vite build --mode e2e --outDir dist-e2e",
     "preview:e2e": "vite preview --outDir dist-e2e --strictPort",
@@ -48,7 +48,7 @@
     "workbox-window": "7.4.1"
   },
   "dependencies": {
-    "@supabase/auth-js": "2.119.2",
+    "@clerk/clerk-js": "6.50.1",
     "preact": "11.2.0"
   }
 }

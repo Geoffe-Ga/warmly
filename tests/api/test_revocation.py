@@ -30,12 +30,17 @@ from tests.auth.devices import (
     DeviceAuth,
     TestDevice,
 )
-from tests.auth.tokens import AUDIENCE, ISSUER, OTHER_OWNER_ID, OWNER_ID, REMOVE, Signer
+from tests.auth.tokens import (
+    OTHER_OWNER_ID,
+    OTHER_SUBJECT,
+    OWNER_ID,
+    REMOVE,
+    Signer,
+    verifier,
+)
 from warmly.api.devices import REAUTHENTICATION_SECONDS
 from warmly.api.errors import PROBLEM_MEDIA_TYPE
 from warmly.app import create_app
-from warmly.auth.keys import StaticKeySource
-from warmly.auth.verifier import TokenVerifier
 from warmly.logs import LOGGER_NAME
 
 REVOKE = f"/v1/devices/{DEVICE_ID}/revoke"
@@ -191,7 +196,7 @@ def test_another_owner_cannot_revoke_my_device(
     """Their request gets the same 404 as for a device that does not exist (AC-05)."""
     theirs = TestDevice(device_id="d0000000-0000-4000-8000-0000000000ee")
     device_store.add(OTHER_OWNER_ID, theirs)
-    other = _client(app, signer, theirs, sub=OTHER_OWNER_ID)
+    other = _client(app, signer, theirs, sub=OTHER_SUBJECT)
     unknown = "/v1/devices/99999999-9999-4999-8999-999999999999/revoke"
 
     mine = other.post(REVOKE)
@@ -211,25 +216,22 @@ def test_a_session_token_alone_cannot_revoke(
     assert not device_store.devices[UUID(DEVICE_ID)].revoked
 
 
+_TOO_LONG_AGO = REAUTHENTICATION_SECONDS // 60 + 1
+
+
 @pytest.mark.parametrize(
-    "amr",
+    "fva",
     [
         REMOVE,
         None,
         [],
-        "password",
-        ["password"],
-        [{"method": "otp", "timestamp": int(time.time())}],
-        [{"method": "password"}],
-        [{"method": "password", "timestamp": "now"}],
-        [{"method": "password", "timestamp": True}],
-        [
-            {
-                "method": "password",
-                "timestamp": int(time.time()) - REAUTHENTICATION_SECONDS - 1,
-            }
-        ],
-        [{"method": "password", "timestamp": int(time.time()) + 3600}],
+        "0",
+        [0],
+        [-1, -1],
+        [True, -1],
+        ["0", -1],
+        [0.0, -1],
+        [_TOO_LONG_AGO, -1],
         [None, 7],
     ],
     ids=[
@@ -237,26 +239,25 @@ def test_a_session_token_alone_cannot_revoke(
         "null",
         "empty",
         "not a list",
-        "names without times",
-        "another method",
-        "no time",
-        "time as text",
-        "time as a boolean",
+        "one age only",
+        "never verified",
+        "age as a boolean",
+        "age as text",
+        "age as a fraction",
         "too long ago",
-        "in the future",
         "junk entries",
     ],
 )
-def test_revoking_needs_a_password_entered_recently(
+def test_revoking_needs_a_first_factor_verified_recently(
     app: FastAPI,
     signer: Signer,
     device: TestDevice,
     second_device: TestDevice,
     device_store: InMemoryDeviceStore,
-    amr: Any,
+    fva: Any,
 ) -> None:
     """Someone who picks up an unlocked device cannot revoke the others."""
-    stale = _client(app, signer, device, amr=amr)
+    stale = _client(app, signer, device, fva=fva)
 
     _problem(stale.post(REVOKE_OTHER), 403, "auth.reauthentication_required")
     assert not device_store.devices[UUID(OTHER_DEVICE_ID)].revoked
@@ -265,21 +266,11 @@ def test_revoking_needs_a_password_entered_recently(
     assert stale.get("/v1/devices").status_code == 200
 
 
-def test_the_latest_password_entry_is_the_one_that_counts(
+def test_a_recent_first_factor_counts_whatever_the_second(
     app: FastAPI, signer: Signer, device: TestDevice, second_device: TestDevice
 ) -> None:
-    """The latest password entry is the one that counts."""
-    now = int(time.time())
-    fresh = _client(
-        app,
-        signer,
-        device,
-        amr=[
-            {"method": "password", "timestamp": now - 86_400},
-            {"method": "otp", "timestamp": now},
-            {"method": "password", "timestamp": now - 10},
-        ],
-    )
+    """Only the first factor's age is judged: ``fva[0]``, not ``fva[1]``."""
+    fresh = _client(app, signer, device, fva=[0, 600])
 
     assert fresh.post(REVOKE_OTHER).status_code == 200
 
@@ -297,16 +288,14 @@ def test_the_password_window_is_judged_by_the_servers_clock(
     clock = [float(entered + REAUTHENTICATION_SECONDS)]
     app = create_app(
         database=FakeDatabase(),
-        token_verifier=TokenVerifier(
-            issuer=ISSUER, audience=AUDIENCE, keys=StaticKeySource([signer.jwk()])
-        ),
+        token_verifier=verifier(signer),
         recovery_store=recovery_store,
         device_store=device_store,
         enrollment_store=enrollment_store,
         request_counters=InMemoryRequestCounters(),
         clock=lambda: clock[0],
     )
-    token = signer.token(amr=[{"method": "password", "timestamp": entered}])
+    token = signer.token(iat=entered, nbf=entered - 10, fva=[0, -1])
 
     def revoke(target: str) -> Any:
         """Ask to revoke a device, signed at the application's current time."""

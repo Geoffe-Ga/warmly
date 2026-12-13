@@ -10,9 +10,10 @@ import {
 } from "../../../src/testing/fake-key-vault";
 
 import {
-  ACCOUNT,
+  creekmasonsServices,
   heading,
   renderApp,
+  returnFromCreekmasons,
   setUpKeys,
   testServices,
 } from "./helpers";
@@ -55,15 +56,11 @@ async function declineDeviceTrust(): Promise<void> {
 }
 
 describe("onboarding (AC-01, DEV-006)", () => {
-  it("registers, verifies, confirms the recovery key and reaches Home", async () => {
-    const services = await renderApp("/welcome");
+  it("signs in with Creekmasons, confirms the recovery key and reaches Home", async () => {
+    const services = await returnFromCreekmasons(
+      creekmasonsServices().services,
+    );
 
-    await fill("Email", ACCOUNT.email);
-    await fill("Password", ACCOUNT.password);
-    await press("Create account");
-    await onHeading("Check your email");
-
-    await press("I've opened the link");
     await onHeading("Save your recovery key");
     expect(services.session.state).toBe("signed_in_locked");
     expect(screen.getByTestId("recovery-key").textContent).toBe(
@@ -113,30 +110,16 @@ describe("onboarding (AC-01, DEV-006)", () => {
     expect(screen.getByText(/shown only once and is not kept/)).toBeDefined();
   });
 
-  it("explains invalid fields and focuses the first one", async () => {
-    await renderApp("/welcome");
+  it("tells the user signing in does not unlock the journal", async () => {
+    await renderApp("/sign-in", creekmasonsServices().services);
 
-    await fill("Email", "not-an-email");
-    await fill("Password", "short");
-    await press("Create account");
-
-    const email = screen.getByLabelText("Email");
-    expect(email.getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByText(/like name@example.com/)).toBeDefined();
-    expect(screen.getByText("Use at least 12 characters.")).toBeDefined();
-    expect(document.activeElement).toBe(email);
-    expect(heading().textContent).toBe("Create your account");
+    expect(
+      screen.getByText(/only this device or your\s+recovery key can open/),
+    ).toBeDefined();
   });
 
-  it("tells the user the password does not unlock the journal", async () => {
-    await renderApp("/welcome");
-
-    expect(screen.getByText(/does not unlock your journal/)).toBeDefined();
-  });
-
-  it("can retry key creation after it fails, without verifying again", async () => {
-    const services = testServices();
-    await services.auth.register(ACCOUNT.email, ACCOUNT.password);
+  it("can retry key creation after it fails", async () => {
+    const { services, left } = creekmasonsServices();
     const createKeys = services.vault.createAccountKeys.bind(services.vault);
     let attempts = 0;
     services.vault.createAccountKeys = () => {
@@ -145,44 +128,29 @@ describe("onboarding (AC-01, DEV-006)", () => {
         ? Promise.reject(new Error("storage unavailable"))
         : createKeys();
     };
-    await renderApp("/welcome/verify", services);
+    await returnFromCreekmasons(services);
 
-    await press("I've opened the link");
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Something went wrong",
     );
-    expect(heading().textContent).toBe("Check your email");
     expect(services.session.state).toBe("signed_out");
 
-    await press("I've opened the link");
+    await press("Try again");
+    expect(left.at(-1)).toBe("/sign-in/creekmasons");
+    cleanup();
+    await renderApp("/sign-in/creekmasons", services);
     await onHeading("Save your recovery key");
 
     expect(attempts).toBe(2);
-    expect(screen.queryByText(/couldn't confirm your email/)).toBeNull();
     expect(services.session.state).toBe("signed_in_locked");
-  });
-
-  it("stays on the verify screen when the email is not verified yet", async () => {
-    const services = await renderApp("/welcome/verify");
-
-    await press("I've opened the link");
-
-    expect(
-      await screen.findByText(/couldn't confirm your email/),
-    ).toBeDefined();
-    expect(services.session.state).toBe("signed_out");
-    expect(heading().textContent).toBe("Check your email");
   });
 });
 
 describe("the recovery key never outlives its onboarding (DEV-006)", () => {
   async function atRecoveryKeyScreen() {
-    const services = await renderApp("/welcome");
-    await fill("Email", ACCOUNT.email);
-    await fill("Password", ACCOUNT.password);
-    await press("Create account");
-    await onHeading("Check your email");
-    await press("I've opened the link");
+    const services = await returnFromCreekmasons(
+      creekmasonsServices().services,
+    );
     await onHeading("Save your recovery key");
     return services;
   }
@@ -194,7 +162,6 @@ describe("the recovery key never outlives its onboarding (DEV-006)", () => {
     await press("Sign out");
     await onHeading("Sign in");
     expect(services.onboarding.recoveryKey).toBeUndefined();
-    expect(services.onboarding.emailVerified).toBe(false);
 
     // Someone else now signs in on this device and opens the screen directly.
     cleanup();
@@ -293,10 +260,7 @@ describe("the recovery key never outlives its onboarding (DEV-006)", () => {
 
 describe("sign in, unlock and recover", () => {
   async function existingAccount(trustedDevice: boolean) {
-    const services = testServices();
-    await services.auth.register(ACCOUNT.email, ACCOUNT.password);
-    await services.auth.completeVerification();
-    await services.auth.signOut();
+    const { services } = creekmasonsServices();
     await setUpKeys(services.vault);
     services.vault.lock();
     if (!trustedDevice) {
@@ -306,11 +270,8 @@ describe("sign in, unlock and recover", () => {
   }
 
   it("signs in on a trusted device and unlocks there", async () => {
-    const services = await renderApp("/sign-in", await existingAccount(true));
+    const services = await returnFromCreekmasons(await existingAccount(true));
 
-    await fill("Email", ACCOUNT.email);
-    await fill("Password", ACCOUNT.password);
-    await press("Sign in");
     await onHeading("Warmly is locked");
     expect(services.session.state).toBe("signed_in_locked");
 
@@ -323,11 +284,8 @@ describe("sign in, unlock and recover", () => {
   });
 
   it("signs in on a new device and asks for the recovery key (AC-18)", async () => {
-    const services = await renderApp("/sign-in", await existingAccount(false));
+    const services = await returnFromCreekmasons(await existingAccount(false));
 
-    await fill("Email", ACCOUNT.email);
-    await fill("Password", ACCOUNT.password);
-    await press("Sign in");
     await onHeading("Unlock with your recovery key");
 
     await fill("Recovery key", " fake-key0-not0-real-0000-test ");
@@ -337,12 +295,9 @@ describe("sign in, unlock and recover", () => {
     expect(services.session.state).toBe("unlocked");
   });
 
-  it("signing in alone never unlocks: the password is not a key (DEV-006)", async () => {
-    const services = await renderApp("/sign-in", await existingAccount(false));
+  it("signing in alone never unlocks: the account is not a key (DEV-006)", async () => {
+    const services = await returnFromCreekmasons(await existingAccount(false));
 
-    await fill("Email", ACCOUNT.email);
-    await fill("Password", ACCOUNT.password);
-    await press("Sign in");
     await onHeading("Unlock with your recovery key");
 
     expect(services.session.state).toBe("signed_in_locked");
@@ -364,15 +319,14 @@ describe("sign in, unlock and recover", () => {
   });
 
   it("finishes setting up an account whose onboarding was abandoned", async () => {
-    const services = testServices();
-    await services.auth.register(ACCOUNT.email, ACCOUNT.password);
-    await services.auth.completeVerification();
-    await services.auth.signOut();
-    await renderApp("/sign-in", services);
-
-    await fill("Email", ACCOUNT.email);
-    await fill("Password", ACCOUNT.password);
-    await press("Sign in");
+    const services = await returnFromCreekmasons(
+      creekmasonsServices().services,
+    );
+    await onHeading("Save your recovery key");
+    cleanup();
+    services.onboarding.clear();
+    services.session.signOut();
+    await returnFromCreekmasons(services);
     await onHeading("Save your recovery key");
 
     expect(screen.getByTestId("recovery-key").textContent).toBe(
@@ -519,154 +473,6 @@ describe("sign in, unlock and recover", () => {
         name: "Unlock with your recovery key",
       }),
     ).toBeDefined();
-  });
-
-  it("gives the same message for a wrong password and an unknown email", async () => {
-    await renderApp("/sign-in", await existingAccount(true));
-
-    await fill("Email", ACCOUNT.email);
-    await fill("Password", "the wrong password");
-    await press("Sign in");
-    const first = (await screen.findByRole("alert")).textContent;
-    cleanup();
-
-    await renderApp("/sign-in", await existingAccount(true));
-    await fill("Email", "nobody@example.com");
-    await fill("Password", "the wrong password");
-    await press("Sign in");
-    const second = (await screen.findByRole("alert")).textContent;
-
-    expect(first).toBe(second);
-    expect(first).toContain("don't match");
-  });
-
-  it("tells an unverified user to open the emailed link", async () => {
-    const services = testServices();
-    await services.auth.register(ACCOUNT.email, ACCOUNT.password);
-    await renderApp("/sign-in", services);
-
-    await fill("Email", ACCOUNT.email);
-    await fill("Password", ACCOUNT.password);
-    await press("Sign in");
-
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "isn't verified yet",
-    );
-  });
-
-  it("requires both fields before signing in", async () => {
-    await renderApp("/sign-in");
-
-    await press("Sign in");
-
-    expect(screen.getByText("Enter your password.")).toBeDefined();
-    expect(document.activeElement).toBe(screen.getByLabelText("Email"));
-  });
-});
-
-describe("password reset (DEV-006)", () => {
-  it("confirms without revealing whether the address has an account", async () => {
-    await renderApp("/sign-in/reset");
-
-    await fill("Email", "anyone@example.com");
-    await press("Send reset link");
-
-    expect(
-      await screen.findByText(/If that address has an account/),
-    ).toBeDefined();
-  });
-
-  it("states that a new password does not unlock the journal", async () => {
-    await renderApp("/sign-in/reset");
-
-    expect(screen.getByText(/It does not unlock your journal/)).toBeDefined();
-  });
-
-  it("checks the address before sending", async () => {
-    await renderApp("/sign-in/reset");
-
-    await fill("Email", "nope");
-    await press("Send reset link");
-
-    expect(screen.getByText(/like name@example.com/)).toBeDefined();
-    expect(screen.queryByText(/If that address has an account/)).toBeNull();
-  });
-});
-
-describe("choosing a new password from the emailed link (DEV-006)", () => {
-  const NEW_PASSWORD = ["staple", "window", "orange"].join(" ");
-
-  async function accountWithResetRequested() {
-    const services = testServices();
-    await services.auth.register(ACCOUNT.email, ACCOUNT.password);
-    await services.auth.completeVerification();
-    await services.auth.signOut();
-    await setUpKeys(services.vault);
-    services.vault.forgetThisDevice();
-    await services.auth.requestPasswordReset(ACCOUNT.email);
-    return services;
-  }
-
-  it("sets the password, leaves the user signed out and points to sign in", async () => {
-    const services = await accountWithResetRequested();
-    await renderApp("/sign-in/new-password", services);
-
-    await fill("New password", NEW_PASSWORD);
-    await press("Save new password");
-
-    expect(
-      await screen.findByText(/Sign in with your new password/),
-    ).toBeDefined();
-    expect(
-      screen.getByText(/you still need\s+a device you already use/),
-    ).toBeDefined();
-    expect(screen.queryByLabelText("New password")).toBeNull();
-    expect(services.session.state).toBe("signed_out");
-    await expect(services.auth.isSignedIn()).resolves.toBe(false);
-
-    await userEvent.click(screen.getByRole("link", { name: "Sign in" }));
-    await onHeading("Sign in");
-    await fill("Email", ACCOUNT.email);
-    await fill("Password", NEW_PASSWORD);
-    await press("Sign in");
-    await onHeading("Unlock with your recovery key");
-  });
-
-  it("says the password does not unlock the journal", async () => {
-    await renderApp("/sign-in/new-password");
-
-    expect(screen.getByText(/it does not unlock your journal/)).toBeDefined();
-  });
-
-  it("checks the length before sending anything", async () => {
-    const services = await accountWithResetRequested();
-    await renderApp("/sign-in/new-password", services);
-
-    await fill("New password", "short");
-    await press("Save new password");
-
-    expect(screen.getByText(/Use at least 12 characters/)).toBeDefined();
-    expect(document.activeElement).toBe(screen.getByLabelText("New password"));
-    // The link was not spent on the invalid attempt.
-    await fill("New password", NEW_PASSWORD);
-    await press("Save new password");
-    expect(
-      await screen.findByText(/Sign in with your new password/),
-    ).toBeDefined();
-  });
-
-  it("explains an expired or used link and offers a new one", async () => {
-    await renderApp("/sign-in/new-password");
-
-    await fill("New password", NEW_PASSWORD);
-    await press("Save new password");
-
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "expired or was already used",
-    );
-    expect(
-      screen.getByRole("link", { name: "Send a new one" }).getAttribute("href"),
-    ).toBe("/sign-in/reset");
   });
 });
 

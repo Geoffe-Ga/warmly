@@ -25,12 +25,12 @@ flowchart LR
     db[("PostgreSQL<br/>ciphertext, owner-only rows")]
   end
 
-  auth["Supabase Auth<br/>accounts and sessions"]
+  auth["Creekmasons (Clerk)<br/>account, sessions and plan"]
   ai["The person's chosen AI provider"]
 
   ui --> crypto --> idb
   ui -- "signed requests,<br/>ciphertext only" --> api --> db
-  ui -- "email, password" --> auth
+  ui -- "sign in, on Clerk's pages" --> auth
   auth -. "signing keys,<br/>to verify tokens" .-> api
   ui -- "readable text, only when the person<br/>asks and agrees each time" --> ai
 ```
@@ -80,9 +80,10 @@ flowchart TD
   a new one; or pairing with a device that is already unlocked, which
   sends the root key encrypted to the new device after a code is typed
   ([ADR-0005](../adr/0005-device-identity-and-pairing.md)).
-- **Lost** if the recovery key and every trusted device are lost. A
-  password reset does not bring the journal back: the account password
-  never derives or unlocks a key.
+- **Lost** if the recovery key and every trusted device are lost.
+  Resetting the Creekmasons password does not bring the journal back: the
+  account password never derives or unlocks a key
+  ([ADR-0019](../adr/0019-creekmasons-only-sign-in.md)).
 - The envelope format and the derivations:
   [ADR-0003](../adr/0003-key-hierarchy-and-envelope.md).
 

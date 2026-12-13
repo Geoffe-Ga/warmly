@@ -25,27 +25,29 @@ contract and not in this matrix fails the suite.
 5. **a replayed request.** A captured, validly signed request sent a second time.
 6. **a revoked device.** A device of B's that B has removed.
 7. **another account's device.** B's token with a request signed by A's device.
+8. **a subject naming the other account's owner ID.** A session token, signed by the trusted Creekmasons instance, whose subject is A's account ID. The owner is derived from the issuer and a Clerk user ID, never taken from the subject (ADR-0018).
+9. **a forged token for the other account.** A token naming A's Clerk user, signed with a key the API does not trust but under the trusted key's ID. Only the instance's own published keys vouch for a token.
 
 ## Routes
 
-| Route | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `GET /v1/sync/changes` | n/a | tested | tested | tested | tested | tested | tested |
-| `POST /v1/sync/operations` | tested | tested | tested | tested | tested | tested | tested |
-| `GET /v1/devices` | n/a | tested | tested | tested | tested | tested | tested |
-| `POST /v1/devices` | tested | tested | tested | tested | n/a | n/a | n/a |
-| `PATCH /v1/devices/{device_id}` | tested | tested | tested | tested | tested | tested | tested |
-| `POST /v1/devices/{device_id}/revoke` | tested | tested | tested | tested | tested | tested | tested |
-| `POST /v1/enrollments` | tested | tested | tested | n/a | n/a | n/a | n/a |
-| `GET /v1/enrollments/open` | n/a | tested | tested | tested | tested | tested | tested |
-| `GET /v1/enrollments/{enrollment_id}` | tested | tested | tested | n/a | n/a | n/a | n/a |
-| `POST /v1/enrollments/{enrollment_id}/claim` | tested | tested | tested | tested | tested | tested | tested |
-| `POST /v1/enrollments/{enrollment_id}/reveal` | tested | tested | tested | n/a | n/a | n/a | n/a |
-| `POST /v1/enrollments/{enrollment_id}/cancel` | tested | tested | tested | n/a | n/a | n/a | n/a |
-| `POST /v1/enrollments/{enrollment_id}/approve` | tested | tested | tested | tested | tested | tested | tested |
-| `POST /v1/enrollments/{enrollment_id}/reject` | tested | tested | tested | tested | tested | tested | tested |
-| `GET /v1/recovery-envelope` | n/a | tested | tested | n/a | n/a | n/a | n/a |
-| `PUT /v1/recovery-envelope` | n/a | tested | tested | tested | tested | tested | tested |
+| Route | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `GET /v1/sync/changes` | n/a | tested | tested | tested | tested | tested | tested | tested | tested |
+| `POST /v1/sync/operations` | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| `GET /v1/devices` | n/a | tested | tested | tested | tested | tested | tested | tested | tested |
+| `POST /v1/devices` | tested | tested | tested | tested | n/a | n/a | n/a | tested | tested |
+| `PATCH /v1/devices/{device_id}` | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| `POST /v1/devices/{device_id}/revoke` | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| `POST /v1/enrollments` | tested | tested | tested | n/a | n/a | n/a | n/a | tested | tested |
+| `GET /v1/enrollments/open` | n/a | tested | tested | tested | tested | tested | tested | tested | tested |
+| `GET /v1/enrollments/{enrollment_id}` | tested | tested | tested | n/a | n/a | n/a | n/a | tested | tested |
+| `POST /v1/enrollments/{enrollment_id}/claim` | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| `POST /v1/enrollments/{enrollment_id}/reveal` | tested | tested | tested | n/a | n/a | n/a | n/a | tested | tested |
+| `POST /v1/enrollments/{enrollment_id}/cancel` | tested | tested | tested | n/a | n/a | n/a | n/a | tested | tested |
+| `POST /v1/enrollments/{enrollment_id}/approve` | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| `POST /v1/enrollments/{enrollment_id}/reject` | tested | tested | tested | tested | tested | tested | tested | tested | tested |
+| `GET /v1/recovery-envelope` | n/a | tested | tested | n/a | n/a | n/a | n/a | tested | tested |
+| `PUT /v1/recovery-envelope` | n/a | tested | tested | tested | tested | tested | tested | tested | tested |
 
 `n/a` means the attack has no meaning for the route: it names no data, or it is one of the routes a device uses before it is registered and so cannot require a registered device's signature (ADR-0005).
 

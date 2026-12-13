@@ -1,86 +1,134 @@
 # Warmly
 
-A private, warm, journal-like **PWA for personal relationship reflection** and for
+A private, journal-like **PWA for reflecting on your own relationship** and for
 preparing calm, constructive face-to-face conversations.
 
-People record their own experiences over time, ask questions about their own history,
-and turn selected entries into editable **conversation cards** to read aloud or print.
-Each account is completely independent: there is no partner linking, sharing or
-household data, and no account can see another's writing.
+A person records their own experiences over time, asks questions about their own
+history, and turns selected entries into editable **conversation cards** to read
+aloud or print. Each account is completely independent: there is no partner linking,
+sharing or household data, and no account can see another's writing.
 
-> **Status:** pre-implementation. The repository currently contains the quality
-> scaffold only (tooling, CI, agent context). The product specification lives in
-> [`docs/plans/relationship_communication_agent_prd.md`](docs/plans/relationship_communication_agent_prd.md),
-> which is the source of truth for scope, security invariants and acceptance criteria.
+The product specification is
+[`docs/plans/relationship_communication_agent_prd.md`](docs/plans/relationship_communication_agent_prd.md).
+It is the source of truth for scope, security invariants and acceptance criteria.
+[`docs/README.md`](docs/README.md) is the index of every other document.
 
-## What it does (MVP)
+## What it does
 
-- **Journal**: three required prompts per entry (*What's going well? / What would you
-  like to improve? / Since your last entry, how has your partner helped you feel loved?*),
-  an optional emotional check-in, offline drafts, in-place edit and permanent delete.
-- **Reflect**: ask your own question about your journal history and get a conversational,
-  source-cited answer. Inferences are presented as hypotheses, never verdicts. AI runs
-  **only** when you explicitly submit.
-- **Prepare for a Conversation**: pick entries yourself; AI groups them into up to three
-  thematic cards built from labelled segments (observation, feeling, need, request,
-  appreciation, curiosity). A learning mode explains each segment, and every card is
-  fully editable. Cards can be collected, presented one at a time, or printed.
-- **Optional post-conversation reflection**: a private, lightweight form.
+- **Journal.** Each entry answers three prompts (_What's going well? / What would you
+  like to improve? / Since your last entry, how has your partner helped you feel
+  loved?_), with an optional check-in of feelings the person ticks. Drafts are saved
+  as they are typed. Entries can be listed, read, searched on the device, edited in
+  place and deleted for good.
+- **Reflect.** The person asks their own question about their journal and gets an
+  answer that cites the entries it rests on. Every citation is checked against what
+  was sent, and an answer that fails a check is refused whole. A reflection can hold
+  follow-up questions, be finished into a read-only state, and be deleted.
+- **Prepare for a Conversation.** Collections of conversation cards. A card can be
+  written by hand, or drafted from journal entries the person ticks, as labelled
+  parts (observation, feeling, need, request, appreciation, curiosity). A learning
+  mode explains each part and what it rests on. Every card can be rewritten,
+  reordered, presented one at a time and printed.
+- **After a conversation.** An optional private note, written only when the person
+  chooses to. Nothing asks for one.
+- **Devices.** A recovery key made at sign-up, pairing a new device from an unlocked
+  one, removing a device, a manual lock that is always one press away, and a lock
+  after 30 minutes without activity.
+- **Offline.** The app installs, and writing, reading, searching and cards work with
+  no connection. Changes sync when there is one. A record changed in two places is
+  shown to the person, who chooses; the app never picks a winner.
+- **Help and privacy pages** that say in fixed words what Warmly is not (therapy, a
+  crisis service, a judge) and where its privacy ends.
 
 Deliberately **not** included: partner sharing, scores, streaks, notifications,
-diagnosis, automated or background AI analysis, voice, or AI model selection.
+diagnosis, automatic or background AI, voice, and any reading of journal text for the
+app's own purposes.
+
+### AI
+
+AI runs only when the person presses the button for it and agrees, in a dialog that
+says what will be sent and where, to that one request. Nothing is retried and there
+is no second provider to fall back to. Editing or deleting a journal entry removes
+what AI built from it; nothing is regenerated.
+
+**This repository connects no real AI provider.** Everything up to the provider is
+built: the single gateway, consent, the request budget, the instructions, and the
+checks on every answer. Development and end-to-end builds answer with a stand-in.
+How a provider would be called from the browser with the person's own key is
+described in [ADR-0007](docs/adr/0007-ai-provider-browser-access.md), which is a
+proposal and not an accepted decision. A Warmly server never relays AI requests.
 
 ## Privacy model
 
-- **End-to-end encrypted.** Journal content, cards, reflections, provenance and AI
-  credentials are encrypted in the browser before sync. The server stores only
-  ciphertext plus the minimum metadata needed to sync.
-- **Bring your own key (BYOK).** OpenAI or Anthropic API keys are stored encrypted and
-  synced only across the same user's devices. Plaintext goes from the browser straight
-  to the chosen provider, never through the backend, and only after explicit,
-  disclosed consent for each request.
-- **Devices and recovery.** Each account has a personal recovery key; you can enrol a new
-  device from an unlocked one, revoke devices, and rely on a 30-minute inactivity lock.
-  A password reset alone cannot decrypt data.
-- **Offline-first.** IndexedDB holds encrypted records. Sync uses revisions with
-  compare-and-swap, keeps manual conflict resolution, and records deletions durably as
-  tombstones.
+- **Encrypted on the device.** Journal entries, cards, reflections and notes are
+  encrypted in the browser before they are stored or synced. The servers hold
+  ciphertext and the least metadata that sync needs, and cannot read it.
+- **Keys stay with the person.** A password reset alone cannot decrypt anything: the
+  recovery key or a paired device is needed. The root key leaves a device only
+  through pairing, encrypted to the new device, after a code has been typed.
+- **Every request is signed by a device.** The API checks the account's access token
+  and a signature from one of its devices on every route but health, and a removed
+  device is refused at once.
+- **Sync never overwrites.** Changes use compare-and-swap on a revision. A refused
+  change stays on the device until the person settles it, and a deletion is durable:
+  a deleted record never comes back.
+- **Local storage is encrypted too.** IndexedDB holds records only as encrypted
+  envelopes, with no search index and no decrypted cache. Search is built in memory
+  and is gone when the app locks.
+- **A strict Content Security Policy**, no analytics, and a service worker that
+  caches only the public app shell.
 
-The full threat model, including residual risks, is in §4 of the PRD.
+The threat model, with the risks that remain, is in
+[`docs/security/threat-model.md`](docs/security/threat-model.md).
 
 ## Architecture
 
-| Layer | Technology | Responsibility |
-| --- | --- | --- |
-| Frontend | TypeScript PWA (Vite + vite-plugin-pwa) | All UI, client-side crypto, IndexedDB storage, local search, AI provider adapters (`AIProvider`: OpenAI / Anthropic) |
-| Backend | Python **FastAPI** | Owner-scoped encrypted sync (`/v1/sync/*`), device enrollment/revocation, health. Never sees plaintext. |
-| Data / Auth | Supabase Auth + managed PostgreSQL | Identity; ciphertext persistence with deny-by-default row-level ownership |
-| Ops | GitHub Actions | Fail-closed CI/CD, autonomous deploy with rollback gates, 30-day encrypted backups |
+| Layer       | Technology                       | Responsibility                                          |
+| ----------- | -------------------------------- | ------------------------------------------------------- |
+| Frontend    | TypeScript PWA (Preact, Vite)    | UI, encryption, local storage and search, sync, AI gate |
+| Backend     | Python FastAPI                   | Sync of ciphertext, devices, recovery envelopes         |
+| Data / Auth | PostgreSQL, Clerk (Creekmasons)  | Owner-only rows of ciphertext; identity                 |
+| CI          | GitHub Actions                   | Quality gates, security scans, the release gate         |
 
-Implementation order (PRD §12): foundation → identity and crypto → offline journal →
-sync → BYOK compatibility gate → Reflect → cards → polish and release hardening.
+- **Frontend.** Encryption uses WebCrypto only. Records are kept in IndexedDB, the
+  app is installed through `vite-plugin-pwa`, and every AI request goes through one
+  gateway.
+- **Backend.** Routes under `/v1/sync/*` take and give ciphertext for the signed-in
+  owner only, and are rate limited per account and per device. It never sees
+  plaintext.
+- **Data / Auth.** Every table denies by default and allows a row to its owner
+  alone. A Creekmasons account (Clerk) is the only way to sign in.
+- **CI.** Every gate listed below, a secret scan and static analysis. The release
+  gate passes only when every required check has succeeded.
+
+Diagrams of the system, the keys, sync and deletion are in
+[`docs/architecture/overview.md`](docs/architecture/overview.md). Decisions are
+recorded in [`docs/adr/`](docs/adr/README.md).
 
 ## Repository layout
 
 ```
 warmly/
-├── docs/plans/            # PRD and implementation plans (source of truth)
-├── docs/security/         # Threat model
-├── config/                # Build-time config shared with tests (security headers)
-├── plans/architecture/    # import-linter layer rules for the Python backend
-├── warmly/                # FastAPI backend: api/, schemas/, middleware/, db/ (pool, migrations)
+├── docs/                  # PRD (plans/), ADRs, architecture, security notes, runbooks, support
+├── DESIGN.md              # Design system; mirrors the tokens in src/styles.css
+├── warmly/                # FastAPI backend: api/, auth/, schemas/, middleware/, db/
 ├── supabase/migrations/   # Forward-only SQL migrations, applied by `python -m warmly.db.migrate`
 ├── openapi/               # Committed API contract, exported from the code
-├── src/                   # TypeScript PWA: app/ (routes, shell), ui/, api/ (generated types)
-├── tools/contract/        # Isolated toolchain that generates src/api/schema.d.ts
-├── public/                # Static PWA assets (icon)
-├── index.html             # PWA entry; vite.config.ts holds build, manifest, SW and Vitest config
-├── tests/                 # pytest (test_*.py); tests/frontend/ for Vitest unit tests
-├── e2e/                   # Playwright E2E + axe: production/ (real build), app/ (build with test doubles)
+├── src/                   # TypeScript PWA: app/, ui/, domain/, storage/, sync/, crypto/,
+│                          #   devices/, auth/, ai/, api/ (generated types)
+├── config/                # Build-time config shared with tests (security headers, CSP)
+├── public/, index.html    # PWA icons and entry; vite.config.ts holds build, manifest and SW
+├── tests/                 # pytest (test_*.py); tests/frontend/ Vitest
+├── e2e/                   # Playwright + axe: production/ (the real build), app/ (the build
+│                          #   with test doubles), pwa/ (installed and offline)
 ├── scripts/               # Quality gates; root scripts run both languages
-│   ├── python/            #   Python-only gates (ruff, mypy, bandit, pytest, mutmut…)
-│   └── typescript/        #   TypeScript-only gates (eslint, tsc, prettier, vitest, playwright, stryker)
-├── .github/workflows/     # CI and AI code review
+│   ├── python/            #   Python-only gates
+│   ├── typescript/        #   TypeScript-only gates
+│   └── release/           #   Release gate, policy guard, scans, traceability
+├── release/               # required-checks.yml: what a release must pass
+├── tools/contract/        # Isolated toolchain that generates src/api/schema.d.ts
+├── plans/architecture/    # import-linter layer rules for the Python backend
+├── .github/workflows/     # CI, release policy and AI code review
 └── .claude/               # Agent context: docs, skills, subagents
 ```
 
@@ -146,53 +194,23 @@ dependencies are pinned with hashes: edit `requirements.in`, then run
 
 ### Accounts and sign-in
 
-By default `npm run dev` uses in-memory account doubles: nothing is sent anywhere and
-nothing you type is real. To use real accounts, point the app at a Supabase project.
-How the pieces fit is described in [docs/security/authentication.md](docs/security/authentication.md).
+Creekmasons is the only way to sign in
+([ADR-0019](docs/adr/0019-creekmasons-only-sign-in.md)). By default `npm run dev`
+uses an in-memory stand-in for the Creekmasons account: nothing is sent anywhere and
+nothing you type is real. How the pieces fit is described in
+[docs/security/authentication.md](docs/security/authentication.md).
 
-**Against the Supabase local stack** (needs Docker and the
-[Supabase CLI](https://supabase.com/docs/guides/local-development)):
-
-```bash
-supabase start          # prints the API URL and the publishable key
-supabase status         # shows them again later
-```
-
-Put the two values in `.env.local` (see `.env.example`), then:
-
-```bash
-npm run dev                                   # the frontend now uses the local stack
-python -m warmly.main                         # the API trusts http://127.0.0.1:54321/auth/v1 by default
-```
-
-The API only accepts tokens signed with an asymmetric key (ES256 or RS256). If the
-local stack signs with a shared secret, requests are refused with
-`auth.invalid_token`; give the stack a signing key as the CLI's documentation for
-JWT signing keys describes. Emails sent by the local stack appear in its mail viewer,
-whose address `supabase status` prints.
-
-**To try real sign-in without the CLI**, `./scripts/smoke-auth.sh` starts a real
-auth server and a mail catcher in Docker, runs the app's auth client and the API's
-token check against them, and removes them again. See
-[docs/runbooks/sign-in-smoke-test.md](docs/runbooks/sign-in-smoke-test.md).
-
-**Against a hosted project**, set the same two `VITE_` variables for the build and
-`WARMLY_AUTH_ISSUER=<project URL>/auth/v1` for the API. In the project's dashboard:
-
-- Keep **Confirm email** on. It is what stops an unverified address from getting a
-  token at all.
-- Use an asymmetric JWT signing key.
-- Add `<app origin>/welcome/verify` and `<app origin>/sign-in/new-password` to the
-  allowed redirect URLs.
-- Use only the **publishable** key in the frontend. The secret key never goes in a
-  `VITE_` variable or in this repository.
-
-## Open decisions
-
-- **UI framework:** Preact with TSX; see [ADR-0001](docs/adr/0001-ui-framework.md).
-- **PWA icons:** a single SVG icon ships now; PNG/maskable icons are still needed for the
-  widest install support.
+To sign in with a real Creekmasons account, set the variables listed, commented out,
+in `.env.example`: three `VITE_` values for the build, and `WARMLY_CLERK_ISSUER` and
+`WARMLY_CLERK_AUTHORIZED_PARTIES` for the API. In production the API does not start
+without them; elsewhere, leaving them unset makes it refuse every token. Every
+account needs the Workshop plan's `warmly` feature to sync, or access the Workshop's
+owner granted it ([ADR-0021](docs/adr/0021-access-the-owner-grants.md)), and
+[ADR-0018](docs/adr/0018-creekmasons-sign-in-and-workshop-plan.md) says what the API
+checks. Use only the **publishable** key in the frontend: a Clerk secret key never
+goes in a `VITE_` variable or in this repository. Clerk is identity only and never
+holds a key.
 
 ## License
 
-MIT. Scaffolded with [Start Green Stay Green](https://github.com/Geoffe-Ga/start_green_stay_green).
+MIT.

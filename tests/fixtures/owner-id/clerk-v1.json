@@ -1,0 +1,21 @@
+{
+  "description": "Warmly owner IDs for Creekmasons (Clerk) accounts: UUIDv5 under the namespace, of issuer + '|' + subject (ADR-0018). Never edit: a change is a new version beside this file.",
+  "namespace": "379d40df-3257-43cc-a894-9f7395b1f05e",
+  "cases": [
+    {
+      "issuer": "https://clerk.example.test",
+      "subject": "user_2TestUserAbc123",
+      "owner": "176ec9a9-f9ef-556b-87d8-1bba4dc3944f"
+    },
+    {
+      "issuer": "https://clerk.example.test",
+      "subject": "user_2TestUserXyz789",
+      "owner": "a76b55bd-21f9-5d4a-aa40-b1477f43e13e"
+    },
+    {
+      "issuer": "https://clerk.other.example.test",
+      "subject": "user_2TestUserAbc123",
+      "owner": "5edf31ae-d8f1-504c-a350-e182d047ffed"
+    }
+  ]
+}

@@ -9,22 +9,12 @@ Read the relevant PRD section (IDs such as `JR-`, `RF-`, `CC-`, `SEC-`, `SYNC-`,
 `AI-`, `AC-`) before implementing anything, and cite those IDs in issues, PRs and tests.
 Human-facing overview: [README.md](README.md).
 
-**Status:** walking skeleton in progress. `warmly/` (Python) verifies access
-tokens and device signatures on every `/v1` route but health, stores recovery
-envelopes and device identities, accepts sync operations (compare-and-swap
-on the revision, applied once), and serves each account's change feed. No
-route is a stub. `src/` is a Preact shell with real account, recovery-key,
-Manage Devices, device-pairing and device-removal flows (real cryptography; in-memory doubles stand in for the
-servers outside production) and a journal that can be written, listed, read,
-searched, edited in place and deleted for good, with drafts saved as they
-are typed and unsaved edits kept apart from their entry, stored encrypted in IndexedDB. The AI seam exists (gateway,
-consent dialog, checked answers, a stand-in provider outside production) and no real
-provider is connected. A sync engine sends the outbox
-and fetches changes on its own, with backoff, one tab at a time (ADR-0006). Collections and manual conversation cards can be made, edited, reordered,
-printed, presented and deleted; they are encrypted records that sync like
-journal entries. Reflect has its landing and session screens, answered by
-the stand-in provider outside production; sessions are encrypted records
-that sync, can be finished into a read-only state and can be deleted, and are removed when an entry they were built from changes. Cards can also be drafted by AI from journal entries the person ticks; they are stored with their provenance and removed when one of those entries changes. A note can be written after a conversation, only when the person chooses to; it is a record of its own kind that syncs and can be asked about in Reflect. Other routes render accessible placeholders.
+**What is built:** [README.md](README.md) says what the app does, and is
+kept to what is on `main`. A change that adds or removes something a person
+can do updates its "What it does" list in the same pull request, and never
+adds a line about progress (`tests/docs/test_readme.py`). Two facts hold
+throughout this file: no API route is a stub, and no real AI provider is
+connected (a stand-in answers outside production builds).
 
 ---
 
@@ -34,7 +24,8 @@ that sync, can be finished into a read-only state and can be deleted, and are re
 | --- | --- | --- |
 | Frontend | TypeScript PWA (`src/`), Preact, Vite + vite-plugin-pwa | Owns UI, client-side crypto (AEAD, key wrapping), IndexedDB, local search, `AIProvider` adapters (OpenAI, Anthropic) |
 | Backend | Python FastAPI (`warmly/`) | Owner-scoped ciphertext sync (`GET /v1/sync/changes`, `POST /v1/sync/operations`), devices, health. **Never receives plaintext.** |
-| Auth/DB | Supabase Auth + PostgreSQL | Deny-by-default row-level ownership; service credentials never ship to the browser |
+| Auth/DB | Clerk (Creekmasons) + PostgreSQL | Creekmasons is the only sign-in (ADR-0019); deny-by-default row-level ownership; service credentials never ship to the browser |
+| Hosting | Railway (ADR-0020): `Postgres`, `warmly-api` from `deploy/api/Dockerfile`, `warmly-web` (static Website, `dist/`) | Deploys each commit to `main` after CI; app and API are two origins, with CORS for exactly `WARMLY_APP_ORIGIN`; every setting in `docs/runbooks/railway.md` |
 | Tests | pytest; Vitest + jsdom + fake-indexeddb (`tests/frontend/`); Playwright + axe-core (`e2e/`, desktop Chromium + mobile Safari) | Unit coverage ≥90%; E2E runs against the production build |
 
 ## Non-negotiable invariants (PRD §0, §4–§6)
@@ -43,7 +34,7 @@ Never trade these away to make a test pass or to simplify a design. If one canno
 **stop and report a scoped blocker** instead of guessing.
 
 1. **No plaintext leaves the client** except to the user's chosen AI provider, after an
-   explicit, disclosed user action. Plaintext must never reach FastAPI, Supabase, logs,
+   explicit, disclosed user action. Plaintext must never reach FastAPI, PostgreSQL, Clerk, logs,
    URLs, analytics or the service-worker cache. Never add a backend AI proxy.
 2. **No automatic AI.** Do not call AI on create, edit, delete, open, search, draft
    autosave or finish. Never retry AI automatically and never fall back to another provider.
@@ -80,6 +71,9 @@ warmly/                  FastAPI backend: api/ (routers), schemas/ (wire models)
                          middleware/, db/ (pool, owner-scoped transactions, migrations)
 supabase/migrations/     Forward-only SQL migrations (ADR-0002); never edit one that
                          has been applied
+deploy/                  api/Dockerfile (the API image Railway builds);
+                         website/host-files.ts (writes dist/_headers at build);
+                         website/railpack.json (makes Railway build the Node app)
 openapi/                 Committed API contract; src/api/schema.d.ts is generated from it
                          (regenerate both with ./scripts/contract.sh, never by hand)
 src/                     TypeScript PWA: app/ (route table, router, shell), ui/ (screens,
@@ -94,7 +88,8 @@ docs/security/           Threat model and security notes
 docs/runbooks/           How to do risky operational changes safely
 config/                  Build-time config shared with tests (security headers, CSP)
 public/, index.html      PWA static assets and entry; vite.config.ts = build, manifest, SW, Vitest
-tests/                   pytest (test_*.py); tests/frontend/ Vitest unit tests
+tests/                   pytest (test_*.py); tests/frontend/ Vitest unit tests;
+                         tests/docs/ what a machine can check of the README
 e2e/                     Playwright E2E + axe: production/ (the real build),
                          app/ (the e2e build, with in-memory service doubles)
                          and pwa/ (that build as an installed app: install,
@@ -123,6 +118,7 @@ Always use the scripts rather than invoking the tools directly.
 ./scripts/python/<gate>.sh        # one language only
 ./scripts/typescript/<gate>.sh
 ./scripts/mutation.sh             # optional, release-time only
+scripts/smoke.sh <app> <api>      # after a deploy: both Railway origins (docs/runbooks/railway.md)
 ```
 
 ## Workflow (3 gates)
@@ -158,9 +154,17 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   `warmly.auth.dependency.CurrentOwner`
   ([docs/security/authentication.md](docs/security/authentication.md)). Never
   read an owner or account ID from a path, query, header or body. Tests sign
-  tokens with `tests/auth/tokens.py`; no test in the suites contacts a real
-  auth provider. The one thing that does is the sign-in smoke test, which
-  is run by its own script and is not a gate (see the frontend conventions).
+  tokens with `tests/auth/tokens.py`; no test contacts Clerk. With no
+  Clerk configuration outside production the API refuses every token
+  (`RefuseAllVerifier`).
+- Whether an account may use Warmly is decided only in
+  `warmly/auth/clerk.py`, from the verified token: the plan's feature in
+  `fea` (ADR-0018), or access the Workshop's owner granted, in the
+  `workshop.grants` claim (ADR-0021). Never read a grant from a header, a
+  query, a body, the database or a list in configuration, and never let
+  the browser decide. A claim of the wrong shape grants nothing. A grant
+  opens what a plan opens and nothing else: never add an admin, or any way
+  for one account to reach another's records.
 - Every authenticated route also requires a device signature
   (`warmly.auth.device.require_device` or `CurrentCaller`; ADR-0005). The
   only exceptions are listed in the ADR, and a test fails if a new route is
@@ -185,6 +189,11 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   and per device (`warmly/api/rate_limit.py`): 429 with `Retry-After`,
   counted in PostgreSQL. A new router is included with the `limited`
   dependency in `warmly/api/__init__.py`.
+- Cross-origin access is decided only in `warmly/middleware/cors.py`, for
+  the one origin in `WARMLY_APP_ORIGIN` (ADR-0020). Never allow a wildcard,
+  a second origin or credentials. A new request header the client sends
+  goes in `ALLOWED_REQUEST_HEADERS`; a response header the client reads
+  goes in `EXPOSED_RESPONSE_HEADERS`.
 - Every such route also has a row in `tests/security/matrix.py`, which
   attacks it from a second account against a real database. A route in the
   contract with no row fails the suite. After changing a route or an attack,
@@ -281,21 +290,29 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   and never let the approving device show or skip the code. The new device
   keeps a received key only after the confirmation code has been typed:
   never adopt a transferred key without it.
-- The browser talks to Supabase Auth only, through `@supabase/auth-js`. Never
-  add the full Supabase client or call the Data API from the browser.
-- The real auth client and the API's token check are tried against a
-  real Supabase Auth server by `./scripts/smoke-auth.sh`
-  (`tests/live/`, `docs/runbooks/sign-in-smoke-test.md`): a local one in
-  Docker by default, a hosted project with `--hosted`. It is not part of
-  `check-all.sh`. Never give it, or any script, a project's secret key,
-  service-role key, JWT secret or database password: the publishable key
-  is the only one it needs. That holds for every project, with no
-  exception. The local stack is not a project: it makes its own signing
-  key and database password at each start and throws them away, and
-  nothing a person or an agent supplies ever takes their place. An agent
-  never creates a hosted project.
-  When the server answers differently from what the code assumes, fix
-  the code with a unit test; never loosen the smoke test to pass.
+- The browser signs in only through the Creekmasons account
+  (`src/auth/creekmasons-account.ts`, ADR-0019), which is the app's
+  `AuthClient`. A build without the Creekmasons configuration gets
+  `UnavailableAuthClient` and cannot sign in. Never add a second sign-in
+  path; tests sign in through `src/testing/fake-creekmasons.ts`.
+- Never give any script a Clerk secret key, a JWT secret or a database
+  password: the publishable key is the only one the browser needs, and the
+  API needs none. An agent never creates a Clerk instance, and never
+  creates a hosted project except the one the owner asked an agent to
+  create: Warmly's Railway project, under the conditions in the next rule.
+- Hosting is Railway (ADR-0020). Add no `railway.json`, `railway.toml`,
+  `.railway/`, root `Dockerfile` or root `railpack.json`: the settings live
+  in `docs/runbooks/railway.md`, and a root Dockerfile would change how the
+  Website builds. The Website's builder reads `deploy/website/railpack.json`
+  (the variable `RAILPACK_CONFIG_FILE`), which only names the Node provider:
+  without it Railway builds this repository as a Python app. Add no deploy
+  workflow, `pg_dump` job or Railway token.
+  An agent changes the Railway project only when the owner has said so
+  for that change, never spends money there (the plan, backups) without a
+  separate yes, and never prints, logs or stores the API token.
+  The API starts only through `warmly.entrypoint`, which removes the
+  release-only variables (`warmly.config.RELEASE_ONLY_VARS`); never read
+  them anywhere but `warmly/db/release.py`.
 - New keys and a replacement recovery key are saved only after the user has
   confirmed the recovery key (`KeyVault.confirmRecoveryKey`). Never upload a
   recovery envelope before that, and never log, store or put a recovery key

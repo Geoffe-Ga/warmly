@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from tests.api.cases import CIPHERTEXT, OPERATION
 from tests.api.conftest import SYNCED_AT, InMemoryDeviceStore, InMemorySyncStore
 from tests.auth.devices import DEVICE_ID, DeviceAuth, TestDevice
-from tests.auth.tokens import OTHER_OWNER_ID, Signer
+from tests.auth.tokens import OTHER_OWNER_ID, OTHER_SUBJECT, Signer
 from warmly.db.sync_store import etag_of
 from warmly.logs import LOGGER_NAME
 
@@ -64,7 +64,7 @@ def other(
     """Return a client signed in as a second account on its own device."""
     device = TestDevice(device_id=THEIR_DEVICE)
     device_store.add(OTHER_OWNER_ID, device)
-    token = signer.token(sub=OTHER_OWNER_ID)
+    token = signer.token(sub=OTHER_SUBJECT)
     client = TestClient(app, headers={"Authorization": f"Bearer {token}"})
     client.auth = DeviceAuth(device)
     return client

@@ -51,8 +51,7 @@ async function transport(respond: Parameters<typeof server>[0]): Promise<{
 }> {
   const auth = new FakeAuthClient();
   const identities = new MemoryIdentityStore();
-  await auth.register("sam@example.com", PHRASE);
-  await auth.completeVerification();
+  await auth.signIn("sam@example.com", PHRASE);
   const session = await auth.currentSession();
   await identities.getOrCreate(session?.userId ?? "");
   const api = server(respond);

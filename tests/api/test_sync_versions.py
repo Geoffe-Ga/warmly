@@ -22,11 +22,9 @@ from tests.api.conftest import (
     InMemorySyncStore,
 )
 from tests.auth.devices import TestDevice
-from tests.auth.tokens import AUDIENCE, ISSUER, Signer
+from tests.auth.tokens import Signer, verifier
 from warmly.api.errors import PROBLEM_MEDIA_TYPE
 from warmly.app import create_app
-from warmly.auth.keys import StaticKeySource
-from warmly.auth.verifier import TokenVerifier
 from warmly.schemas.sync import SYNC_VERSION_MAX, SYNC_VERSION_MIN
 
 CHANGES = "/v1/sync/changes"
@@ -176,9 +174,7 @@ def test_a_server_that_has_moved_on_refuses_the_old_version_and_serves_the_new(
     """A test-only window stands in for a server that speaks versions 2 and 3."""
     app = create_app(
         database=FakeDatabase(),
-        token_verifier=TokenVerifier(
-            issuer=ISSUER, audience=AUDIENCE, keys=StaticKeySource([signer.jwk()])
-        ),
+        token_verifier=verifier(signer),
         recovery_store=InMemoryRecoveryStore(),
         device_store=device_store,
         enrollment_store=InMemoryEnrollmentStore(),

@@ -30,18 +30,16 @@ describe("route guard (DEV-005, UI-008)", () => {
     expect(
       ROUTES.filter((r) => r.access !== "private").map((r) => r.id),
     ).toEqual([
-      "onboarding",
-      "verify-email",
       "recovery-key",
       "sign-in",
-      "reset-password",
-      "new-password",
+      "sign-in-creekmasons",
       "recover",
       "add-device",
       "device-revoked",
       "locked",
       "help",
       "privacy",
+      "workshop-plan",
     ]);
   });
 
@@ -49,6 +47,7 @@ describe("route guard (DEV-005, UI-008)", () => {
     expect(ROUTES.filter((r) => r.access === "open").map((r) => r.id)).toEqual([
       "help",
       "privacy",
+      "workshop-plan",
     ]);
     for (const state of [
       "signed_out",

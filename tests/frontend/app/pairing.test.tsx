@@ -37,8 +37,7 @@ async function fill(label: string, value: string): Promise<void> {
 /** A signed-in account with keys, locked, on a device with no stored key. */
 async function newDevice(): Promise<TestServices> {
   const services = testServices("signed_out");
-  await services.auth.register(ACCOUNT.email, ACCOUNT.password);
-  await services.auth.completeVerification();
+  await services.auth.signIn(ACCOUNT.email, ACCOUNT.password);
   await setUpKeys(services.vault);
   services.vault.lock();
   services.vault.forgetThisDevice();
@@ -49,8 +48,7 @@ async function newDevice(): Promise<TestServices> {
 /** An unlocked account on a trusted device. */
 async function unlockedDevice(trusted = true): Promise<TestServices> {
   const services = testServices("signed_out");
-  await services.auth.register(ACCOUNT.email, ACCOUNT.password);
-  await services.auth.completeVerification();
+  await services.auth.signIn(ACCOUNT.email, ACCOUNT.password);
   await setUpKeys(services.vault);
   if (!trusted) {
     services.vault.forgetThisDevice();

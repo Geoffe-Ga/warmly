@@ -39,8 +39,7 @@ beforeEach(async () => {
   sessionStorage.clear();
   localStorage.clear();
   auth = new FakeAuthClient();
-  await auth.register("sam@example.com", PHRASE);
-  await auth.completeVerification();
+  await auth.signIn("sam@example.com", PHRASE);
   server = new FakeDeviceRegistry(localStorage, () => NOW);
   root = await fixtureRootKey();
   unlocked = root;

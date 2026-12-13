@@ -5,28 +5,76 @@ this repository can prove because they live outside it. Each item says where
 it came from and where the work is tracked. Issue #68 completes this list for
 the whole product; items are added here as the work that creates them lands.
 
-## Authentication (issue #18, `docs/security/authentication.md`)
+## Authentication (`docs/security/authentication.md`, ADR-0018, ADR-0019)
 
-- [ ] **"Confirm email" is on in the Supabase project.** This setting is the
-      control that stops an unverified address from getting a token. The
-      API's own `email_verified` check reads a claim the user can edit, so it
-      is not a control. Tracked in #78 (development project) and #61 (deploy
-      pipeline).
-- [ ] **The project signs tokens with an asymmetric key** (ES256 or RS256).
-      The API refuses HS256. Tracked in #78.
-- [ ] **The allowed redirect URLs** include `<app origin>/welcome/verify` and
-      `<app origin>/sign-in/new-password`, and nothing wider. Tracked in #78.
-- [ ] **The live smoke test has passed** against the project: register,
-      verify, sign in, call a private API route, reset the password, sign out.
-      Until it has, claim names and error codes rest on the client library's
-      source, not on observed behaviour. Tracked in #78 and #64.
-- [ ] **Every deployed environment**, including staging and previews, sets
-      `WARMLY_ENV=production` and `WARMLY_AUTH_ISSUER`. Outside production
-      the API defaults to the local development issuer. Tracked in #61.
+Creekmasons is the only way to sign in.
+
+- [ ] **Every deployed environment** sets `WARMLY_ENV=production` (the
+      API image does), `WARMLY_CLERK_ISSUER`,
+      `WARMLY_CLERK_AUTHORIZED_PARTIES` and `WARMLY_APP_ORIGIN`. Without
+      them the API does not start in production. On Railway they are in
+      the [runbook](runbooks/railway.md#warmly-api). Tracked in #61.
+- [ ] **The Clerk Production instance requires a verified email address** at
+      sign-up. That is the control; the API's `email_verified` check is
+      defence in depth.
+- [ ] **The session token carries `"email_verified": "{{user.email_verified}}"`**
+      (Dashboard, Sessions, Customize session token). Without it every
+      token is refused.
+- [ ] **A feature with the slug in `WARMLY_CLERK_REQUIRED_FEATURE`**
+      (default `warmly`) is attached to each Workshop plan that includes
+      Warmly, and production Billing is connected to Stripe. Every account
+      needs it, or a grant from the owner (next item), Geoff's own
+      included.
+- [ ] **The session token carries
+      `"workshop": "{{user.public_metadata.workshop}}"`**, and a live token
+      shows it: an object holding the list for an account with a grant,
+      nothing that grants for an account without one. A signed-in browser
+      cannot change its own public metadata (ADR-0021).
+- [ ] **`WARMLY_CLERK_AUTHORIZED_PARTIES` is exactly Warmly's origin**, and
+      the instance allows redirects back to it.
 - [ ] **Only the publishable key** appears in any `VITE_` variable. Tracked
       in #61.
 - [ ] **A build made with `--mode e2e` cannot be published.** It contains the
       in-memory test doubles. Tracked in #61.
+- [ ] **Clerk loads under the production Content Security Policy.** Before
+      `VITE_CLERK_PUBLISHABLE_KEY` is set in any deployed environment, open
+      the deployed sign-in page with the browser console open, sign in with
+      a Creekmasons account and confirm that no CSP violation is reported
+      (`connect-src`, `img-src`, `frame-src`, `style-src`, `worker-src`).
+      The automated tests use a stand-in for Clerk, so they cannot show
+      this. If Clerk needs another origin, add it to
+      `config/security-headers.ts` narrowly, never as a wildcard.
+- [ ] **The live smoke test has passed** against the Production instance:
+      sign in, sync with the plan, `403 billing.plan_required` without it,
+      revoke a device after a recent sign-in, sign out. Until it has, the
+      claim names and values (`sts`, `fva`, `fea`) rest on Clerk's
+      documentation.
+
+## Hosting on Railway (ADR-0020, `docs/runbooks/railway.md`)
+
+- [ ] **Backups are on**: the project is on Railway Pro with Geoff's yes,
+      the `Postgres` service has the daily and weekly schedules, and the
+      monthly schedule is off (PRD §9, 30-day retention). Until then there
+      are no backups, and no real user may be onboarded. A restore has
+      been tried on a separate target (issue 65).
+- [ ] **`scripts/smoke.sh` passes** against
+      `https://warmly.geoffe-gallinger.com` and
+      `https://api.warmly.geoffe-gallinger.com` after the first deploy and
+      after every deploy since.
+- [ ] **The pre-deploy step connects with `sslmode=require`** on Railway's
+      private network. If it does not, nothing deploys; decide then
+      whether the private network's own isolation is accepted, in a new
+      ADR, never by dropping `sslmode` silently.
+- [ ] **The database has no public TCP proxy**: Railway's `Postgres`
+      service has no public networking.
+- [ ] **The API still answers after a second deploy**, which shows that
+      `WARMLY_API_LOGIN_PASSWORD` keeps its value, or is rotated safely,
+      from one deploy to the next.
+- [ ] **The deployed app's headers come from `_headers` on every path**,
+      the fallback page included (the smoke check's deep-link check), and
+      the Website was built with Node 24.
+- [ ] **Unauthenticated floods are an accepted risk** or have a fix:
+      Railway has no rate limiting in front of the API (threat model).
 
 ## Trusted-device unlock (issue #20, `docs/adr/0004-trusted-device-unlock.md`)
 
@@ -66,11 +114,23 @@ the whole product; items are added here as the work that creates them lands.
 
 ## Device revocation (issue #23, `docs/adr/0005-device-identity-and-pairing.md`)
 
-- [ ] **A live token carries a timed `password` entry in `amr`** after
-      signing in again, so that revoking a device works against the real
-      auth provider. The automated tests sign their own tokens. Tracked in
-      #78.
+- [ ] **A live token's `fva` claim counts the password just entered** after
+      Clerk's reverification, so that revoking a device works against the
+      real instance. The automated tests sign their own tokens. An account
+      with no password cannot revoke from inside Warmly yet (ADR-0019).
 - [ ] **Checked with two real devices**: remove one from the other and
       confirm the removed one is signed out on its next action and shows the
       explanation; remove the device in use and confirm it is signed out at
       once. Tracked in #66.
+
+## The README (`README.md`, `tests/docs/test_readme.py`)
+
+A test checks that the README's links point at files that exist and that it
+carries no line about progress. Whether what it says is complete and true is
+a person's check.
+
+- [ ] **"What it does" has been read against the app.** Everything a person
+      can do in the app is in the list, and nothing in the list is missing
+      from the app.
+- [ ] **The privacy model and the AI section promise only what the code
+      keeps**, in the same words as the privacy page where they overlap.

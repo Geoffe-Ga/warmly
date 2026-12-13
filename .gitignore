@@ -9,9 +9,6 @@
 *.p12
 *.crt
 secrets/
-supabase/.env
-supabase/.temp/
-supabase/.branches/
 # Never commit real user data / production exports / recovery material
 *.recovery-key*
 prod-data/

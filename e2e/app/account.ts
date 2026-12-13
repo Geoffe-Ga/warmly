@@ -1,37 +1,59 @@
 /**
  * Helpers for driving the account flows in the `e2e` build, which uses
- * in-memory doubles for authentication and key storage.
+ * in-memory doubles for the Creekmasons account and key storage. Signing in
+ * is the only way in (ADR-0019): the stand-in account app signs a synthetic
+ * user in at once and comes straight back.
  */
+import {
+  FAKE_CREEKMASONS_PASSWORD,
+  FAKE_CREEKMASONS_USER_KEY,
+} from "../../src/testing/fake-creekmasons";
 import { expect, type Page } from "../fixtures/test";
-
-// Assembled from words so no credential-shaped literal sits in the repository.
-const SYNTHETIC_PHRASE = ["correct", "horse", "battery"].join(" ");
 
 /** A synthetic device passphrase. */
 export const DEVICE_PASSPHRASE = ["lamp", "river", "kettle"].join(" ");
 
-/** A synthetic account for the in-memory doubles. Nothing here is real. */
+/** The synthetic Creekmasons account. Nothing here is real. */
 export const ACCOUNT = {
-  email: "sam@example.com",
-  password: SYNTHETIC_PHRASE,
+  /** Its password, for proving the first factor again. */
+  password: FAKE_CREEKMASONS_PASSWORD,
 };
 
+/** A second synthetic Creekmasons user, for a test with two accounts. */
+export const OTHER_USER = "user_fakeCreekmasonsRobin";
+
 /**
- * Create an account and finish onboarding, ending unlocked on Home.
+ * Sign in with the stand-in Creekmasons account, which comes straight back
+ * from the "account app" to wherever signing in leads.
  *
  * @param page - The page to drive.
- * @param email - The account's email address, for a test with two accounts.
+ * @param user - Which synthetic Clerk user to sign in as; the default one
+ *   when omitted.
+ */
+export async function signIn(page: Page, user?: string): Promise<void> {
+  await page.goto("/sign-in");
+  if (user !== undefined) {
+    await page.evaluate(
+      ([key, value]) => {
+        sessionStorage.setItem(key, value);
+      },
+      [FAKE_CREEKMASONS_USER_KEY, user] as const,
+    );
+  }
+  await page
+    .getByRole("button", { name: "Continue with your Creekmasons account" })
+    .click();
+}
+
+/**
+ * Sign in for the first time and finish onboarding, ending unlocked on Home.
+ *
+ * @param page - The page to drive.
+ * @param user - Which synthetic Clerk user, for a test with two accounts.
  * @returns The recovery key that was shown.
  */
-export async function onboard(
-  page: Page,
-  email: string = ACCOUNT.email,
-): Promise<string> {
-  await page.goto("/welcome");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(ACCOUNT.password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await page.getByRole("button", { name: "I've opened the link" }).click();
+export async function onboard(page: Page, user?: string): Promise<string> {
+  await signIn(page, user);
 
   const recoveryKey = (
     await page.getByTestId("recovery-key").innerText()
@@ -84,22 +106,6 @@ export async function unlockThisDevice(page: Page): Promise<void> {
  */
 export function lastGroup(recoveryKey: string): string {
   return recoveryKey.split("-").at(-1) ?? "";
-}
-
-/**
- * Sign in on the sign-in screen with the given password.
- *
- * @param page - The page to drive.
- * @param password - The password to type.
- */
-export async function signIn(
-  page: Page,
-  password: string = ACCOUNT.password,
-): Promise<void> {
-  await page.goto("/sign-in");
-  await page.getByLabel("Email").fill(ACCOUNT.email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
 }
 
 /**

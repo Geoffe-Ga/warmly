@@ -19,6 +19,7 @@ export type ApiErrorCode =
   | "device_revoked"
   | "reauthentication_required"
   | "clock_wrong"
+  | "plan_required"
   | "unexpected";
 
 /** A failed API call. Carries a code only, never the server's text. */
@@ -88,8 +89,15 @@ const DEVICE_ERRORS: Readonly<Record<string, ApiErrorCode>> = {
   "device.revoked": "device_revoked",
 };
 
-async function refusal(response: Response): Promise<ApiError> {
-  let code = "";
+/** The code a Creekmasons account without Warmly in its plan is refused with. */
+const PLAN_REQUIRED = "billing.plan_required";
+
+/**
+ * The problem code of a refusal, or empty when the body has none.
+ *
+ * @param response - The response; its body is consumed.
+ */
+async function problemCode(response: Response): Promise<string> {
   try {
     const problem: unknown = await response.json();
     if (
@@ -98,11 +106,16 @@ async function refusal(response: Response): Promise<ApiError> {
       "code" in problem &&
       typeof problem.code === "string"
     ) {
-      code = problem.code;
+      return problem.code;
     }
   } catch {
-    // A 401 without a readable body is still a 401.
+    // A refusal without a readable body still has its status.
   }
+  return "";
+}
+
+async function refusal(response: Response): Promise<ApiError> {
+  const code = await problemCode(response);
   if (code.startsWith("device.")) {
     return new ApiError(DEVICE_ERRORS[code] ?? "device_not_authorized");
   }
@@ -115,6 +128,7 @@ export class ApiClient {
   readonly #fetch: typeof fetch;
   readonly #now: () => number;
   readonly #onDeviceRevoked: () => void;
+  readonly #onPlanRequired: () => void;
 
   /**
    * @param baseUrl - Origin of the Warmly API; empty for the app's own origin.
@@ -123,17 +137,21 @@ export class ApiClient {
    * @param now - Milliseconds since the epoch; tests pass their own.
    * @param onDeviceRevoked - Called when the server refuses this device as
    *   revoked, whichever request found out.
+   * @param onPlanRequired - Called when the server refuses a Creekmasons
+   *   account whose plan does not include Warmly (ADR-0018).
    */
   constructor(
     baseUrl: string,
     fetchFn: typeof fetch,
     now: () => number = () => Date.now(),
     onDeviceRevoked: () => void = () => undefined,
+    onPlanRequired: () => void = () => undefined,
   ) {
     this.#baseUrl = baseUrl.replace(/\/+$/, "");
     this.#fetch = fetchFn;
     this.#now = now;
     this.#onDeviceRevoked = onDeviceRevoked;
+    this.#onPlanRequired = onPlanRequired;
   }
 
   async #signature(
@@ -167,13 +185,19 @@ export class ApiClient {
    *
    * @param session - The signed-in session.
    * @param request - What to send.
-   * @returns The response, for any status other than 401. The caller decides
-   *   what each status means.
-   * @throws ApiError `offline` if the server could not be reached, and
-   *   `signed_out`, `device_not_authorized`, `device_revoked` or
-   *   `clock_wrong` for a 401.
+   * @returns The response, for any status other than 401 and the plan's
+   *   403. The caller decides what each status means.
+   * @throws ApiError `offline` if the server could not be reached or the
+   *   session has no token, `signed_out`, `device_not_authorized`,
+   *   `device_revoked` or `clock_wrong` for a 401, and `plan_required` for
+   *   a 403 `billing.plan_required`.
    */
   async send(session: AuthSession, request: ApiRequest): Promise<Response> {
+    // A session whose provider could not be reached has no token. Sending
+    // the request would only be refused as signed out.
+    if (session.accessToken === "") {
+      throw new ApiError("offline");
+    }
     // Checked before anything is signed, against the fixed names.
     checkExtraHeaders(request.headers, {});
     const hasBody = request.body !== undefined;
@@ -208,6 +232,14 @@ export class ApiClient {
         this.#onDeviceRevoked();
       }
       throw error;
+    }
+    if (
+      response.status === 403 &&
+      (await problemCode(response.clone())) === PLAN_REQUIRED
+    ) {
+      // Handled in one place too: the app says so once, not per screen.
+      this.#onPlanRequired();
+      throw new ApiError("plan_required");
     }
     return response;
   }

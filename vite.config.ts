@@ -8,6 +8,10 @@ import {
   securityHeaders,
   type ConnectSources,
 } from "./config/security-headers.ts";
+import {
+  hostFilesPlugin,
+  NAVIGATION_FALLBACK_DENYLIST,
+} from "./deploy/website/host-files.ts";
 
 // Design references from the PRD (UI-001). These are brand colours, not
 // guaranteed-accessible text colours; text contrast is handled in CSS tokens.
@@ -51,6 +55,9 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       cspMetaPlugin(connectSources),
+      // Railway's Website reads `dist/_headers` (ADR-0020). Production builds
+      // only, and the headers are these very ones, never a copy.
+      hostFilesPlugin(securityHeaders(connectSources)),
       VitePWA({
         // "prompt" rather than "autoUpdate": the PRD requires a non-destructive
         // upgrade path for mixed frontend versions and offline clients, so the
@@ -109,14 +116,23 @@ export default defineConfig(({ mode }) => {
             "icon-*.png",
             "apple-touch-icon.png",
           ],
+          // Clerk's SDK (ADR-0018) is fetched only by someone who signs in
+          // with Creekmasons, and that needs a connection anyway. Caching it
+          // would put it in every first visit's download.
+          globIgnores: ["**/clerk-browser-*.js"],
           navigateFallback: "index.html",
+          // Files the Website serves stay files when opened directly.
+          navigateFallbackDenylist: [...NAVIGATION_FALLBACK_DENYLIST],
           runtimeCaching: [],
         },
       }),
     ],
     build: {
       target: "es2022",
-      sourcemap: true,
+      // A source map carries every module's source. The production build is
+      // what the Website publishes (ADR-0020), so it has none; the e2e build
+      // keeps them for debugging failures.
+      sourcemap: mode !== "production",
     },
     test: {
       environment: "jsdom",
@@ -127,7 +143,7 @@ export default defineConfig(({ mode }) => {
       css: true,
       coverage: {
         provider: "v8",
-        include: ["src/**/*.{ts,tsx}", "config/**/*.ts"],
+        include: ["src/**/*.{ts,tsx}", "config/**/*.ts", "deploy/**/*.ts"],
         // main.tsx is the browser bootstrap (DOM lookup + SW registration) and is
         // exercised by the Playwright E2E suite instead of unit tests.
         exclude: ["src/**/*.d.ts", "src/main.tsx"],

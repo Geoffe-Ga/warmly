@@ -19,8 +19,10 @@ encrypted on the user's device and the backend stores ciphertext only.
 | --- | --- | --- |
 | The user's unlocked browser | Yes | The only place plaintext exists. |
 | Warmly API (FastAPI) | No | Stores and relays opaque ciphertext. |
-| Supabase Auth and PostgreSQL | No | Identity and ciphertext rows. |
-| Static host and CDN | No, but it serves the code | See "malicious served JavaScript". |
+| Clerk (the Creekmasons account) | No | Identity, sign-in and plan. Holds no journal content (ADR-0019). |
+| PostgreSQL | No | Ciphertext rows. |
+| Static host and CDN (Railway's Website service, ADR-0020) | No, but it serves the code | See "malicious served JavaScript". |
+| Hosting platform (Railway, ADR-0020) | No | Runs the API and PostgreSQL, so it holds ciphertext and account and device metadata, and the database credentials it generates. Encrypts at rest and in transit. |
 | The user's chosen AI provider | Yes, for what the user sends | Only after an explicit, disclosed action. |
 | Logs, URLs, caches, analytics | No | Must never contain plaintext. |
 
@@ -33,12 +35,12 @@ encrypted on the user's device and the backend stores ciphertext only.
 | Backend or operator curiosity | Same, plus logs that cannot contain request content | Logging: **in place** (this issue) |
 | Cross-account access | Owner taken only from a verified token ([authentication](authentication.md)); owner-only database policies (ADR-0002); every signed-in route attacked by a second account in seven ways against a real database ([isolation test matrix](isolation-test-matrix.md)) | **In place**. A new route with no row in the matrix fails the suite. What the suite does not prove is listed in the matrix |
 | Stolen session token | The auth library keeps the session in `localStorage`; strict CSP limits what script could read it; the token decrypts nothing by itself. Every request behind the token is also signed by a device key that cannot be copied off the device, and a new device can register only by proving it holds the root key (ADR-0005) | **In place** |
-| Lost devices, or a forgotten password | Personal recovery key wraps the root key; the server holds only the wrapped copy; a password reset changes no keys (ADR-0003) | **In place** |
+| Lost devices, or a forgotten password | Personal recovery key wraps the root key; the server holds only the wrapped copy; a Creekmasons password reset changes no keys (ADR-0003) | **In place** |
 | Stolen locked device | Root key stored wrapped twice, by a non-extractable device key and by a device passphrase (ADR-0004); 30-minute inactivity lock. A weak device passphrase is the weak point: PBKDF2 slows guessing but does not stop it | **In place**; passkey unlock planned: #80 |
 | Server or token holder intercepting a new device's pairing | Commit-then-reveal exchange, a six-digit code the person types into the approving device, one guess per request, HPKE transfer bound to the transcript, re-authentication on the approving device (ADR-0005) | **In place** |
 | Server planting a key of its own on a new device | The approving device sends a random confirmation code inside the encrypted transfer and shows it; the new device keeps the key only when the person types that code (ADR-0005) | **In place** |
 | Offline edit conflicts | Compare-and-swap on the record's revision; the server never picks a winner; a refused device keeps its own version and shows "Needs your attention" (ADR-0006) | Client **in place**; server: #33; resolving both versions: #36 |
-| Revoked device reconnecting | The device is looked up, and refused if revoked, on every signed request; a revocation is permanent and written to an append-only ledger; revoking needs a device signature and a freshly entered password (ADR-0005) | **In place** |
+| Revoked device reconnecting | The device is looked up, and refused if revoked, on every signed request; a revocation is permanent and written to an append-only ledger; revoking needs a device signature and a first factor entered in the last five minutes, read from Clerk's `fva` claim (ADR-0005, ADR-0019) | **In place** |
 | Replayed or altered request | The signature covers the method, path, body hash, a timestamp and a nonce; stale timestamps and reused nonces are refused (ADR-0005) | **In place** |
 | Stale data resurrecting deletions | Permanent tombstones and a deletion ledger | Planned: #37, #65 |
 | Compromised dependency | Few runtime dependencies, exact pins, hashed Python requirements, dependency audit in CI, strict CSP | **In place** |
@@ -46,7 +48,7 @@ encrypted on the user's device and the backend stores ciphertext only.
 | Logs leaking secrets | Closed log schema; no bodies, headers, paths or query strings | **In place** (this issue) |
 | Journal text sent to an AI provider without the person's say-so | One gateway (`src/ai/gateway.ts`) is the only code that can call a provider, and it needs a consent token for the very request being sent. A token is made only by the confirm button of the disclosure dialog, works once, and is tied to a request that is frozen once shown, so what is agreed to is what is sent. No retry, no second provider, no timer. An answer is used only after it has been checked against what was sent (ADR-0008) | **In place** in the client; enforced by a lint rule and a source-reading test. No real provider is connected yet (#41) |
 | Data sent to unexpected hosts | CSP `connect-src` allowlist; test egress guards | **In place** (this issue) |
-| Oversized or abusive requests | Request body cap; per-account and per-device request limits, counted in the database so they hold across instances (`warmly/api/rate_limit.py`) | **In place** for signed-in requests. Requests with no valid token are refused before they are counted and must be limited at the hosting edge (#61). If the counter cannot be written the request fails (500) rather than going uncounted: this is deliberate. Windows are fixed, so a burst across a boundary can reach about twice the limit |
+| Oversized or abusive requests | Request body cap; per-account and per-device request limits, counted in the database so they hold across instances (`warmly/api/rate_limit.py`) | **In place** for signed-in requests. Requests with no valid token are refused before they are counted and must be limited at the hosting edge, which Railway does not offer (ADR-0020): an open risk. If the counter cannot be written the request fails (500) rather than going uncounted: this is deliberate. Windows are fixed, so a burst across a boundary can reach about twice the limit |
 | Prompt injection in journal text | Evidence framing; citation grounding | Planned: #43, #52 |
 
 ## Known windows
@@ -109,17 +111,37 @@ the AI gateway adds them.
 The policy is delivered twice on purpose. The header is authoritative and is
 the only place `frame-ancestors` works. The `<meta>` tag travels inside
 `index.html`, so the page keeps a policy even on a host that sends no headers
-at all. A build with a `VITE_API_ORIGIN` or `VITE_SUPABASE_URL` that is not an
-exact `https` origin fails, so a typo cannot quietly widen the policy.
+at all. A build with a `VITE_API_ORIGIN` or `VITE_CLERK_FRONTEND_API` that is
+not an exact `https` origin fails, so a typo cannot quietly widen the
+policy.
 
-The production host must send the same headers. Until the deploy pipeline
-exists (#61), only the preview server is verified.
+The production host must send the same headers. On Railway (ADR-0020) a
+production build writes them to `dist/_headers`, generated from the same
+definition (`deploy/website/host-files.ts`), and `scripts/smoke.sh` checks
+the deployed app sends them. Until the first deploy, only the preview server
+and the generated file are verified.
 
 ### API response headers and limits (backend)
 
 Every API response, including errors, carries a deny-all CSP, `nosniff`,
 `no-store` and related headers. Request bodies over 8 MiB are refused with a
 413 before parsing, whether or not `Content-Length` is honest.
+
+### Cross-origin access to the API (backend)
+
+The app and the API are on different origins (ADR-0020), so the API answers
+CORS for exactly one origin, `WARMLY_APP_ORIGIN` (`warmly/middleware/cors.py`).
+Production requires it, and it must be an exact `https` origin that is also
+an authorized party of the Creekmasons tokens; unset elsewhere, no CORS
+header is sent. A preflight is answered by the middleware and never reaches
+a route, so it is never counted against an account. It is allowed only from
+that origin, for the methods the app uses (`GET`, `POST`, `PUT`, `PATCH`) and
+the headers it sends (the token, `Content-Type`, the four device-signature
+headers and `Warmly-Sync-Version`); anything else gets a 403 with no allow
+headers. Answers to the app's origin, refusals included, expose only
+`Warmly-Sync-Max`. Credentials (cookies) are never allowed, and there is no
+wildcard. CORS only decides what a page in a browser may read: it is not
+access control, which stays with the token and the device signature.
 
 ### Logs that cannot hold content
 

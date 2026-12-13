@@ -30,12 +30,9 @@ describe("route table", () => {
       "devices",
       "approve-device",
       "rotate-recovery-key",
-      "onboarding",
-      "verify-email",
       "recovery-key",
       "sign-in",
-      "reset-password",
-      "new-password",
+      "sign-in-creekmasons",
       "recover",
       "add-device",
       "device-revoked",
@@ -43,6 +40,7 @@ describe("route table", () => {
       "locked",
       "help",
       "privacy",
+      "workshop-plan",
     ]);
   });
 

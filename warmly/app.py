@@ -12,9 +12,10 @@ from warmly.api import API_PREFIX, build_api_router
 from warmly.api.errors import install_error_handlers
 from warmly.api.ports import DeviceStore, EnrollmentStore, RecoveryStore, SyncStore
 from warmly.api.rate_limit import RateLimiter, RateLimits, RequestCounters
+from warmly.auth.clerk import ClerkTokenVerifier
 from warmly.auth.device import DeviceVerifier
 from warmly.auth.keys import remote_key_source
-from warmly.auth.verifier import TokenVerifier
+from warmly.auth.verifier import AccessTokenVerifier, RefuseAllVerifier
 from warmly.config import Settings, load_settings
 from warmly.db.database import Database
 from warmly.db.device_store import PostgresDeviceStore
@@ -23,6 +24,7 @@ from warmly.db.rate_limit_store import PostgresRateLimitStore
 from warmly.db.recovery_store import OwnerTransactions, PostgresRecoveryStore
 from warmly.db.sync_store import PostgresSyncStore
 from warmly.middleware.body_limit import BodyLimitMiddleware
+from warmly.middleware.cors import CorsMiddleware
 from warmly.middleware.request_log import RequestLogMiddleware
 from warmly.middleware.security_headers import SecurityHeadersMiddleware
 from warmly.schemas.sync import SYNC_VERSION_MAX, SYNC_VERSION_MIN
@@ -47,15 +49,20 @@ class DatabaseLike(OwnerTransactions, Protocol):
         """Report whether a query can be run."""
 
 
-def _verifier_from(settings: Settings) -> TokenVerifier:
-    """Build the verifier for the configured auth provider.
+def _verifier_from(settings: Settings) -> AccessTokenVerifier:
+    """Build the verifier for the configured issuer.
 
-    No key is fetched here; that happens when the first token arrives.
+    The Creekmasons Clerk instance is the only issuer (ADR-0019). Without
+    one, which only development and test allow, every token is refused. No
+    key is fetched here; that happens when the first token arrives.
     """
-    return TokenVerifier(
-        issuer=settings.auth_issuer,
-        audience=settings.auth_audience,
-        keys=remote_key_source(settings.auth_jwks_url),
+    if settings.clerk is None:
+        return RefuseAllVerifier()
+    return ClerkTokenVerifier(
+        issuer=settings.clerk.issuer,
+        authorized_parties=settings.clerk.authorized_parties,
+        required_feature=settings.clerk.required_feature,
+        keys=remote_key_source(settings.clerk.jwks_url),
     )
 
 
@@ -84,11 +91,33 @@ def _attach_stores(
     app.state.sync_store = sync_store or PostgresSyncStore(database)
 
 
+def _add_middleware(app: FastAPI, app_origin: str | None) -> None:
+    """Wrap the application in its middleware.
+
+    Starlette runs the middleware added last first. Order, outermost first:
+    log every request, add security headers to every response, answer
+    preflights and let the app's origin read answers (only when an app
+    origin is configured, ADR-0020), then refuse oversized bodies before the
+    application parses them. So every refusal, a 413 included, carries the
+    security headers and is readable by the app.
+
+    Args:
+        app: The application being built.
+        app_origin: The one origin allowed cross-origin access, or ``None``
+            for none.
+    """
+    app.add_middleware(BodyLimitMiddleware)
+    if app_origin is not None:
+        app.add_middleware(CorsMiddleware, origin=app_origin)
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(RequestLogMiddleware)
+
+
 def create_app(
     settings: Settings | None = None,
     *,
     database: DatabaseLike | None = None,
-    token_verifier: TokenVerifier | None = None,
+    token_verifier: AccessTokenVerifier | None = None,
     recovery_store: RecoveryStore | None = None,
     device_store: DeviceStore | None = None,
     enrollment_store: EnrollmentStore | None = None,
@@ -105,7 +134,9 @@ def create_app(
     ``/v1/openapi.json`` and committed to ``openapi/warmly.v1.json``.
 
     Args:
-        settings: Configuration to use; read from the environment if omitted.
+        settings: Configuration to use; read from the environment if omitted
+            and a database or a verifier has to be built from it. Its app
+            origin, if any, is the one origin allowed cross-origin access.
         database: Database handle to use instead of one built from the
             settings. Tests pass a double here.
         token_verifier: Verifier to use instead of one built from the
@@ -130,6 +161,7 @@ def create_app(
     Returns:
         The configured application.
     """
+    loaded = settings
     if database is None or token_verifier is None:
         loaded = settings or load_settings()
         if database is None:
@@ -174,10 +206,5 @@ def create_app(
     app.state.device_verifier = DeviceVerifier(app.state.device_store, clock=clock)
     install_error_handlers(app)
     app.include_router(build_api_router({"database": database.ping}))
-    # Starlette runs the middleware added last first. Order, outermost first:
-    # log every request, add security headers to every response, then refuse
-    # oversized bodies before the application parses them.
-    app.add_middleware(BodyLimitMiddleware)
-    app.add_middleware(SecurityHeadersMiddleware)
-    app.add_middleware(RequestLogMiddleware)
+    _add_middleware(app, loaded.app_origin if loaded is not None else None)
     return app

@@ -77,6 +77,7 @@ User A's authenticated client cannot list, decrypt, mutate, or discover User B's
   - `tests/api/test_recovery.py`
   - `tests/api/test_revocation.py`
   - `tests/api/test_sync_changes.py`
+  - `tests/auth/test_clerk_verifier.py`
   - `tests/auth/test_verifier.py`
   - `tests/db/test_device_store.py`
   - `tests/db/test_ownership.py`
@@ -337,6 +338,8 @@ Automated accessibility checks pass on home, journal, Reflect, collections, teac
 Production CI fails closed on security regression; health failure automatically reverts compatible code; incompatible rollback halts and preserves data.
 
 - Backend (pytest):
+  - `tests/deploy/test_artefact.py`
+  - `tests/deploy/test_smoke.py`
   - `tests/release/test_bandit_report.py`
   - `tests/release/test_gate.py`
   - `tests/release/test_policy.py`
