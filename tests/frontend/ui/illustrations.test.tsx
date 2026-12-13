@@ -132,6 +132,14 @@ describe("where the picture is shown", () => {
     expect(precedes(pictures()[0] as Element, words)).toBe(true);
   });
 
+  it("sits above the same words on Reflect, which shares the list of entries", async () => {
+    await renderApp("/reflect", testServices("unlocked"));
+    const words = await screen.findByText("You haven't written anything yet.");
+
+    expect(pictures()).toHaveLength(1);
+    expect(precedes(pictures()[0] as Element, words)).toBe(true);
+  });
+
   it("is not shown on a screen that has work on it", async () => {
     await renderApp("/settings", testServices("unlocked"));
 
@@ -175,6 +183,23 @@ describe("illustration styles", () => {
 
     expect(declarations).toContain(fill);
     expect(declarations).toContain(stroke);
+  });
+
+  it("is drawn in the system's colours in forced colours, hearts and seal solid", () => {
+    const block = css.slice(
+      css.indexOf("@media (forced-colors: active) {\n  .illustration {"),
+    );
+
+    expect(rule(".illustration", block)).toContain("background: Canvas");
+    expect(rule(".illustration [class]", block)).toContain(
+      "stroke: CanvasText",
+    );
+    expect(rule(".illustration__flight-heart", block)).toContain(
+      "fill: CanvasText",
+    );
+    expect(rule(".illustration .illustration__seal-heart", block)).toContain(
+      "fill: Canvas",
+    );
   });
 
   it("dots the flight path", () => {

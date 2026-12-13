@@ -57,12 +57,33 @@ describe("Home's squares", () => {
     );
   });
 
-  it("shows each label's own words, apart from the place a long word may break", async () => {
+  it("names a link by its words alone: no aria-label to drift from what is seen", async () => {
     const links = await primaryLinks();
 
-    expect(
-      links.map((link) => link.textContent.replaceAll(SOFT_HYPHEN, "")),
-    ).toEqual(PRIMARY_ACTIONS.map((action) => action.label));
+    for (const link of links) {
+      expect(link.hasAttribute("aria-label")).toBe(false);
+    }
+  });
+
+  it("shows a short label once, as it is", async () => {
+    const [journal] = await primaryLinks();
+
+    expect(journal?.textContent).toBe("Journal");
+    expect(journal?.querySelector("span[aria-hidden]")).toBeNull();
+  });
+
+  it("shows the long label with a place to break, and names the link by the plain label", async () => {
+    const link = (await primaryLinks())[2];
+    const seen = link?.querySelector(".action__label");
+    const named = link?.querySelector(".visually-hidden");
+
+    expect(seen?.getAttribute("aria-hidden")).toBe("true");
+    expect(seen?.textContent).toBe(`Prepare for a Conver${SOFT_HYPHEN}sation`);
+    expect(named?.textContent).toBe("Prepare for a Conversation");
+    // What is seen and what is named differ by the invisible break alone.
+    expect(seen?.textContent.replaceAll(SOFT_HYPHEN, "")).toBe(
+      named?.textContent,
+    );
   });
 
   it("adds nothing else to Home: no counts, entries or suggestions", async () => {

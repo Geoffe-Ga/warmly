@@ -36,8 +36,8 @@ export interface PageLayoutProps {
 
 /**
  * Standard screen body: the way back if there is one, a picture if the
- * screen opens with one, the page heading, an
- * optional lead sentence, and the content stacked with consistent spacing.
+ * screen opens with one, the page heading, an optional lead sentence, and
+ * the content stacked with consistent spacing.
  *
  * @param props - See {@link PageLayoutProps}.
  * @returns The screen body.

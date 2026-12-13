@@ -12,13 +12,35 @@ const SOFT_HYPHEN = "\u00AD";
 /**
  * A label that may break inside its longest word. A browser does not
  * hyphenate a capitalised word by itself, and a narrow square cannot hold
- * "Conversation" on one line. The link's name stays the plain label.
+ * "Conversation" on one line. {@link SquareLabel} keeps the link's name the
+ * plain label.
  *
  * @param label - The label as it is named.
  * @returns The label to show, with the place it may break.
  */
 export function breakable(label: string): string {
   return label.replace("Conversation", `Conver${SOFT_HYPHEN}sation`);
+}
+
+/**
+ * The words on a square. Where the label needs a place to break, the copy
+ * that is seen carries it and is hidden from assistive technology, and a
+ * copy that is not seen gives the link its name: the plain label, exactly.
+ * The two differ only by that invisible break.
+ */
+function SquareLabel(props: { readonly label: string }): JSX.Element {
+  const shown = breakable(props.label);
+  if (shown === props.label) {
+    return <span class="action__label">{props.label}</span>;
+  }
+  return (
+    <>
+      <span class="action__label" aria-hidden="true">
+        {shown}
+      </span>
+      <span class="visually-hidden">{props.label}</span>
+    </>
+  );
 }
 
 /**
@@ -38,13 +60,9 @@ export function Home(): JSX.Element {
         <ul class="action-list action-list--squares">
           {PRIMARY_ACTIONS.map((action) => (
             <li key={action.path}>
-              <Link
-                href={action.path}
-                label={action.label}
-                class="action action--square"
-              >
+              <Link href={action.path} class="action action--square">
                 {action.icon !== undefined && <Icon name={action.icon} />}
-                <span class="action__label">{breakable(action.label)}</span>
+                <SquareLabel label={action.label} />
               </Link>
             </li>
           ))}
