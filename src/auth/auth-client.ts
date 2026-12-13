@@ -12,7 +12,12 @@
 
 /** Why an authentication request failed. */
 export type AuthErrorCode =
-  "invalid_credentials" | "rate_limited" | "offline" | "unavailable";
+  | "invalid_credentials"
+  | "password_not_set"
+  | "rate_limited"
+  | "offline"
+  | "refused"
+  | "unavailable";
 
 /** A failed authentication request, with a code the UI can explain. */
 export class AuthError extends Error {
@@ -29,8 +34,18 @@ export class AuthError extends Error {
 export interface AuthSession {
   /** The account's ID. It is the owner every record is bound to. */
   readonly userId: string;
-  /** A short-lived access token. Never store or log it. */
+  /**
+   * A short-lived access token. Never store or log it. Empty when the
+   * sign-in service gave none: the owner is still known, so the journal
+   * unlocks, and nothing can be sent.
+   */
   readonly accessToken: string;
+  /**
+   * Set, with an empty token, when the sign-in service was reached and
+   * would not give a token. That is not being offline, and waiting does
+   * not fix it: the person has to sign in again.
+   */
+  readonly tokenRefused?: true;
 }
 
 /** A signed-in account: who it is, proving it again, and signing out. */
@@ -48,7 +63,9 @@ export interface AuthClient {
    *
    * @throws AuthError `invalid_credentials` if the check does not pass: the
    *   password is wrong, or there is no session to check it against.
-   *   `rate_limited` or `offline` if it could not be made.
+   *   `password_not_set` if the account has no password to check.
+   *   `rate_limited` (too many attempts, or the account is locked for a
+   *   while), `offline` or `refused` if it could not be made.
    */
   reauthenticate(password: string): Promise<void>;
   /**

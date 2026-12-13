@@ -58,7 +58,8 @@ export interface DeviceDirectory {
    * Revoke a device for good, after the account password has been entered
    * again. Revoking the device in use ends its session.
    *
-   * @throws AuthError `invalid_credentials` if the password is wrong;
+   * @throws AuthError `invalid_credentials` if the password is wrong, or
+   *   any other code of {@link AuthClient.reauthenticate};
    *   DeviceError `not_found` or `locked`.
    */
   revoke(deviceId: string, password: string): Promise<void>;

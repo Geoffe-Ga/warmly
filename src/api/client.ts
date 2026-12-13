@@ -188,15 +188,21 @@ export class ApiClient {
    * @returns The response, for any status other than 401 and the plan's
    *   403. The caller decides what each status means.
    * @throws ApiError `offline` if the server could not be reached or the
-   *   session has no token, `signed_out`, `device_not_authorized`,
+   *   session has no token because its provider could not be reached,
+   *   `signed_out` if the provider refused a token or for a 401,
+   *   `device_not_authorized`,
    *   `device_revoked` or `clock_wrong` for a 401, and `plan_required` for
    *   a 403 `billing.plan_required`.
    */
   async send(session: AuthSession, request: ApiRequest): Promise<Response> {
-    // A session whose provider could not be reached has no token. Sending
-    // the request would only be refused as signed out.
+    // A session whose provider gave no token sends nothing: the request
+    // would only be refused. If the provider could not be reached, that is
+    // offline. If it answered and refused, waiting will not help, so it
+    // must not look offline: the person has to sign in again.
     if (session.accessToken === "") {
-      throw new ApiError("offline");
+      throw new ApiError(
+        session.tokenRefused === true ? "signed_out" : "offline",
+      );
     }
     // Checked before anything is signed, against the fixed names.
     checkExtraHeaders(request.headers, {});

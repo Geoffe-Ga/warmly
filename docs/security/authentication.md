@@ -124,7 +124,20 @@ unknown, which is never recent.
 The browser refreshes it with Clerk's password reverification. **A
 Creekmasons account that signs in only with an email code has no password,
 so it cannot revoke a device from inside Warmly yet.** It can still list its
-devices. This gap is known and not yet closed (ADR-0019).
+devices. This gap is known and not yet closed (ADR-0019). The remove-device
+dialog says so in fixed words (`password_not_set`): the browser sees that
+the password is not one of the account's first factors and never sends one.
+
+What the browser reports when a password cannot be confirmed, or a token
+cannot be had (`src/auth/clerk-browser.ts`):
+
+| What happened | Reported as | Why |
+| --- | --- | --- |
+| Clerk not reached, a 5xx, or a 429 for a token | `offline` | It passes with time; the journal still unlocks |
+| Clerk answered a token request with any other error | `refused` | Waiting does not fix it. The session has no token and says so (`tokenRefused`), and the API client reports `signed_out`, not `offline`, so sync stops instead of looking offline for ever |
+| Clerk has no session | signed out of Warmly | Only the note of who signed in is removed. The journal on the device is not touched |
+| Wrong password | `invalid_credentials` | |
+| 429 for a password, or the account is locked (Clerk's `user_locked`) | `rate_limited` | Wait, then try again |
 
 ### The Workshop plan
 

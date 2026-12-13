@@ -1,0 +1,21 @@
+{
+  "description": "Clerk user IDs at the edges of what Warmly accepts as a token's subject: 'user_' then 1 to 64 letters and digits (ADR-0018). The browser and the API must agree on every case. Never edit: a change is a new version beside this file.",
+  "accepted": [
+    "user_a",
+    "user_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "user_Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9Z9",
+    "user_0"
+  ],
+  "refused": [
+    "user_",
+    "user_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "user_a_b",
+    "user_a-b",
+    "user_a b",
+    "User_a",
+    "user_a\n",
+    " user_a",
+    "xuser_a",
+    "user_é"
+  ]
+}

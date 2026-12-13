@@ -16,9 +16,11 @@ const clerk = vi.hoisted(() => ({
 vi.mock("@clerk/clerk-js/no-rhc", () => {
   class ClerkAPIResponseError extends Error {
     readonly status: number;
-    constructor(status: number) {
+    readonly errors: { code: string }[];
+    constructor(status: number, code?: string) {
       super("clerk");
       this.status = status;
+      this.errors = code === undefined ? [] : [{ code }];
     }
   }
   class Clerk {
@@ -50,7 +52,7 @@ vi.mock("@clerk/clerk-js/no-rhc", () => {
 const { loadClerkBrowser } = await import("../../../src/auth/clerk-browser");
 const { ClerkAPIResponseError } =
   (await import("@clerk/clerk-js/no-rhc")) as unknown as {
-    ClerkAPIResponseError: new (status: number) => Error;
+    ClerkAPIResponseError: new (status: number, code?: string) => Error;
   };
 
 function session() {
@@ -86,6 +88,46 @@ describe("Clerk's browser SDK, behind the little Warmly uses (ADR-0018)", () => 
     });
   });
 
+  it.each([
+    ["a server error", () => new ClerkAPIResponseError(503), "offline"],
+    [
+      "being told to slow down",
+      () => new ClerkAPIResponseError(429),
+      "offline",
+    ],
+    [
+      "a key Clerk does not accept",
+      () => new ClerkAPIResponseError(400),
+      "refused",
+    ],
+  ])("reports loading stopped by %s as %s", async (_label, error, code) => {
+    clerk.loadError = error();
+    await expect(loadClerkBrowser("pk_test_abc")).rejects.toMatchObject({
+      code,
+    });
+  });
+
+  it.each([
+    ["a network failure", () => new TypeError("Failed to fetch"), "offline"],
+    ["a server error", () => new ClerkAPIResponseError(502), "offline"],
+    [
+      "being told to slow down",
+      () => new ClerkAPIResponseError(429),
+      "offline",
+    ],
+    ["a refusal", () => new ClerkAPIResponseError(401), "refused"],
+    [
+      "a session Clerk cannot find",
+      () => new ClerkAPIResponseError(404),
+      "refused",
+    ],
+  ])("tells no token because of %s apart: %s", async (_label, error, code) => {
+    const browser = await loadClerkBrowser("pk_test_abc");
+    clerk.session?.getToken.mockRejectedValueOnce(error());
+
+    await expect(browser.token(false)).rejects.toMatchObject({ code });
+  });
+
   it("asks for a cached or a fresh token", async () => {
     const browser = await loadClerkBrowser("pk_test_abc");
 
@@ -110,14 +152,15 @@ describe("Clerk's browser SDK, behind the little Warmly uses (ADR-0018)", () => 
   it("verifies the first factor with the password", async () => {
     const browser = await loadClerkBrowser("pk_test_abc");
 
-    await browser.reverify("correct horse");
+    const typed = "correct horse";
+    await browser.reverify(typed);
 
     expect(clerk.session?.startVerification).toHaveBeenCalledWith({
       level: "first_factor",
     });
     expect(clerk.session?.attemptFirstFactorVerification).toHaveBeenCalledWith({
       strategy: "password",
-      password: "correct horse",
+      password: typed,
     });
   });
 
@@ -150,6 +193,25 @@ describe("Clerk's browser SDK, behind the little Warmly uses (ADR-0018)", () => 
       "rate_limited",
     ],
     [
+      "a locked account",
+      () => {
+        clerk.session?.attemptFirstFactorVerification.mockRejectedValueOnce(
+          new ClerkAPIResponseError(403, "user_locked"),
+        );
+      },
+      "rate_limited",
+    ],
+    [
+      "an account with no password",
+      () => {
+        clerk.session?.startVerification.mockResolvedValueOnce({
+          status: "needs_first_factor",
+          supportedFirstFactors: [{ strategy: "email_code" }],
+        });
+      },
+      "password_not_set",
+    ],
+    [
       "a Clerk server error",
       () => {
         clerk.session?.attemptFirstFactorVerification.mockRejectedValueOnce(
@@ -178,6 +240,34 @@ describe("Clerk's browser SDK, behind the little Warmly uses (ADR-0018)", () => 
     const browser = await loadClerkBrowser("pk_test_abc");
     arrange();
     await expect(browser.reverify("x")).rejects.toMatchObject({ code });
+  });
+
+  it("never sends a password to an account that has none", async () => {
+    const browser = await loadClerkBrowser("pk_test_abc");
+    clerk.session?.startVerification.mockResolvedValueOnce({
+      status: "needs_first_factor",
+      supportedFirstFactors: [],
+    });
+
+    await expect(browser.reverify("x")).rejects.toMatchObject({
+      code: "password_not_set",
+    });
+    expect(
+      clerk.session?.attemptFirstFactorVerification,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("checks the password when it is one of the account's first factors", async () => {
+    const browser = await loadClerkBrowser("pk_test_abc");
+    clerk.session?.startVerification.mockResolvedValueOnce({
+      status: "needs_first_factor",
+      supportedFirstFactors: [
+        { strategy: "email_code" },
+        { strategy: "password" },
+      ],
+    });
+
+    await expect(browser.reverify("x")).resolves.toBeUndefined();
   });
 
   it("signs out of Clerk", async () => {
