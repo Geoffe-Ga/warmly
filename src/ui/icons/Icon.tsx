@@ -4,7 +4,9 @@
  * Line icons on a 24 unit grid, roughened by one fixed SVG filter so they
  * look drawn by hand. An icon is decoration beside words that already say
  * what a link or button is: it is hidden from assistive technology, is
- * never the only way to tell a state or an action, and never moves.
+ * never the only way to tell a state or an action. A drawing never changes;
+ * the one icon that moves at all is the heart beside the app's name, which
+ * its wrapper scales after a save (`AppHeart`, `src/app/App.tsx`).
  *
  * Colour comes from the stylesheet (`.icon` in `src/styles.css`), never
  * from an attribute here.

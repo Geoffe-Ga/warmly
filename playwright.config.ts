@@ -32,6 +32,10 @@ export default defineConfig({
   reporter: isCI ? [["list"], ["github"], ["html", { open: "never" }]] : "list",
   use: {
     trace: "on-first-retry",
+    // Every test runs as a person who asked for less motion, so nothing is
+    // measured or pressed while it is still arriving. The tests of motion
+    // itself (e2e/app/motion.spec.ts) ask for it.
+    reducedMotion: "reduce",
   },
   projects: [
     {

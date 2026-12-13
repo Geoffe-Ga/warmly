@@ -7,8 +7,9 @@
  * and never stands for anything the page does not also say.
  *
  * Colour comes from the stylesheet (`.illustration` in `src/styles.css`),
- * never from an attribute here. Each line that the motion of #159 may
- * draw in is a `path` of its own with the class `illustration__draws`.
+ * never from an attribute here. Each line that draws in when the picture
+ * appears is a `path` of its own with the class `illustration__draws` and
+ * a `pathLength` of one, so a single dash covers it.
  */
 import type { JSX } from "preact";
 
@@ -33,16 +34,30 @@ function Letters(): JSX.Element {
           class="illustration__note"
           d="M199 16h52a3 3 0 0 1 3 3v45h-58V19a3 3 0 0 1 3-3z"
         />
-        <path class="illustration__rule illustration__draws" d="M204 28h42" />
-        <path class="illustration__rule illustration__draws" d="M204 37h42" />
-        <path class="illustration__rule illustration__draws" d="M204 46h26" />
+        <path
+          class="illustration__rule illustration__draws"
+          pathLength="1"
+          d="M204 28h42"
+        />
+        <path
+          class="illustration__rule illustration__draws"
+          pathLength="1"
+          d="M204 37h42"
+        />
+        <path
+          class="illustration__rule illustration__draws"
+          pathLength="1"
+          d="M204 46h26"
+        />
       </g>
       <path
         class="illustration__envelope illustration__draws"
+        pathLength="1"
         d="M162 40h76a4 4 0 0 1 4 4v48a4 4 0 0 1-4 4h-76a4 4 0 0 1-4-4V44a4 4 0 0 1 4-4z"
       />
       <path
         class="illustration__flap illustration__draws"
+        pathLength="1"
         d="M159 43l41 29l41-29"
       />
       <path

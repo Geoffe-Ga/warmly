@@ -37,8 +37,14 @@ Each screen in each state is checked four ways:
 | Text size | Nothing scrolls sideways with text at 200%, measured with letters spaced far apart so the answer does not depend on the machine's fonts |
 | Focus | Whatever takes keyboard focus first shows a focus ring at least 2 pixels wide |
 
-A separate test checks that nothing animates or transitions for a person
-who has asked their device for less motion.
+The app has a little motion: a screen's parts rise into place, a
+picture's lines draw in, and a heart beside the app's name beats twice
+after a save. All of it is decoration. `e2e/app/motion.spec.ts` checks
+that none of it runs for a person who has asked their device for less
+motion, that focus is on the heading at once on arrival, and that a part
+ends exactly where it is with no animation. Every other browser test runs
+with less motion asked for, so the accessibility sweep measures each
+screen at rest; it does not measure a screen part-way through arriving.
 
 ### Other automated checks
 

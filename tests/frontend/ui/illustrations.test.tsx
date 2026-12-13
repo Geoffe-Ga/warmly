@@ -208,14 +208,24 @@ describe("illustration styles", () => {
     );
   });
 
-  it("does not move", () => {
-    const rules = [...css.matchAll(/\.illustration[\w-]*[^{}]*\{[^}]*\}/g)].map(
-      (match) => match[0],
-    );
+  it("moves only for people who have not asked for less motion", () => {
+    const start = css.indexOf("@media (prefers-reduced-motion: no-preference)");
+    const rules = [
+      ...css.slice(0, start).matchAll(/\.illustration[\w-]*[^{}]*\{[^}]*\}/g),
+    ].map((match) => match[0]);
 
+    expect(start).toBeGreaterThan(-1);
     expect(rules.length).toBeGreaterThan(5);
     for (const text of rules) {
-      expect(text).not.toMatch(/animation|transition/);
+      expect(text).not.toMatch(/animation|transition|dasharray: 1;/);
+    }
+  });
+
+  it("gives each line that draws in a length of one, so one dash covers it", () => {
+    render(<Illustration name="letters" />);
+
+    for (const path of document.querySelectorAll(".illustration__draws")) {
+      expect(path.getAttribute("pathLength")).toBe("1");
     }
   });
 });

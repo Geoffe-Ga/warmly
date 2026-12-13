@@ -301,10 +301,10 @@ The owner chose this look on 2026-12-06 from a page of live samples (epic #154).
 | 6 | Buttons and choices | Pressed paper | A 3px solid lip under each button and choice (primary: `{colors.lip-primary}`; secondary and choices: `{colors.border-strong}`) that collapses on press. | Built (#155) |
 | 7 | Cards and depth | Tinted | Cards and tiles borderless on a blush fill (cards `{colors.card}`, blush 55% on surface), corners `{rounded.lg}` (6px rounder than a control). | Built (#155) |
 | 8 | Second colour | Plum | `{colors.plum}` for small labels and icons, `{colors.plum-surface}` for washes. | Built (#155) |
-| 9 | Motion | Tender | Screens rise over 700ms with a 110ms stagger; picture strokes draw in over 1.8s; the logo heart beats twice after saving. All of it off under `prefers-reduced-motion`. | To be built in #159 |
+| 9 | Motion | Tender | Screens rise over 700ms with a 110ms stagger; picture strokes draw in over 1.8s; the logo heart beats twice after saving. All of it off under `prefers-reduced-motion`. | Built (#159) |
 | 10 | Evening | Evening theme | A darker palette that follows the device's `prefers-color-scheme` (values in #154). Needs a PRD UI-001 amendment first. | To be built in #160 |
 
-Until each issue lands, the parts of this document that describe its subject (motion, colour scheme) describe the app as it is today. What does not change with any pick: Home shows exactly three primary actions (PRD UX-001), Lock stays one press away (PRD §4.3), every pair meets WCAG 2.2 AA, every control is 44px, nothing is fetched from another host, and colour comes only from tokens.
+Until each issue lands, the parts of this document that describe its subject (colour scheme) describe the app as it is today. What does not change with any pick: Home shows exactly three primary actions (PRD UX-001), Lock stays one press away (PRD §4.3), every pair meets WCAG 2.2 AA, every control is 44px, nothing is fetched from another host, and colour comes only from tokens.
 
 ## Colors
 
@@ -431,7 +431,7 @@ No photography, stock imagery, avatars, mascots or emoji-as-decoration. The one 
 - It sits in a full-width band on `{colors.blush}` with `{rounded.lg}` corners: 170px tall where it opens a screen (`lead`), 120px among other content (`column`). The drawing is fitted whole and centred into the band at any width, never cropped, so it cannot cause sideways scrolling.
 - Where it is: above the heading on Home and on the sign-in screen, and above the words of an empty list of entries.
 - It is decoration: hidden from assistive technology (`aria-hidden="true"`), with no words in it, and the screen says everything without it. Nothing in it shows or suggests another person.
-- It does not move. Each line that the motion of #159 may draw in is a path of its own (`illustration__draws`).
+- Its outlines draw in when it appears, and it is otherwise still (see Motion). Each line that draws in is a path of its own (`illustration__draws`).
 - In forced colours it is drawn in the system's text colour on the system's background.
 - Nothing else may be added: no second picture without a new decision.
 
@@ -549,7 +549,7 @@ Every icon passes through one SVG filter, defined once in the app shell (`IconFi
 
 - An icon sits before the words of a link or button, `{spacing.sm}` away. It is never shown alone and is never the only sign of a state or an action.
 - It is hidden from assistive technology (`aria-hidden="true"`, `focusable="false"`), so the name of a link or button is its words and nothing else.
-- Where they are: Home's three actions (journal, reflect, cards), the menu's links (collections, settings, devices, heart, lock), the Lock button (lock) and Sync now (sync). The check has no place yet.
+- Where they are: Home's three actions (journal, reflect, cards), the menu's links (collections, settings, devices, heart, lock), the Lock button (lock), Sync now (sync) and the app's name in the top bar (heart, which beats after a save: see Motion). The check has no place yet.
 - On a primary or danger button an icon takes the colour of the button's words and has no wash, because plum would not show there.
 - In forced colours (Windows high contrast) an icon is drawn in the system's text colour with no wash.
 - An icon is for a handful of fixed places on a screen. Don't put one on every row of a list that grows (entries, cards, devices): each icon is filtered separately, and a long list of them costs time to paint.
@@ -600,7 +600,14 @@ Every icon passes through one SVG filter, defined once in the app shell (`IconFi
 - Because sizes are in rem, raising the browser text size reflows the same layout; no size is locked in pixels.
 
 ### Motion
-Today nothing animates or transitions; a pressed button moves 3px at once, with no transition. The picked motion is **Tender**, built in #159: screens rise into place over 700ms with a 110ms stagger, the strokes of a picture draw in over 1.8s, and the logo heart beats twice after a save. None of it carries meaning, and all of it is off under `prefers-reduced-motion: reduce`, which already disables every animation and transition.
+The motion is **Tender**. It is decoration, it carries no meaning, and it exists only inside `@media (prefers-reduced-motion: no-preference)`; under `prefers-reduced-motion: reduce` every animation and transition is also switched off outright.
+
+- **Arrival.** When a screen is shown, its top-level parts (and the parts of its stack) fade in and rise 12px over 700ms, each starting 110ms after the one before, up to five steps. Focus moves to the heading at once; nothing waits for the animation, and a screen reader can read everything from the start.
+- **Pictures.** The lines of a picture marked to draw in (`illustration__draws`) are drawn over 1.8s when the picture appears.
+- **The heart.** The small heart beside the app's name in the top bar beats twice over 2.2s after a save that succeeds while it is on the page: a draft or an edit saved as it is typed, or a note saved after a conversation. Once per save, never on a timer. The words on the screen ("Saved on this device") are how a person knows; the heart only agrees.
+- **How.** Only opacity, transform and a line's dash offset change, so nothing shifts the layout or moves a control under a pointer. Every animation starts from its hidden state and ends as the page is with no animation at all, so content is whole if none runs. Nothing repeats for ever, and nothing moves on scroll. The timings are tokens (`--rise-duration`, `--rise-stagger`, `--rise-distance`, `--draw-duration`, `--beat-duration`).
+- A pressed button still moves 3px at once, with no transition.
+- Don't add motion beyond these three without a new decision.
 
 ## Iteration Guide
 
@@ -617,7 +624,7 @@ Today nothing animates or transitions; a pressed button moves 3px at once, with 
 - **Most screens are not designed yet.** The journal entry, timeline, search, Reflect, conversation card, presentation mode, settings and device management screens are placeholders. Their components will be added here as they are built.
 - **No hover styling** is defined; controls rely on the browser's defaults, the pressed-paper lip and the focus ring.
 - **Icons are in few places.** Home's actions, the menu's links, Lock and Sync now. No empty state has an icon, and the feeling choices show the browser's own tick.
-- **Some picks are not built:** motion (#159) and the evening theme (#160).
+- **One pick is not built:** the evening theme (#160).
 - **The fallback fonts are not metric-matched** to Instrument Serif and Instrument Sans, so text may shift slightly when a face finishes loading on a first visit.
 - **No loading, empty-state or skeleton patterns** exist yet.
 - **No tags, mood selectors or conflict-resolution views** exist yet, although the PRD calls for them.

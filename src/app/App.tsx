@@ -27,6 +27,12 @@ import {
 import { Link, NavigationContext, type Navigation } from "./navigation";
 import { useOnline } from "./online";
 import { APP_NAME, resolve } from "./resolve";
+import {
+  createSavedBeat,
+  SavedBeatContext,
+  turn,
+  useSavedBeats,
+} from "./saved-beat";
 import { normalisePath } from "./router";
 import { MENU_NAV, pathFor } from "./routes";
 import {
@@ -50,6 +56,22 @@ function currentPath(): string {
 }
 
 /**
+ * The heart beside the app's name. It beats twice after a save that
+ * happened while it was on the page (pick 9 of #154), and is otherwise
+ * still. Decoration: the screen's own words say that work is saved.
+ */
+function AppHeart(): JSX.Element {
+  const beat = turn(useSavedBeats());
+  return (
+    <span
+      class={beat === undefined ? "app-heart" : `app-heart app-heart--${beat}`}
+    >
+      <Icon name="heart" />
+    </span>
+  );
+}
+
+/**
  * The top bar. Unlocked, it is one row: the way home, where sync stands,
  * Lock, and the menu, which holds everything else about the account and
  * the app. Lock is never inside the menu: it is always one press away
@@ -65,7 +87,10 @@ function Header(props: {
   if (props.state !== "unlocked") {
     return (
       <header class="app-header">
-        <span class="app-name">{APP_NAME}</span>
+        <span class="app-name">
+          <AppHeart />
+          {APP_NAME}
+        </span>
         <div class="app-header__controls">
           <SessionControls navigate={props.navigate} />
         </div>
@@ -76,6 +101,7 @@ function Header(props: {
     <header class="app-header">
       {props.showHomeLink && (
         <Link href="/" label="Warmly home" class="home-link">
+          <AppHeart />
           {APP_NAME}
         </Link>
       )}
@@ -439,6 +465,7 @@ export function App(props: AppProps): JSX.Element {
     }
   }, [navigations, view]);
 
+  const savedBeat = useMemo(createSavedBeat, []);
   const navigation = useMemo<Navigation>(
     () => ({ path, navigate }),
     [path, navigate],
@@ -446,30 +473,32 @@ export function App(props: AppProps): JSX.Element {
 
   return (
     <ServicesProvider value={services}>
-      <NavigationContext.Provider value={navigation}>
-        <div class="shell">
-          <IconFilter />
-          <Header
-            showHomeLink={view?.isHome !== true}
-            state={state}
-            navigate={navigate}
-          />
-          <UnsupportedNotice />
-          <OfflineNotice state={state} />
-          <UpdateNotice />
-          <RemovedNotice state={state} />
-          <PlanNotice
-            show={state !== "signed_out" && path !== pathFor("workshop-plan")}
-          />
-          <main>
-            {view === undefined ? (
-              <PageLayout title="Opening Warmly" />
-            ) : (
-              view.render()
-            )}
-          </main>
-        </div>
-      </NavigationContext.Provider>
+      <SavedBeatContext.Provider value={savedBeat}>
+        <NavigationContext.Provider value={navigation}>
+          <div class="shell">
+            <IconFilter />
+            <Header
+              showHomeLink={view?.isHome !== true}
+              state={state}
+              navigate={navigate}
+            />
+            <UnsupportedNotice />
+            <OfflineNotice state={state} />
+            <UpdateNotice />
+            <RemovedNotice state={state} />
+            <PlanNotice
+              show={state !== "signed_out" && path !== pathFor("workshop-plan")}
+            />
+            <main data-arrival={turn(navigations)}>
+              {view === undefined ? (
+                <PageLayout title="Opening Warmly" />
+              ) : (
+                view.render()
+              )}
+            </main>
+          </div>
+        </NavigationContext.Provider>
+      </SavedBeatContext.Provider>
     </ServicesProvider>
   );
 }
