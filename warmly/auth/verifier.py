@@ -55,7 +55,8 @@ class Owner:
     first_factor_at: int | None = None
     # Whether the account may use the routes that need a Workshop plan. Every
     # account comes from Creekmasons, and the verifier sets this from the
-    # token's features: only ``u:warmly`` grants it (ADR-0018, ADR-0019).
+    # verified token alone: the feature ``u:warmly`` of a paid plan
+    # (ADR-0018, ADR-0019), or access the Workshop's owner granted (ADR-0021).
     has_plan: bool = True
 
 

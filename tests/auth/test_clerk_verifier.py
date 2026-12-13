@@ -127,6 +127,99 @@ async def test_the_plan_is_read_from_the_user_scoped_feature(
 
 
 @pytest.mark.parametrize(
+    ("workshop", "expected"),
+    [
+        pytest.param({"grants": [FEATURE]}, True, id="this app"),
+        pytest.param({"grants": ["other", FEATURE]}, True, id="this app among others"),
+        pytest.param({"grants": ["*"]}, True, id="every app"),
+        pytest.param({"grants": ["other", "*"]}, True, id="every app among others"),
+        pytest.param({"grants": [FEATURE], "admin": True}, True, id="with other keys"),
+        pytest.param({"grants": ["other"]}, False, id="another app only"),
+        pytest.param({"grants": []}, False, id="an empty list"),
+        pytest.param({"grants": [f"u:{FEATURE}"]}, False, id="a scope prefix"),
+        pytest.param({"grants": [FEATURE.upper()]}, False, id="another case"),
+        pytest.param({"grants": [f"{FEATURE}_extra"]}, False, id="a longer name"),
+        pytest.param({"grants": [f" {FEATURE}"]}, False, id="a padded name"),
+        pytest.param({"grants": ["**"]}, False, id="not the one wildcard"),
+        pytest.param({"grants": [f"{FEATURE[0]}*"]}, False, id="a pattern"),
+        pytest.param({"grants": FEATURE}, False, id="a string, not a list"),
+        pytest.param({"grants": "*"}, False, id="the wildcard as a string"),
+        pytest.param({"grants": [FEATURE, 7]}, False, id="a list with a number"),
+        pytest.param({"grants": [[FEATURE]]}, False, id="a list in the list"),
+        pytest.param({"grants": {FEATURE: True}}, False, id="a mapping"),
+        pytest.param({"grants": True}, False, id="true"),
+        pytest.param({"grants": None}, False, id="null grants"),
+        pytest.param({"admin": True}, False, id="an admin with no grants"),
+        pytest.param({FEATURE: True}, False, id="the app as a key"),
+        pytest.param([FEATURE], False, id="a list where the object belongs"),
+        pytest.param(FEATURE, False, id="a string where the object belongs"),
+        pytest.param("*", False, id="the wildcard where the object belongs"),
+        pytest.param(True, False, id="true where the object belongs"),
+        pytest.param(None, False, id="null: no Workshop metadata"),
+        pytest.param(REMOVE, False, id="absent: the instance adds no claim"),
+    ],
+)
+async def test_access_the_owner_granted_counts_as_the_plan(
+    verifier: ClerkTokenVerifier, signer: Signer, workshop: Any, expected: bool
+) -> None:
+    """``workshop.grants`` naming this app, or ``*``, stands in for the plan.
+
+    The Workshop's owner grants access without payment in the account's
+    public metadata, which the instance copies into the ``workshop`` claim
+    (ADR-0021). The names are compared exactly, and a claim of any other
+    shape grants nothing.
+    """
+    owner = await verifier.verify(signer.token(fea="", workshop=workshop))
+
+    assert owner.has_plan is expected
+
+
+@pytest.mark.parametrize(
+    "workshop",
+    [
+        pytest.param({"grants": []}, id="no grants"),
+        pytest.param({"grants": "garbage"}, id="unreadable grants"),
+        pytest.param("garbage", id="an unreadable claim"),
+        pytest.param(None, id="null"),
+    ],
+)
+async def test_a_grant_never_takes_a_paid_plan_away(
+    verifier: ClerkTokenVerifier, signer: Signer, workshop: Any
+) -> None:
+    """An account that pays keeps its plan whatever ``workshop`` holds."""
+    owner = await verifier.verify(signer.token(workshop=workshop))
+
+    assert owner.has_plan is True
+
+
+@pytest.mark.parametrize(
+    ("claims", "code"),
+    [
+        pytest.param(
+            {"email_verified": False}, "auth.email_not_verified", id="unverified"
+        ),
+        pytest.param(
+            {"email_verified": REMOVE}, "auth.email_not_verified", id="no email claim"
+        ),
+        pytest.param(
+            {"act": {"sub": "user_admin"}}, "auth.invalid_token", id="impersonation"
+        ),
+        pytest.param({"sts": "pending"}, "auth.invalid_token", id="pending session"),
+        pytest.param(
+            {"azp": "https://evil.example"}, "auth.invalid_token", id="another origin"
+        ),
+    ],
+)
+async def test_a_grant_passes_no_other_check(
+    verifier: ClerkTokenVerifier, signer: Signer, claims: dict[str, Any], code: str
+) -> None:
+    """A granted account is still refused for everything any account is."""
+    token = signer.token(workshop={"grants": ["*"]}, **claims)
+
+    assert await _code(verifier, token) == code
+
+
+@pytest.mark.parametrize(
     ("fva", "minutes_ago"),
     [
         ([0, -1], 0),

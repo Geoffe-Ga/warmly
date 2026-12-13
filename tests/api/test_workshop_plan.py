@@ -166,6 +166,49 @@ def test_a_creekmasons_account_with_the_plan_syncs(
     assert client.get("/v1/sync/changes?cursor=0").status_code == 200
 
 
+@pytest.mark.parametrize("grants", [["warmly"], ["*"]], ids=["this app", "every app"])
+@pytest.mark.parametrize("case", GATED_CASES, ids=lambda c: f"{c.method} {c.path}")
+def test_an_account_the_owner_granted_access_is_not_refused_for_its_plan(
+    clerk_app: FastAPI, owner_device: TestDevice, case: Case, grants: list[str]
+) -> None:
+    """Access the owner granted opens every route the plan opens (ADR-0021).
+
+    The account has no features at all. Whatever each route then answers,
+    it is never the plan refusal.
+    """
+    client = _client(clerk_app, owner_device, fea=REMOVE, workshop={"grants": grants})
+
+    response = _send(client, case)
+
+    assert response.status_code != 403, response.text
+    assert "billing.plan_required" not in response.text
+
+
+def test_an_account_the_owner_granted_access_syncs(
+    clerk_app: FastAPI, owner_device: TestDevice
+) -> None:
+    """With a grant and no paid feature, the account is an ordinary account."""
+    client = _client(
+        clerk_app, owner_device, fea=REMOVE, workshop={"grants": ["warmly"]}
+    )
+
+    assert client.get("/v1/sync/changes?cursor=0").status_code == 200
+
+
+def test_a_grant_for_another_app_does_not_open_warmly(
+    clerk_app: FastAPI, owner_device: TestDevice
+) -> None:
+    """A tester of another Workshop app is refused like anyone without a plan."""
+    client = _client(
+        clerk_app, owner_device, fea=REMOVE, workshop={"grants": ["other_app"]}
+    )
+
+    response = client.get("/v1/sync/changes?cursor=0")
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "billing.plan_required"
+
+
 def test_a_missing_plan_is_not_a_sign_in_failure(
     clerk_app: FastAPI, owner_device: TestDevice
 ) -> None:

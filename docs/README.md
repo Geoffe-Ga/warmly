@@ -31,7 +31,9 @@ the working rules.
 - **Creekmasons sign-in and the Workshop plan:**
   [ADR-0018](adr/0018-creekmasons-sign-in-and-workshop-plan.md);
   Creekmasons is the only sign-in:
-  [ADR-0019](adr/0019-creekmasons-only-sign-in.md).
+  [ADR-0019](adr/0019-creekmasons-only-sign-in.md);
+  access the owner grants without payment (proposed):
+  [ADR-0021](adr/0021-access-the-owner-grants.md).
 - **Security:** [authentication](security/authentication.md), the
   [isolation test matrix](security/isolation-test-matrix.md) (generated),
   the [threat model](security/threat-model.md).

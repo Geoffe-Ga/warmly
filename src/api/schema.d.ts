@@ -1085,7 +1085,7 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
-      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly, and the Workshop's owner has not granted it access */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1165,7 +1165,7 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
-      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly, and the Workshop's owner has not granted it access */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1319,7 +1319,7 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
-      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly, and the Workshop's owner has not granted it access */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1384,7 +1384,7 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
-      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly, and the Workshop's owner has not granted it access */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1460,7 +1460,7 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
-      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly, and the Workshop's owner has not granted it access */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1540,7 +1540,7 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
-      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly, and the Workshop's owner has not granted it access */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1625,7 +1625,7 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
-      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly, and the Workshop's owner has not granted it access */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1705,7 +1705,7 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
-      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly, and the Workshop's owner has not granted it access */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1790,7 +1790,7 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
-      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly, and the Workshop's owner has not granted it access */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1879,7 +1879,7 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
-      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly, and the Workshop's owner has not granted it access */
       403: {
         headers: {
           [name: string]: unknown;
@@ -2011,7 +2011,7 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
-      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly, and the Workshop's owner has not granted it access */
       403: {
         headers: {
           [name: string]: unknown;
@@ -2089,7 +2089,7 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
-      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly, and the Workshop's owner has not granted it access */
       403: {
         headers: {
           [name: string]: unknown;
@@ -2169,7 +2169,7 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
-      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly, and the Workshop's owner has not granted it access */
       403: {
         headers: {
           [name: string]: unknown;
@@ -2259,7 +2259,7 @@ export interface operations {
           "application/json": components["schemas"]["Problem"];
         };
       };
-      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly */
+      /** @description billing.plan_required: the Creekmasons account has no active Workshop plan that includes Warmly, and the Workshop's owner has not granted it access */
       403: {
         headers: {
           [name: string]: unknown;

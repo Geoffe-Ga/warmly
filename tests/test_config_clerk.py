@@ -163,9 +163,15 @@ def test_production_refuses_a_plain_http_party() -> None:
         )
 
 
-@pytest.mark.parametrize("feature", ["u:warmly", "a,b", "has space", "x" * 65])
+@pytest.mark.parametrize(
+    "feature", ["u:warmly", "a,b", "has space", "x" * 65, "*", "warmly*"]
+)
 def test_a_feature_that_is_not_a_plain_slug_is_refused(feature: str) -> None:
-    """The slug is compared to ``u:<slug>`` entries; it may not contain separators."""
+    """The slug is compared to ``u:<slug>`` entries; it may not contain separators.
+
+    Nor may it be or hold ``*``, the owner's grant of every app (ADR-0021):
+    no app's own name can be mistaken for it.
+    """
     with pytest.raises(SettingsError, match="WARMLY_CLERK_REQUIRED_FEATURE"):
         load_settings(CLERK | {"WARMLY_CLERK_REQUIRED_FEATURE": feature})
 

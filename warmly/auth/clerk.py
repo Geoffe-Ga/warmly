@@ -9,6 +9,10 @@ The checks follow Clerk's session-token reference and its guide to verifying
 a token by hand, and add three of Warmly's own: the authorized party must be
 one this API was told about, an impersonation token is never accepted, and
 the instance must vouch that the email address is verified.
+
+Whether the account may use Warmly is read from the same verified token: a
+feature of a paid Workshop plan (ADR-0018), or access the Workshop's owner
+granted without payment (ADR-0021).
 """
 
 import re
@@ -43,6 +47,15 @@ _SECONDS_PER_MINUTE = 60
 _FACTOR_AGES = 2
 # The scope prefix of a feature granted to the user, not an organization.
 _USER_SCOPE = "u:"
+# The custom claim holding what the Workshop's owner set on the account. The
+# instance builds it from ``{{user.public_metadata.workshop}}``, which no
+# browser can write (ADR-0021).
+_WORKSHOP_CLAIM = "workshop"
+# In it, the list of apps the owner lets the account use without a plan.
+_GRANTS = "grants"
+# A grant of every Workshop app. It can never be mistaken for one app: a
+# feature slug cannot hold ``*`` (``warmly.config``).
+EVERY_APP = "*"
 
 
 def clerk_owner_id(issuer: str, subject: str) -> UUID:
@@ -97,6 +110,24 @@ def _features(claims: dict[str, object]) -> frozenset[str]:
     return frozenset(part.strip() for part in listed.split(",") if part.strip())
 
 
+def _grants(claims: dict[str, object]) -> frozenset[str]:
+    """Read the apps the owner granted from ``workshop.grants``.
+
+    The owner writes it as an object holding a list of app names. Any other
+    shape, and a list holding anything that is not a string, is treated as
+    no grants at all.
+    """
+    workshop = claims.get(_WORKSHOP_CLAIM)
+    if not isinstance(workshop, dict):
+        return frozenset()
+    listed = workshop.get(_GRANTS)
+    if not isinstance(listed, list):
+        return frozenset()
+    if not all(isinstance(app, str) for app in listed):
+        return frozenset()
+    return frozenset(listed)
+
+
 class ClerkTokenVerifier:
     """Checks session tokens from one Clerk instance."""
 
@@ -113,13 +144,15 @@ class ClerkTokenVerifier:
         Args:
             issuer: The instance's Frontend API origin, the exact ``iss``.
             authorized_parties: The origins ``azp`` may name.
-            required_feature: The feature slug that grants a Workshop plan
-                for Warmly; the token must list ``u:<slug>``.
+            required_feature: The feature slug that stands for Warmly. A
+                paid plan lists it in the token as ``u:<slug>``; a grant
+                from the owner names it bare.
             keys: The instance's verification keys.
         """
         self._issuer = issuer
         self._parties = frozenset(authorized_parties)
         self._plan_feature = _USER_SCOPE + required_feature
+        self._opening_grants = frozenset({required_feature, EVERY_APP})
         self._keys = keys
 
     def _check_session(self, claims: dict[str, object]) -> str:
@@ -149,6 +182,19 @@ class ClerkTokenVerifier:
             raise invalid_token()
         return subject
 
+    def _may_use(self, claims: dict[str, object]) -> bool:
+        """Say whether the account paid for Warmly or was granted it.
+
+        A grant only ever adds access: an unreadable ``workshop`` claim
+        takes nothing from an account whose plan includes Warmly.
+
+        Returns:
+            Whether the routes that need the plan are open to the account.
+        """
+        if self._plan_feature in _features(claims):
+            return True
+        return not self._opening_grants.isdisjoint(_grants(claims))
+
     async def verify(self, token: str) -> Owner:
         """Verify a session token and return the account it belongs to.
 
@@ -157,7 +203,8 @@ class ClerkTokenVerifier:
 
         Returns:
             The owner, when the first factor was verified, and whether the
-            account holds the feature that grants a Workshop plan for Warmly.
+            account may use Warmly: its plan includes it, or the Workshop's
+            owner granted it.
 
         Raises:
             AuthenticationError: If the token is unacceptable, or the
@@ -183,5 +230,5 @@ class ClerkTokenVerifier:
             first_factor_at=(
                 _first_factor_at(claims, issued_at) if type(issued_at) is int else None
             ),
-            has_plan=self._plan_feature in _features(claims),
+            has_plan=self._may_use(claims),
         )
