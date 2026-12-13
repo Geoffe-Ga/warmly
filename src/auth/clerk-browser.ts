@@ -6,7 +6,11 @@
  * caches. The `no-rhc` build is used: it never loads code from another
  * origin, which the Content Security Policy would refuse anyway.
  */
-import { Clerk, isClerkAPIResponseError } from "@clerk/clerk-js/no-rhc";
+import {
+  Clerk,
+  type ClerkAPIResponseError,
+  isClerkAPIResponseError,
+} from "@clerk/clerk-js/no-rhc";
 
 import { AuthError } from "./auth-client";
 import type { ClerkBrowser } from "./creekmasons-account";
@@ -17,9 +21,14 @@ const FIRST_SERVER_ERROR = 500;
 // passwords (named in the SDK's own types, `ClerkAPIError`).
 const USER_LOCKED = "user_locked";
 
-/** Whether Clerk was not reached, or could not answer. */
-function unreached(error: unknown): boolean {
-  return !isClerkAPIResponseError(error) || error.status >= FIRST_SERVER_ERROR;
+/**
+ * Whether this is Clerk's own answer to the request.
+ *
+ * Anything else (the network failing, a server error) means Clerk was
+ * not reached or could not answer, so it judged nothing.
+ */
+function answered(error: unknown): error is ClerkAPIResponseError {
+  return isClerkAPIResponseError(error) && error.status < FIRST_SERVER_ERROR;
 }
 
 /** Why the password could not be confirmed. */
@@ -27,7 +36,7 @@ function authError(error: unknown): AuthError {
   if (error instanceof AuthError) {
     return error;
   }
-  if (unreached(error) || !isClerkAPIResponseError(error)) {
+  if (!answered(error)) {
     // Clerk could not be reached or could not answer: the password was
     // never judged, so it must not be reported as wrong.
     return new AuthError("offline");
@@ -51,9 +60,7 @@ function reachError(error: unknown): AuthError {
   if (error instanceof AuthError) {
     return error;
   }
-  const passing =
-    unreached(error) ||
-    (isClerkAPIResponseError(error) && error.status === TOO_MANY_REQUESTS);
+  const passing = !answered(error) || error.status === TOO_MANY_REQUESTS;
   return new AuthError(passing ? "offline" : "refused");
 }
 

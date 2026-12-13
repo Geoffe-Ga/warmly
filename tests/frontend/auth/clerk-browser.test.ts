@@ -270,6 +270,19 @@ describe("Clerk's browser SDK, behind the little Warmly uses (ADR-0018)", () => 
     await expect(browser.reverify("x")).resolves.toBeUndefined();
   });
 
+  it("checks the password when Clerk does not list the first factors", async () => {
+    const browser = await loadClerkBrowser("pk_test_abc");
+    clerk.session?.startVerification.mockResolvedValueOnce({
+      status: "needs_first_factor",
+      supportedFirstFactors: null,
+    });
+
+    await expect(browser.reverify("x")).resolves.toBeUndefined();
+    expect(
+      clerk.session?.attemptFirstFactorVerification,
+    ).toHaveBeenCalledOnce();
+  });
+
   it("signs out of Clerk", async () => {
     const browser = await loadClerkBrowser("pk_test_abc");
     await browser.signOut();
