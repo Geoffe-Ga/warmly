@@ -160,8 +160,7 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
 - Whether an account may use Warmly is decided only in
   `warmly/auth/clerk.py`, from the verified token: the plan's feature in
   `fea` (ADR-0018), or access the Workshop's owner granted, in the
-  `workshop.grants` claim (ADR-0021, which is proposed: it is merged only
-  once the owner has accepted it). Never read a grant from a header, a
+  `workshop.grants` claim (ADR-0021). Never read a grant from a header, a
   query, a body, the database or a list in configuration, and never let
   the browser decide. A claim of the wrong shape grants nothing. A grant
   opens what a plan opens and nothing else: never add an admin, or any way

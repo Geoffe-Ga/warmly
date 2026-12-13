@@ -1,11 +1,10 @@
 # ADR-0021: Access the Workshop's owner grants without payment
 
-- **Status:** Proposed. It waits on Geoff's acceptance; nothing here is
-  merged before that.
+- **Status:** Accepted (Geoff, 2026-12-13)
 - **Date:** 2026-12-13
 - **PRD references:** §2.1 (accounts), §4.2 [SEC-006], §8 (API and
   operational boundaries); §0 invariant 3
-- **Amends, once accepted:** the consequence of
+- **Amends:** the consequence of
   [ADR-0019](0019-creekmasons-only-sign-in.md) that no account is free of
   the plan
 - **Related:** [ADR-0018](0018-creekmasons-sign-in-and-workshop-plan.md)

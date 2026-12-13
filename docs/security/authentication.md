@@ -5,7 +5,7 @@
   (Creekmasons accounts); [ADR-0019](../adr/0019-creekmasons-only-sign-in.md)
   (Creekmasons is the only sign-in);
   [ADR-0021](../adr/0021-access-the-owner-grants.md) (access the owner
-  grants without payment; proposed).
+  grants without payment).
 - **Scope:** who a request is from. What a user may decrypt is a separate
   question, answered by keys the server never sees (ADR-0003).
 

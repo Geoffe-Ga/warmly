@@ -1,6 +1,8 @@
 # ADR-0019: Creekmasons is the only sign-in
 
-- **Status:** Accepted
+- **Status:** Accepted; the consequence that no account is free of the
+  plan is amended by [ADR-0021](0021-access-the-owner-grants.md): the
+  Workshop's owner can grant an account access without payment.
 - **Date:** 2026-12-12
 - **PRD references:** §2.1 (accounts), §4.2 [SEC-006], §8 (API and
   operational boundaries)
