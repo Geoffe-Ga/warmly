@@ -4,6 +4,7 @@ import {
   NON_TEXT_PAIRS,
   TEXT_PAIRS,
   contrastRatio,
+  mixColours,
   parseTokens,
 } from "../../../src/ui/contrast";
 import css from "../../../src/styles.css?raw";
@@ -31,6 +32,25 @@ describe("contrastRatio", () => {
   });
 });
 
+describe("mixColours", () => {
+  it("returns the first colour at full weight and the second at none", () => {
+    expect(mixColours("#a8324e", "#000000", 1)).toBe("#a8324e");
+    expect(mixColours("#a8324e", "#000000", 0)).toBe("#000000");
+  });
+
+  it("mixes each channel in sRGB and rounds to the nearest whole value", () => {
+    // 255 * 0.5 = 127.5, which rounds up to 128 (0x80).
+    expect(mixColours("#ffffff", "#000000", 0.5)).toBe("#808080");
+    expect(mixColours("#fde4e8", "#ffffff", 0.55)).toBe("#fef0f2");
+  });
+
+  it("rejects a weight outside 0 to 1 and a value that is not a hex colour", () => {
+    expect(() => mixColours("#fff", "#000", 1.5)).toThrow(/weight/i);
+    expect(() => mixColours("#fff", "#000", -0.1)).toThrow(/weight/i);
+    expect(() => mixColours("plum", "#000", 0.5)).toThrow(/hex colour/i);
+  });
+});
+
 describe("parseTokens", () => {
   it("reads custom properties from the :root block", () => {
     expect(
@@ -50,6 +70,54 @@ describe("design tokens (UI-001, WCAG 2.2 AA)", () => {
     expect(tokens["--color-soft-pink"]).toBe("#f7a7b5");
     expect(tokens["--color-paper"]).toBe("#fff7f8");
     expect(tokens["--color-ink"]).toBe("#2e2a2b");
+  });
+
+  it("keeps the owner's plum: text and icons, and a pale wash (#154)", () => {
+    expect(tokens["--color-plum"]).toBe("#6d3b63");
+    expect(tokens["--color-plum-surface"]).toBe("#ecdbe8");
+  });
+
+  it("tints a card with blush at 55% on the white surface (#154)", () => {
+    expect(tokens["--color-card"]).toBe(
+      mixColours(token("--color-blush"), token("--color-surface"), 0.55),
+    );
+  });
+
+  it.each([
+    ["--color-lip-primary", "--color-coral-strong"],
+    ["--color-lip-danger", "--color-danger"],
+  ])(
+    "draws %s as %s mixed 38%% of the way toward black (#154)",
+    (lip, fill) => {
+      expect(tokens[lip]).toBe(mixColours(token(fill), "#000000", 0.62));
+    },
+  );
+
+  it("checks plum, and everything a card holds, against each background it is drawn on", () => {
+    const backgrounds = [
+      "--color-paper",
+      "--color-surface",
+      "--color-blush",
+      "--color-plum-surface",
+      "--color-card",
+    ];
+    for (const background of backgrounds) {
+      expect(TEXT_PAIRS).toContainEqual(["--color-plum", background]);
+    }
+    for (const text of [
+      "--color-ink",
+      "--color-ink-muted",
+      "--color-coral-text",
+      "--color-danger",
+    ]) {
+      expect(TEXT_PAIRS).toContainEqual([text, "--color-card"]);
+    }
+    // A field, a button or a choice inside a card keeps a 3:1 boundary.
+    expect(NON_TEXT_PAIRS).toContainEqual([
+      "--color-border-strong",
+      "--color-card",
+    ]);
+    expect(NON_TEXT_PAIRS).toContainEqual(["--color-focus", "--color-card"]);
   });
 
   it.each(TEXT_PAIRS)("%s on %s meets 4.5:1 for text", (fg, bg) => {

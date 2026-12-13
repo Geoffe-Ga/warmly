@@ -15,6 +15,11 @@ if (!root) {
 }
 render(<App />, root);
 
+// Safari on iPhone shows a control as pressed (`:active`: the button's lip
+// collapses) only while the page listens for touches. This listener does
+// nothing else, and being passive it never delays scrolling.
+document.addEventListener("touchstart", () => undefined, { passive: true });
+
 // registerType is "prompt": a new version waits until the person asks for
 // it, so an update can never reload the page under an unsaved draft. The
 // app shell shows that one is ready and saves unsaved work before switching.

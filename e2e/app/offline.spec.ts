@@ -8,7 +8,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 
-import { OWN_ICON } from "../fixtures/icons";
+import { OWN_FONT, OWN_ICON } from "../fixtures/icons";
 import { expect, test, type Page } from "../fixtures/test";
 
 import { onboard, openMenu, unlockThisDevice } from "./account";
@@ -98,11 +98,15 @@ test.describe("offline", () => {
       expect(url.origin).toBe(origin);
       expect(url.pathname).not.toMatch(/^\/v1\//);
       expect(url.pathname).toMatch(
-        /^\/$|\.(js|css|html|svg|png|webmanifest)$|^\/index\.html$/,
+        /^\/$|\.(js|css|html|svg|png|webmanifest|woff2)$|^\/index\.html$/,
       );
-      // The only images cached are the app's own icons.
+      // The only images cached are the app's own icons, and the only
+      // fonts its own typefaces.
       if (url.pathname.endsWith(".png")) {
         expect(url.pathname).toMatch(OWN_ICON);
+      }
+      if (url.pathname.endsWith(".woff2")) {
+        expect(url.pathname).toMatch(OWN_FONT);
       }
       expect(entry.body).not.toContain("CANARY");
       expect(entry.body).not.toContain("synthetic offline answer");

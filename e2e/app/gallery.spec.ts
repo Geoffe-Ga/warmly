@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "../fixtures/test";
 
+import { onboard, openMenu } from "./account";
+
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const GALLERY = "/dev/components";
 
@@ -109,5 +111,190 @@ test.describe("component kit (UI-001..008, AC-23)", () => {
       .evaluate((element) => getComputedStyle(element).transitionDuration);
 
     expect(duration).toBe("0s");
+  });
+});
+
+/** What the browser computed for one property of the first match. */
+async function computed(
+  page: Page,
+  selector: string,
+  property: string,
+): Promise<string> {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate(
+      (element, name) => getComputedStyle(element).getPropertyValue(name),
+      property,
+    );
+}
+
+/** The font faces the page has loaded, as "Family weight". */
+async function loadedFaces(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts]
+      .filter((face) => face.status === "loaded")
+      .map((face) => `${face.family.replace(/"/g, "")} ${face.weight}`)
+      .sort();
+  });
+}
+
+/** Press a button with the mouse and read its lip and offset while held. */
+async function whilePressed(page: Page, name: string): Promise<string[]> {
+  const button = page.getByRole("button", { name, exact: true });
+  await button.hover();
+  await page.mouse.down();
+  const style = await button.evaluate((element) => {
+    const { boxShadow, transform } = getComputedStyle(element);
+    return [boxShadow, transform];
+  });
+  await page.mouse.up();
+  return style;
+}
+
+test.describe("the look the owner chose (#154)", () => {
+  test("headings are Instrument Serif and everything else Instrument Sans, loaded from this origin", async ({
+    page,
+  }) => {
+    const fonts: string[] = [];
+    page.on("request", (request) => {
+      if (request.resourceType() === "font") {
+        fonts.push(request.url());
+      }
+    });
+    await openGallery(page);
+
+    expect(await loadedFaces(page)).toEqual([
+      "Instrument Sans 400",
+      "Instrument Sans 600",
+      "Instrument Serif 400",
+    ]);
+    expect(await computed(page, "h1", "font-family")).toMatch(
+      /^"?Instrument Serif"?,/,
+    );
+    expect(await computed(page, "h2", "font-family")).toMatch(
+      /^"?Instrument Serif"?,/,
+    );
+    expect(await computed(page, "h2", "font-weight")).toBe("400");
+    expect(await computed(page, "body", "font-family")).toMatch(
+      /^"?Instrument Sans"?,/,
+    );
+    expect(fonts.length).toBeGreaterThan(0);
+    const origin = new URL(page.url()).origin;
+    for (const url of fonts) {
+      expect(new URL(url).origin).toBe(origin);
+      expect(url).toMatch(/\.woff2$/);
+    }
+  });
+
+  test("the page heading is 2.5rem in ink with a 2px wavy coral underline 0.22em below", async ({
+    page,
+  }) => {
+    await openGallery(page);
+
+    expect(await computed(page, "h1", "font-size")).toBe("40px");
+    expect(await computed(page, "h1", "color")).toBe("rgb(46, 42, 43)");
+    expect(await computed(page, "h1", "text-decoration-line")).toBe(
+      "underline",
+    );
+    expect(await computed(page, "h1", "text-decoration-style")).toBe("wavy");
+    expect(await computed(page, "h1", "text-decoration-color")).toBe(
+      "rgb(227, 93, 122)",
+    );
+    expect(await computed(page, "h1", "text-decoration-thickness")).toBe("2px");
+    // 0.22em of 40px
+    expect(
+      Number.parseFloat(await computed(page, "h1", "text-underline-offset")),
+    ).toBeCloseTo(8.8, 1);
+  });
+
+  test("a button stands on a 3px lip that collapses when pressed, and an unavailable one lies flat", async ({
+    page,
+  }) => {
+    await openGallery(page);
+    const lips = {
+      Primary: "rgb(104, 31, 48) 0px 3px 0px 0px",
+      Secondary: "rgb(168, 104, 122) 0px 3px 0px 0px",
+      Danger: "rgb(100, 14, 27) 0px 3px 0px 0px",
+    };
+    for (const [name, lip] of Object.entries(lips)) {
+      const button = page.getByRole("button", { name, exact: true });
+      expect(
+        await button.evaluate((element) => getComputedStyle(element).boxShadow),
+        name,
+      ).toBe(lip);
+    }
+
+    // Pressed: no lip, and 3px lower, where the lip was.
+    expect(await whilePressed(page, "Secondary")).toEqual([
+      "none",
+      "matrix(1, 0, 0, 1, 0, 3)",
+    ]);
+
+    const unavailable = page.getByRole("button", { name: "Unavailable" });
+    expect(
+      await unavailable.evaluate((element) => {
+        const { boxShadow, borderTopStyle } = getComputedStyle(element);
+        return [boxShadow, borderTopStyle];
+      }),
+    ).toEqual(["none", "dashed"]);
+    expect(await whilePressed(page, "Unavailable")).toEqual(["none", "none"]);
+  });
+
+  test("the focus ring is still a 3px solid ring", async ({ page }) => {
+    await openGallery(page);
+    const button = page.getByRole("button", { name: "Primary", exact: true });
+    // A key press first, so the browser treats the focus as keyboard focus
+    // (`:focus-visible`), the case the ring is for.
+    await page.keyboard.press("Shift");
+    await button.focus();
+
+    await expect(button).toBeFocused();
+    expect(
+      await button.evaluate((element) => {
+        const { outlineStyle, outlineWidth } = getComputedStyle(element);
+        return [outlineStyle, outlineWidth];
+      }),
+    ).toEqual(["solid", "3px"]);
+  });
+
+  test("a card is a borderless blush tint with rounder corners, and a field in it keeps its border", async ({
+    page,
+  }) => {
+    await openGallery(page);
+    const field = ".card .field__control";
+
+    expect(await computed(page, ".card", "border-top-width")).toBe("0px");
+    expect(await computed(page, ".card", "background-color")).toBe(
+      "rgb(254, 240, 242)",
+    );
+    expect(await computed(page, ".card", "border-top-left-radius")).toBe(
+      "18px",
+    );
+    expect(await computed(page, field, "border-top-width")).toBe("2px");
+    expect(await computed(page, field, "border-top-color")).toBe(
+      "rgb(168, 104, 122)",
+    );
+  });
+
+  test("Home's tiles are borderless on blush with rounder corners, and a device's labels are plum", async ({
+    page,
+  }) => {
+    await onboard(page);
+    const tile = 'nav[aria-label="Primary"] .action';
+
+    expect(await computed(page, tile, "border-top-width")).toBe("0px");
+    expect(await computed(page, tile, "background-color")).toBe(
+      "rgb(253, 228, 232)",
+    );
+    expect(await computed(page, tile, "border-top-left-radius")).toBe("18px");
+
+    await openMenu(page);
+    await page.getByRole("link", { name: "Manage Devices" }).click();
+    await expect(page.locator(".detail-list dt").first()).toBeVisible();
+    expect(await computed(page, ".detail-list dt", "color")).toBe(
+      "rgb(109, 59, 99)",
+    );
   });
 });
