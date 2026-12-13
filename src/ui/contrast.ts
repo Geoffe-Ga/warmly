@@ -145,7 +145,11 @@ function declarations(block: string): Record<string, string> {
   return tokens;
 }
 
-/** Where the evening theme's `:root` block sits in a stylesheet. */
+/**
+ * Where the evening theme's `:root` block sits in a stylesheet. It reads
+ * up to the first closing brace, so the block must hold declarations only:
+ * no nested rule. A test fails if a colour token goes missing that way.
+ */
 const EVENING_BLOCK =
   /@media\s[^{]*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([^}]*)\}\s*\}/;
 

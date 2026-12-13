@@ -12,12 +12,19 @@ export const NO_PROVIDER = "No AI provider connected";
  * It says which provider, if any, is connected, and what that means for
  * the person's text. It makes no AI call and no network call.
  *
+ * @param props - `headingId`: an `id` for the card's heading, when a link
+ *   on the same page goes to it.
  * @returns The card.
  */
-export function AiProviderCard(): JSX.Element {
+export function AiProviderCard(props: {
+  readonly headingId?: string;
+}): JSX.Element {
   const state = useServices().ai.state();
   return (
-    <Card heading="AI provider">
+    <Card
+      heading="AI provider"
+      {...(props.headingId === undefined ? {} : { headingId: props.headingId })}
+    >
       {state.kind === "none" ? (
         <>
           <p>

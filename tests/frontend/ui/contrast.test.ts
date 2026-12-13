@@ -9,6 +9,7 @@ import {
   parseTokens,
   withoutTokenBlocks,
 } from "../../../src/ui/contrast";
+import page from "../../../index.html?raw";
 import css from "../../../src/styles.css?raw";
 
 const tokens = parseTokens(css);
@@ -221,6 +222,19 @@ describe("the evening theme (UI-001, ADR-0022)", () => {
     );
     expect(css.match(/prefers-color-scheme/g)).toHaveLength(1);
     expect(css).not.toMatch(/data-theme/);
+  });
+
+  it("gives the browser's bar the brand coral by day and the evening paper by night", () => {
+    const themeColour = (scheme: string): string | undefined =>
+      new RegExp(
+        `<meta\\s+name="theme-color"\\s+content="(#[0-9a-fA-F]{6})"\\s+media="\\(prefers-color-scheme: ${scheme}\\)"`,
+      )
+        .exec(page)?.[1]
+        ?.toLowerCase();
+
+    expect(themeColour("light")).toBe(tokens["--color-coral"]);
+    expect(themeColour("dark")).toBe(evening["--color-paper"]);
+    expect(page).toMatch(/<meta name="color-scheme" content="light dark"/);
   });
 
   it("leaves print to the day theme: the evening block is for screens only", () => {

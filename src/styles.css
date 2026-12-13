@@ -44,7 +44,7 @@
   --color-card: #fef0f2; /* blush 55% on surface */
   --color-lip-primary: #681f30; /* coral-strong 38% toward black */
   --color-lip-danger: #640e1b; /* danger 38% toward black */
-  --color-scrim: #2e2a2b; /* behind a dialog, at 55%: the ink */
+  --color-scrim: #2e2a2b; /* behind a dialog, at 55%; the ink's value */
 
   /* Status */
   --color-danger: #a1172c;
@@ -979,6 +979,28 @@ textarea.field__control {
 }
 
 /* Status list: a label with a sentence or two under it */
+
+/* Links to the sections of the page they are on (Settings). A wrapping
+   row; each link is a full touch target. */
+.section-links__label {
+  margin: 0;
+  color: var(--color-plum);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+.section-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.section-links a {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-target);
+}
 
 .status-list {
   display: grid;
