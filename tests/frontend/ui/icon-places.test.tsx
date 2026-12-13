@@ -50,7 +50,7 @@ describe("icons in the app", () => {
     expect(
       within(primary)
         .getAllByRole("link")
-        .map((link) => link.textContent),
+        .map((link) => link.getAttribute("aria-label")),
     ).toEqual(PRIMARY_ACTIONS.map((action) => action.label));
   });
 

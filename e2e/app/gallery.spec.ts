@@ -363,4 +363,69 @@ test.describe("the look the owner chose (#154)", () => {
       ),
     ).toBeLessThanOrEqual(0);
   });
+
+  for (const width of [320, 390, 1280]) {
+    test(`Home's three actions are equal squares in one row at ${String(width)}px, with nothing spilling out (#158)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await onboard(page);
+      const tiles = page.locator('nav[aria-label="Primary"] .action--square');
+      await expect(tiles).toHaveCount(3);
+
+      const boxes = await tiles.evaluateAll((elements) =>
+        elements.map((element) => {
+          const box = element.getBoundingClientRect();
+          return {
+            top: Math.round(box.top),
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+            spills: element.scrollHeight > element.clientHeight + 1,
+          };
+        }),
+      );
+      // One row, equal widths and heights, at least as tall as wide.
+      expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
+      expect(new Set(boxes.map((box) => box.width)).size).toBe(1);
+      expect(new Set(boxes.map((box) => box.height)).size).toBe(1);
+      for (const box of boxes) {
+        expect(box.height).toBeGreaterThanOrEqual(box.width);
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.spills).toBe(false);
+      }
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+      await expect(
+        page.getByRole("link", { name: "Prepare for a Conversation" }),
+      ).toBeVisible();
+    });
+  }
+
+  test("narrower than 320px, Home's actions are rows again and nothing scrolls sideways (#158)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 280, height: 800 });
+    await onboard(page);
+
+    const tops = await page
+      .locator('nav[aria-label="Primary"] .action--square')
+      .evaluateAll((elements) =>
+        elements.map((element) =>
+          Math.round(element.getBoundingClientRect().top),
+        ),
+      );
+    expect(new Set(tops).size).toBe(3);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+  });
 });

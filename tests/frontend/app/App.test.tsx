@@ -40,7 +40,9 @@ describe("App shell while unlocked", () => {
     const primary = screen.getByRole("navigation", { name: "Primary" });
     const names = within(primary)
       .getAllByRole("link")
-      .map((link) => link.textContent);
+      // The name a link is known by. The words shown are the same, with a
+      // place the longest may break (see home-squares.test.tsx).
+      .map((link) => link.getAttribute("aria-label"));
 
     expect(names).toEqual(["Journal", "Reflect", "Prepare for a Conversation"]);
   });

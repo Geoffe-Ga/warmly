@@ -226,10 +226,10 @@ describe("DESIGN.md sections", () => {
       .filter((line) => /^\| (?:[1-9]|10) \|/.test(line));
 
     expect(rows).toHaveLength(10);
-    for (const issue of ["#155", "#156", "#157"]) {
+    for (const issue of ["#155", "#156", "#157", "#158"]) {
       expect(section).toContain(`Built (${issue})`);
     }
-    for (const issue of ["#158", "#159", "#160"]) {
+    for (const issue of ["#159", "#160"]) {
       expect(section).toContain(`built in ${issue}`);
     }
   });
@@ -262,6 +262,11 @@ describe("DESIGN.md sections", () => {
     expect(section).toMatch(/aria-hidden="true"/);
     expect(section).toMatch(/never cropped/);
     expect(section).not.toMatch(/Until #157 lands|built in #157/);
+  });
+
+  it("describes Home's three squares as built (#158)", () => {
+    expect(body).toMatch(/\*\*`action-square`\*\*/);
+    expect(body).not.toMatch(/become three squares|squares \(#158\)/);
   });
 
   it("documents a light theme only (UI-001)", () => {
