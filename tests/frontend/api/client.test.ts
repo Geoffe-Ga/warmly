@@ -395,4 +395,17 @@ describe("the API client and the Workshop plan (ADR-0018)", () => {
     ).rejects.toMatchObject({ code: "offline" });
     expect(api.calls).toEqual([]);
   });
+
+  it("sends nothing and says signed out, not offline, when the provider refused a token", async () => {
+    const api = server(() => json(200, {}));
+    const client = new ApiClient("", api.fetch, () => NOW);
+
+    await expect(
+      client.send(
+        { userId: SESSION.userId, accessToken: "", tokenRefused: true },
+        { method: "GET", path: "/v1/devices", signedBy: undefined },
+      ),
+    ).rejects.toMatchObject({ code: "signed_out" });
+    expect(api.calls).toEqual([]);
+  });
 });

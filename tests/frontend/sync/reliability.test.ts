@@ -554,8 +554,11 @@ describe("how a cycle that did not finish is reported (SYNC-010)", () => {
     expect(await a.sync()).toEqual({ status, waiting: 1 });
 
     expect(a.engine.outcome()).toBe(outcome);
-    // Nothing was lost: the change is still queued.
+    // Nothing was lost: the change is still queued, and the entry is
+    // still stored and can still be read.
     expect(await readRows(a.name, OUTBOX)).toHaveLength(1);
+    expect(await readRows(a.name, RECORDS)).toHaveLength(1);
+    expect(await a.store.list("journal-entry")).toHaveLength(1);
   });
 
   it("keeps saying it failed as more is written, until a cycle works", async () => {

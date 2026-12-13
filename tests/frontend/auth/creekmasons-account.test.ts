@@ -7,6 +7,7 @@ import {
   type ClerkBrowser,
 } from "../../../src/auth/creekmasons-account";
 import { creekmasonsOwnerId } from "../../../src/auth/creekmasons-owner";
+import subjects from "../../fixtures/owner-id/clerk-subjects-v1.json";
 
 const ISSUER = "https://clerk.example.test";
 const ACCOUNT = "https://auth.example.test";
@@ -254,6 +255,18 @@ describe("a Creekmasons session", () => {
     expect(account.active()).toBe(true);
   });
 
+  it("says Clerk refused, not that it is offline, when Clerk answered and gave no token", async () => {
+    const { account, browser } = await signedIn();
+    browser.tokenError = new AuthError("refused");
+
+    await expect(account.session()).resolves.toEqual({
+      userId: OWNER,
+      accessToken: "",
+      tokenRefused: true,
+    });
+    expect(account.active()).toBe(true);
+  });
+
   it("ends when the Creekmasons session ended elsewhere", async () => {
     const { account, browser } = await signedIn();
     browser.current = undefined;
@@ -367,6 +380,31 @@ describe("reading the account a token names", () => {
 
     await expect(account.finish()).resolves.toBe(false);
   });
+
+  // The API checks the same file (tests/auth/test_clerk_verifier.py), so
+  // the two cannot come to accept different subjects.
+  it.each(subjects.accepted)(
+    "accepts the subject %j, at an edge of what the API accepts",
+    async (sub) => {
+      const { account, browser } = setup();
+      browser.current = utf8Token({ iss: ISSUER, sub });
+      account.begin();
+
+      await expect(account.finish()).resolves.toBe(true);
+    },
+  );
+
+  it.each(subjects.refused)(
+    "refuses the subject %j, as the API does",
+    async (sub) => {
+      const { account, browser } = setup();
+      browser.current = utf8Token({ iss: ISSUER, sub });
+      account.begin();
+
+      await expect(account.finish()).resolves.toBe(false);
+      expect(account.active()).toBe(false);
+    },
+  );
 });
 
 describe("signing out", () => {

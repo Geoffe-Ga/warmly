@@ -1,7 +1,8 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/preact";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AuthError } from "../../../src/auth/auth-client";
 import { ApiError } from "../../../src/api/client";
 import { endRevokedDevice } from "../../../src/app/SessionControls";
 import { PairingError } from "../../../src/devices/pairing";
@@ -124,6 +125,30 @@ describe("removing another device (DEV-003, DEV-004, AC-20)", () => {
     ).toBeTruthy();
     expect((await services.devices.list())[1]?.revoked).toBe(false);
   });
+
+  it.each([
+    ["password_not_set", "has no password"],
+    ["refused", "couldn't confirm your sign-in"],
+  ] as const)(
+    "an account whose password cannot be checked (%s) is told why in fixed words, and nothing is removed",
+    async (code, words) => {
+      const services = await openDevices(await unlocked());
+      // The real device service passes on whatever proving the password
+      // again throws; the double checks the password itself.
+      const revoke = vi
+        .spyOn(services.devices, "revoke")
+        .mockRejectedValue(new AuthError(code));
+      await askToRemove("Unnamed device");
+
+      await confirmWith("anything");
+
+      const alert = await within(dialog()).findByRole("alert");
+      expect(alert.textContent).toContain(words);
+      expect(alert.textContent).toContain("Nothing was changed.");
+      revoke.mockRestore();
+      expect((await services.devices.list())[1]?.revoked).toBe(false);
+    },
+  );
 
   it("a wrong password removes nothing and can be corrected", async () => {
     const services = await openDevices(await unlocked());

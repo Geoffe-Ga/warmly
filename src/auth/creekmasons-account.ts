@@ -12,6 +12,7 @@
  * What is kept in storage is which account signed in this way, never a
  * token. Clerk keeps its own session.
  */
+import { AuthError } from "./auth-client";
 import type { AuthClient, AuthSession } from "./auth-client";
 import type { CreekmasonsConfig } from "./creekmasons-config";
 import { creekmasonsOwnerId } from "./creekmasons-owner";
@@ -28,14 +29,17 @@ export interface ClerkBrowser {
    * The current session's token.
    *
    * @param fresh - Skip Clerk's cache, for claims that must be current.
-   * @returns The token, or `undefined` when there is no Clerk session.
-   * @throws Error when Clerk cannot be reached.
+   * @returns The token, or `undefined` when Clerk has no session. That is
+   *   an answer, never "not loaded yet": it ends the Warmly sign-in.
+   * @throws AuthError `offline` when Clerk cannot be reached, `refused`
+   *   when it answered and would not give a token.
    */
   token(fresh: boolean): Promise<string | undefined>;
   /**
    * Verify the first factor (the password) again.
    *
-   * @throws AuthError `invalid_credentials`, `rate_limited` or `offline`.
+   * @throws AuthError `invalid_credentials`, `password_not_set`,
+   *   `rate_limited`, `offline` or `refused`.
    */
   reverify(password: string): Promise<void>;
   /** End the Clerk session on this browser. */
@@ -192,9 +196,15 @@ export class CreekmasonsAccount implements AuthClient {
   /**
    * The signed-in session, if Creekmasons is how this browser signed in.
    *
-   * While Clerk cannot be reached, the owner is still known, so the journal
-   * can unlock; the token is empty, and the API client treats a request
-   * without one as offline.
+   * While Clerk gives no token, the owner is still known, so the journal
+   * can unlock; the token is empty. If Clerk could not be reached, the API
+   * client treats that as offline. If Clerk answered and refused, the
+   * session says so (`tokenRefused`), so a fault that will not pass does
+   * not look like being offline for ever.
+   *
+   * Only Clerk saying there is no session, or naming another account, ends
+   * the sign-in here. That removes the note of who signed in and nothing
+   * else: the journal on this device is not touched.
    *
    * @returns The session, or `undefined`.
    */
@@ -208,8 +218,11 @@ export class CreekmasonsAccount implements AuthClient {
       const browser = await this.#load();
       token = await browser.token(this.#freshNext);
       this.#freshNext = false;
-    } catch {
-      return { userId: stored.owner, accessToken: "" };
+    } catch (error) {
+      const offline = { userId: stored.owner, accessToken: "" };
+      return error instanceof AuthError && error.code === "refused"
+        ? { ...offline, tokenRefused: true }
+        : offline;
     }
     if (token === undefined || (await this.#owner(token)) !== stored.owner) {
       this.#deps.storage.removeItem(STORAGE_KEY);

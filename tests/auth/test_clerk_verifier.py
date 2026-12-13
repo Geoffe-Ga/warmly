@@ -7,7 +7,9 @@ manual-verification guide describe, plus the ones Warmly adds: a known
 authorized party, no impersonation and a verified email address.
 """
 
+import json
 import time
+from pathlib import Path
 from typing import Any
 
 import jwt
@@ -347,6 +349,35 @@ async def test_an_unacceptable_claim_is_refused(
 ) -> None:
     """Each check fails closed, and all fail with the same code."""
     assert await _code(verifier, signer.token(**claims)) == "auth.invalid_token"
+
+
+_SUBJECTS = json.loads(
+    (
+        Path(__file__).parents[1] / "fixtures" / "owner-id" / "clerk-subjects-v1.json"
+    ).read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("subject", _SUBJECTS["accepted"])
+async def test_a_subject_at_the_edge_of_the_pattern_is_accepted(
+    verifier: ClerkTokenVerifier, signer: Signer, subject: str
+) -> None:
+    """The shortest and longest user IDs name an owner.
+
+    The browser reads the same file (creekmasons-account.test.ts): it names
+    the local databases from the subject, so both must accept the same ones.
+    """
+    owner = await verifier.verify(signer.token(sub=subject))
+
+    assert owner.id == clerk_owner_id(ISSUER, subject)
+
+
+@pytest.mark.parametrize("subject", _SUBJECTS["refused"])
+async def test_a_subject_just_outside_the_pattern_is_refused(
+    verifier: ClerkTokenVerifier, signer: Signer, subject: str
+) -> None:
+    """One character too long, or one that is not a letter or digit."""
+    assert await _code(verifier, signer.token(sub=subject)) == "auth.invalid_token"
 
 
 async def test_an_active_session_status_is_accepted(

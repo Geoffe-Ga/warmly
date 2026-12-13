@@ -28,6 +28,10 @@ const MESSAGES: Readonly<
 > = {
   invalid_credentials:
     "That isn't your Creekmasons password. Check it and try again. Nothing was changed.",
+  password_not_set:
+    "This Creekmasons account has no password, so Warmly can't confirm it's you here. Add a password in your Creekmasons account, then try again. Nothing was changed.",
+  refused:
+    "Creekmasons couldn't confirm your sign-in. Sign out of Warmly, sign in again, then try once more. Nothing was changed.",
   wrong_recovery_key:
     "That recovery key didn't work. Check each group of characters and try again.",
   recovery_key_mistyped:
