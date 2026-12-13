@@ -1,4 +1,4 @@
-import type { JSX } from "preact";
+import type { JSX, RefObject } from "preact";
 import { useId } from "preact/hooks";
 
 interface FieldBaseProps {
@@ -44,7 +44,10 @@ interface FieldIds {
   readonly error: string;
 }
 
-function describedBy(props: FieldBaseProps, ids: FieldIds): string | undefined {
+/** The words around a control: its label, hint and error. */
+type FieldWords = Pick<FieldBaseProps, "label" | "hint" | "error">;
+
+function describedBy(props: FieldWords, ids: FieldIds): string | undefined {
   const parts = [
     props.hint === undefined ? undefined : ids.hint,
     props.error === undefined ? undefined : ids.error,
@@ -53,7 +56,7 @@ function describedBy(props: FieldBaseProps, ids: FieldIds): string | undefined {
 }
 
 function FieldText(props: {
-  readonly field: FieldBaseProps;
+  readonly field: FieldWords;
   readonly ids: FieldIds;
 }): JSX.Element {
   const { field, ids } = props;
@@ -72,7 +75,7 @@ function FieldText(props: {
 }
 
 function FieldError(props: {
-  readonly field: FieldBaseProps;
+  readonly field: FieldWords;
   readonly ids: FieldIds;
 }): JSX.Element | null {
   if (props.field.error === undefined) {
@@ -119,6 +122,46 @@ export function TextField(props: TextFieldProps): JSX.Element {
         onInput={(event) => {
           props.onInput(event.currentTarget.value);
         }}
+      />
+      <FieldError field={props} ids={ids} />
+    </div>
+  );
+}
+
+/** Props for {@link SecretField}. */
+export interface SecretFieldProps extends FieldWords {
+  /** The input itself: the only place the typed secret is. */
+  readonly inputRef: RefObject<HTMLInputElement | null>;
+  readonly name?: string;
+}
+
+/**
+ * A labelled input for a secret that the page must not keep, such as an
+ * API key. Unlike {@link TextField} it has no `value` and reports no
+ * edits: what is typed stays in the input and is read from `inputRef`
+ * once, when the form is sent, by code that then empties it. The browser
+ * is asked not to remember, correct or capitalise it.
+ *
+ * @param props - See {@link SecretFieldProps}.
+ * @returns The field.
+ */
+export function SecretField(props: SecretFieldProps): JSX.Element {
+  const ids = useFieldIds();
+  return (
+    <div class="field">
+      <FieldText field={props} ids={ids} />
+      <input
+        ref={props.inputRef}
+        type="password"
+        class="field__control"
+        id={ids.control}
+        name={props.name}
+        required
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck={false}
+        aria-invalid={props.error === undefined ? undefined : "true"}
+        aria-describedby={describedBy(props, ids)}
       />
       <FieldError field={props} ids={ids} />
     </div>

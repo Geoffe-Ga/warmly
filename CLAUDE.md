@@ -443,6 +443,20 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   store or reuse a token anywhere else, never call a provider directly, and
   never add a retry or a second provider. A lint rule and
   `tests/frontend/ai/dependencies.test.ts` enforce the imports.
+- The person's own provider key is one private record (kind
+  `provider-credential`, envelope type 7; ADR-0023), changed only through
+  `ProviderCredentials` (`src/ai/credentials.ts`), reached as
+  `services.credentials`. The saved key is the choice of provider: never
+  add a second record or setting that says which provider is in use.
+  Screens get labels only (`describeCredential`: the provider and the
+  last four characters); nothing but that module reads the key. A typed
+  key lives in a `SecretField` and nowhere else: never put it in
+  component state, a URL, storage, an error or a log, and empty the field
+  as soon as it is read. Saving a key never calls a provider or the
+  network. Two saved keys (one from each of two devices) are shown, and
+  the person deletes one: never pick for them. No production build offers
+  the form while `REAL_PROVIDERS_ACCEPTED` (`src/ai/config.ts`) is false,
+  and only the owner accepting ADR-0007 makes it true.
 - How each real provider is called is in `PROVIDERS` (`src/ai/config.ts`,
   ADR-0007): one endpoint, one model, the headers and body fields every
   request carries (`store: false` for OpenAI; Anthropic's version and its
@@ -470,9 +484,10 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   collection and each card are separate records (kinds `card-collection`
   and `conversation-card`, envelope types 2 and 3: never reuse a type
   number; 4 is a Reflect session, 5 is a note written after a
-  conversation, 6 is an unsaved edit). A card never holds text copied from a journal entry, only
-  references (PRD DEP-004). A collection's name and a card's text never go
-  in a URL, the tab title or drag data.
+  conversation, 6 is an unsaved edit, 7 is a provider key; 8 is the next
+  free one). A card never holds text copied from a journal entry, only
+  references (PRD DEP-004). A collection's name and a card's text never
+  go in a URL, the tab title or drag data.
 - A collection's cards are shown by `orderCards`: the cards its list names,
   then any other card that belongs to it. Never drop a card because the
   list does not name it: that is what keeps cards written on two devices

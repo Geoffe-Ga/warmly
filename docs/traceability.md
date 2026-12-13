@@ -13,8 +13,8 @@ passes. Whether tests pass is what CI and the Release Gate report
 (`docs/runbooks/release-gates.md`).
 
 - Criteria in the PRD: 28
-- Cited by at least one test file: 26
-- Cited by none: 2 (AC-22, AC-25)
+- Cited by at least one test file: 27
+- Cited by none: 1 (AC-25)
 
 ## AC-01
 
@@ -86,6 +86,7 @@ User A's authenticated client cannot list, decrypt, mutate, or discover User B's
   - `tests/db/test_sync_store.py`
   - `tests/security/test_isolation_matrix.py`
 - Frontend (Vitest):
+  - `tests/frontend/ai/credentials.test.ts`
   - `tests/frontend/sync/card-conflicts.test.ts`
   - `tests/frontend/sync/reflect-sync.test.ts`
 
@@ -304,7 +305,13 @@ Trusted session locks after 30 minutes inactivity and via Lock action; editing d
 
 Encrypted provider credentials sync only among the same user's authorized devices; users may replace/delete credential; key never appears in logs.
 
-**No test file cites this criterion.**
+- Frontend (Vitest):
+  - `tests/frontend/ai/credentials.test.ts`
+  - `tests/frontend/app/credential-conflict.test.tsx`
+  - `tests/frontend/app/provider-key.test.tsx`
+  - `tests/frontend/settings/credential.test.ts`
+- Browser (Playwright):
+  - `e2e/app/provider-key.spec.ts`
 
 ## AC-23
 

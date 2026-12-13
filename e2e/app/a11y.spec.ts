@@ -205,6 +205,9 @@ const PLAN: readonly Swept[] = [
   sweeping("home", "menu", "the menu, open"),
   sweeping("settings", "menu", "the menu, open, on its own page"),
   sweeping("settings", "content", "a section link followed"),
+  sweeping("settings", "content", "a provider key saved"),
+  sweeping("settings", "error", "a provider key that cannot be saved"),
+  sweeping("settings", "dialog", "deleting a provider key"),
   sweeping("home", "offline", "unlocked, no connection"),
   sweeping("locked", "offline", "locked, no connection"),
   sweeping("journal", "content", "an entry and a note"),
@@ -229,6 +232,11 @@ const PLAN: readonly Swept[] = [
   sweeping("card", "content", "an AI card, learning panel open"),
   sweeping("card", "content", "suggested wordings"),
   sweeping("sync-conflicts", "conflict", "an entry changed in two places"),
+  sweeping(
+    "sync-conflicts",
+    "conflict",
+    "a provider key changed in two places",
+  ),
   sweeping("journal-entry", "conflict", "an entry with two versions"),
   sweeping("home", "error", "a plan that leaves Warmly out"),
   sweeping("workshop-plan", "error", "a plan that leaves Warmly out"),
@@ -356,6 +364,63 @@ test.describe("the sweep (UI-001 to UI-008, AC-23)", () => {
       page.getByRole("heading", { name: "Storage on this device" }),
     ).toBeFocused();
     await sweep(page, "settings", "content", "a section link followed");
+  });
+
+  test("Settings with a provider key: refused, saved, changed in two places, and about to be deleted", async ({
+    page,
+    context,
+  }) => {
+    await onboard(page);
+    await openInApp(page, "/settings");
+    const field = page.getByLabel(/API key$/);
+    await field.fill("not a key");
+    await page.getByRole("button", { name: "Save key" }).click();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await sweep(
+      page,
+      "settings",
+      "error",
+      "a provider key that cannot be saved",
+    );
+
+    await field.fill("sk-CANARY-abcdefghij-1234");
+    await page.getByRole("button", { name: "Save key" }).click();
+    const saved = page.getByText("Saved: OpenAI key ending in 1234", {
+      exact: true,
+    });
+    await expect(saved).toBeVisible();
+    await sweep(page, "settings", "content", "a provider key saved");
+
+    await page
+      .getByRole("button", { name: "Delete key: OpenAI key ending in 1234" })
+      .click();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await sweep(page, "settings", "dialog", "deleting a provider key");
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Cancel" })
+      .click();
+
+    await expect(page.locator(".sync-status [role=status]")).toHaveText(
+      "All changes saved",
+    );
+    await parkStoredVersion(page);
+    await context.setOffline(true);
+    await field.fill("sk-SYNTHETIC-klmnopqrst-5678");
+    await page.getByRole("button", { name: "Replace the saved key" }).click();
+    await expect(
+      page.getByText("Saved: OpenAI key ending in 5678", { exact: true }),
+    ).toBeVisible();
+    await openInApp(page, "/sync/conflicts");
+    await expect(
+      page.getByRole("region", { name: "A provider key" }),
+    ).toBeVisible();
+    await sweep(
+      page,
+      "sync-conflicts",
+      "conflict",
+      "a provider key changed in two places",
+    );
   });
 
   test("the menu, open", async ({ page }) => {

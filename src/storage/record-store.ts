@@ -10,6 +10,7 @@ import type { JournalEntry } from "../domain/journal/types";
 import type { UnfinishedEdit } from "../domain/journal/unfinished";
 import type { PostConversationReflection } from "../domain/post-conversation/types";
 import type { ReflectSession } from "../domain/reflect/types";
+import type { ProviderCredential } from "../domain/settings/credential";
 
 /** Every kind of record, and the type stored under it. */
 export interface RecordKinds {
@@ -22,6 +23,8 @@ export interface RecordKinds {
   readonly "reflect-session": ReflectSession;
   /** A reflection written after a conversation. Never a journal entry. */
   readonly "post-conversation": PostConversationReflection;
+  /** The person's own key for an AI provider (ADR-0023). */
+  readonly "provider-credential": ProviderCredential;
 }
 
 /** An empty map for every kind of record. */
@@ -32,6 +35,7 @@ function emptyRecords(): { [K in RecordKind]: Map<string, RecordKinds[K]> } {
     "conversation-card": new Map(),
     "reflect-session": new Map(),
     "post-conversation": new Map(),
+    "provider-credential": new Map(),
   };
 }
 

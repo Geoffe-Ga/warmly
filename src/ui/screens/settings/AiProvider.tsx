@@ -1,7 +1,9 @@
 import type { JSX } from "preact";
 
+import { providerKeysOffered } from "../../../ai/config";
 import { useServices } from "../../../app/services";
 import { Card } from "../../components/Card";
+import { ProviderKey } from "./ProviderKey";
 
 /** Said when no provider is connected. */
 export const NO_PROVIDER = "No AI provider connected";
@@ -10,7 +12,9 @@ export const NO_PROVIDER = "No AI provider connected";
  * The AI provider's state, on the Settings screen (PRD AI-001, AI-015).
  *
  * It says which provider, if any, is connected, and what that means for
- * the person's text. It makes no AI call and no network call.
+ * the person's text. It makes no AI call and no network call. Where the
+ * build offers it (`providerKeysOffered`), it also holds the form for the
+ * person's own provider key.
  *
  * @param props - `headingId`: an `id` for the card's heading, when a link
  *   on the same page goes to it.
@@ -47,6 +51,7 @@ export function AiProviderCard(props: {
         AI provider as readable text. That only ever happens when you ask, and
         you are shown what will be sent and asked each time.
       </p>
+      {providerKeysOffered() && <ProviderKey />}
     </Card>
   );
 }

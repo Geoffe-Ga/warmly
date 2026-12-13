@@ -133,3 +133,22 @@ export const PROVIDER_DISCLOSURE: Readonly<
     "While Warmly is unlocked, anything that can run in this page could read your key. A browser cannot keep it fully safe.",
   ],
 };
+
+/**
+ * Whether the owner has accepted ADR-0007. While this is `false` no build
+ * may call a real provider, and a production build offers nowhere to save
+ * a key, because a saved key would do nothing there. Setting it to `true`
+ * is the owner's decision, made in the ADR first; a test holds the two
+ * together.
+ */
+export const REAL_PROVIDERS_ACCEPTED: boolean = false;
+
+/**
+ * Whether this build offers the form for saving a provider key.
+ *
+ * @returns `true` once ADR-0007 is accepted, and before then only in a
+ *   build that is not a production build, where the form can be tested.
+ */
+export function providerKeysOffered(): boolean {
+  return REAL_PROVIDERS_ACCEPTED || import.meta.env.MODE !== "production";
+}
