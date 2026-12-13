@@ -457,6 +457,22 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   the person deletes one: never pick for them. No production build offers
   the form while `REAL_PROVIDERS_ACCEPTED` (`src/ai/config.ts`) is false,
   and only the owner accepting ADR-0007 makes it true.
+- A real provider's adapter lives in `src/ai/providers/` (OpenAI:
+  `openai.ts`) and is connected to nothing while ADR-0007 is not
+  accepted: a test fails if any module imports one. An adapter sends one
+  request through `sendOnce` (`request.ts`), the only code that calls
+  `fetch` for a provider, to the endpoint in `PROVIDERS` and nowhere
+  else; it writes no address of its own. It never tries again, never
+  reads a provider's error body (a failure is named from the status
+  alone, `failureFor`), and returns only a finished answer that is not a
+  refusal (`answerIn`): never half of one. The key is asked for when a
+  request is sent, goes in the header the provider documents and nowhere
+  else, and is not kept. Every adapter passes
+  `tests/frontend/ai/conformance.ts`, as the stand-in does. Its
+  responses in tests are made up (`tests/frontend/ai/fixtures/`): never
+  record one from a real request, and never let a test contact a
+  provider. The answer schemas (`schemas.ts`) are a convenience for the
+  provider, not a check.
 - How each real provider is called is in `PROVIDERS` (`src/ai/config.ts`,
   ADR-0007): one endpoint, one model, the headers and body fields every
   request carries (`store: false` for OpenAI; Anthropic's version and its

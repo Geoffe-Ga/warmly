@@ -1,0 +1,18 @@
+{
+  "id": "resp_synthetic",
+  "object": "response",
+  "created_at": 1790000000,
+  "status": "completed",
+  "error": null,
+  "incomplete_details": null,
+  "model": "gpt-6.2-sol",
+  "output": [
+    {
+      "id": "rs_synthetic",
+      "type": "reasoning",
+      "content": [],
+      "summary": []
+    }
+  ],
+  "store": false
+}

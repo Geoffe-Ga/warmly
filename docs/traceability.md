@@ -132,6 +132,7 @@ Large journal truncates deterministically within context budget and discloses om
 
 - Frontend (Vitest):
   - `tests/frontend/ai/gateway.test.ts`
+  - `tests/frontend/ai/openai.test.ts`
   - `tests/frontend/app/reflect.test.tsx`
   - `tests/frontend/reflect/context.test.ts`
   - `tests/frontend/reflect/policy.test.ts`
@@ -206,6 +207,7 @@ Presentation starts at first card every time, displays one card with next/previo
 A failed OpenAI or Anthropic request preserves the selected entries, drafts and cards; no retry occurs until user explicitly clicks Retry; no automatic fallback provider.
 
 - Frontend (Vitest):
+  - `tests/frontend/ai/openai.test.ts`
   - `tests/frontend/ai/request-controller.test.ts`
   - `tests/frontend/cards/alternatives.test.tsx`
   - `tests/frontend/cards/select-entries.test.tsx`

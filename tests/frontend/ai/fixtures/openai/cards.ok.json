@@ -1,0 +1,32 @@
+{
+  "id": "resp_synthetic",
+  "object": "response",
+  "created_at": 1790000000,
+  "status": "completed",
+  "error": null,
+  "incomplete_details": null,
+  "model": "gpt-6.2-sol",
+  "output": [
+    {
+      "id": "rs_synthetic",
+      "type": "reasoning",
+      "content": [],
+      "summary": []
+    },
+    {
+      "id": "msg_synthetic",
+      "type": "message",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "annotations": [],
+          "logprobs": [],
+          "text": "{\"cards\": [{\"type\": \"appreciation\", \"theme\": \"Time outside together\", \"segments\": [{\"category\": \"appreciation\", \"text\": \"I loved our calm walk by the river.\", \"evidenceKind\": \"paraphrase\", \"teachingExplanation\": \"Starting with something good makes the rest easier to hear.\", \"evidence\": [{\"alias\": \"E1\", \"key\": \"good\", \"quote\": \"a calm walk by the river\"}]}, {\"category\": \"curiosity\", \"text\": \"Would you like to do that again soon?\", \"evidenceKind\": \"suggestion\", \"teachingExplanation\": \"A question leaves room for an answer.\", \"evidence\": []}]}]}"
+        }
+      ]
+    }
+  ],
+  "store": false
+}
