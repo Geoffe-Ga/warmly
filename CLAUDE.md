@@ -725,6 +725,12 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
 - Design tokens live in the `:root` block of `src/styles.css`. [DESIGN.md](DESIGN.md)
   describes them and every component; a unit test fails when the two differ, so
   change both together. Read it before building or restyling a screen.
+- There are two themes and the device chooses (ADR-0022): the evening
+  values are the one `:root` block inside
+  `@media screen and (prefers-color-scheme: dark)`. A new colour token
+  gets a value in both, and every pair in `src/ui/contrast.ts` must pass
+  in both. Never add a theme switch, a stored choice, a second
+  `prefers-color-scheme` rule or a rule for one theme only.
 - Strict TypeScript (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`). Use
   `tsconfig.node.json` for config and E2E files.
 

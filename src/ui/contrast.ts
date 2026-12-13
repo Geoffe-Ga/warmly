@@ -3,8 +3,9 @@
  *
  * The PRD's brand colours are references, not guaranteed-accessible text
  * colours (UI-001). Every text/background and UI/background combination used
- * in `styles.css` is listed here and checked by a unit test, so a token change
- * that breaks contrast fails the build.
+ * in `styles.css` is listed here and checked by a unit test in both themes
+ * (day and evening, ADR-0022), so a token change that breaks contrast fails
+ * the build.
  */
 
 /** A foreground token and the background token it is drawn on. */
@@ -132,8 +133,25 @@ export function contrastRatio(first: string, second: string): number {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
+/** The custom properties declared in one block's text, comments removed. */
+function declarations(block: string): Record<string, string> {
+  const withoutComments = block.replace(/\/\*[\s\S]*?\*\//g, "");
+  const tokens: Record<string, string> = {};
+  for (const match of withoutComments.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
+    const name = match[1] ?? "";
+    const value = match[2] ?? "";
+    tokens[name] = value.trim().toLowerCase();
+  }
+  return tokens;
+}
+
+/** Where the evening theme's `:root` block sits in a stylesheet. */
+const EVENING_BLOCK =
+  /@media\s[^{]*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([^}]*)\}\s*\}/;
+
 /**
- * Read the custom properties declared in a stylesheet's `:root` block.
+ * Read the custom properties declared in a stylesheet's `:root` block:
+ * the day theme, and every token that is not a colour.
  *
  * @param css - Stylesheet text.
  * @returns Property names (with the leading `--`) mapped to lower-case values.
@@ -144,12 +162,32 @@ export function parseTokens(css: string): Record<string, string> {
   if (root === undefined) {
     throw new Error("Stylesheet has no :root block");
   }
-  const withoutComments = root.replace(/\/\*[\s\S]*?\*\//g, "");
-  const tokens: Record<string, string> = {};
-  for (const match of withoutComments.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
-    const name = match[1] ?? "";
-    const value = match[2] ?? "";
-    tokens[name] = value.trim().toLowerCase();
+  return declarations(root);
+}
+
+/**
+ * Read the evening theme: the custom properties a stylesheet sets on
+ * `:root` when the device asks for a dark colour scheme.
+ *
+ * @param css - Stylesheet text.
+ * @returns Property names (with the leading `--`) mapped to lower-case values.
+ * @throws Error if the stylesheet has no evening block.
+ */
+export function parseEveningTokens(css: string): Record<string, string> {
+  const root = EVENING_BLOCK.exec(css)?.[1];
+  if (root === undefined) {
+    throw new Error("Stylesheet has no evening (dark colour scheme) block");
   }
-  return tokens;
+  return declarations(root);
+}
+
+/**
+ * A stylesheet with both theme blocks taken out: the rules, which may
+ * name a colour only through a token.
+ *
+ * @param css - Stylesheet text.
+ * @returns The text with the day and evening `:root` blocks removed.
+ */
+export function withoutTokenBlocks(css: string): string {
+  return css.replace(EVENING_BLOCK, "").replace(/:root\s*\{[^}]*\}/, "");
 }

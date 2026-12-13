@@ -34,8 +34,9 @@ are never linked.
   calling AI again.
 - No partner linking, scores, streaks, notifications, diagnosis or tracking.
 
-**Non-goals for the MVP:** sharing, voice, local models, vector search, dark
-theme, export/import, manual accessibility certification, a staging environment.
+**Non-goals for the MVP:** sharing, voice, local models, vector search, a
+theme switch (D-27 added an evening theme that follows the device),
+export/import, manual accessibility certification, a staging environment.
 
 ## 2. Epic map
 
@@ -96,6 +97,7 @@ to stop and report rather than weaken an invariant.
 | D-24 | `contentHash` covers the three responses, not feelings | Changing a feeling should not delete AI output | E03-I03 |
 | D-25 | A Reflect session and its messages are **one** encrypted record | Keeps a conversation atomic under sync and makes whole-session deletion one tombstone | E06-I02 |
 | D-26 | Production sign-up is restricted (allow-list or invite) by default | The MVP serves two known people; open registration invites abuse | E08-I01 |
+| D-27 | An evening theme that follows the device's light or dark setting; no switch, nothing stored (ADR-0022) | The owner's decision of 2026-12-06, which amends PRD UI-001 ("light-only") | issue #160 |
 
 ## 4. Questions for the product owner
 

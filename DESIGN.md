@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Warmly
-description: A private, journal-like, light-only interface for a relationship journaling PWA, in the look the owner chose in epic #154. A pink-tinted paper canvas with deep warm ink, a wine-coral action colour and a plum second colour. Headings are set in Instrument Serif with a wavy coral underline under the page heading; everything else is Instrument Sans at a large 18px body size, both shipped with the app. Buttons are pressed paper with a solid lip that collapses when pressed; cards and tiles are borderless blush tints with soft corners. Every text and control pairing is held to WCAG 2.2 AA by a unit test, every control is at least 44px tall, and nothing depends on colour or motion alone.
+description: A private, journal-like interface for a relationship journaling PWA, in the look the owner chose in epic #154. By day a pink-tinted paper canvas with deep warm ink, a wine-coral action colour and a plum second colour; when the device asks for a dim screen, the evening theme: deep rose-brown paper with pale ink and a lighter wine. Headings are set in Instrument Serif with a wavy coral underline under the page heading; everything else is Instrument Sans at a large 18px body size, both shipped with the app. Buttons are pressed paper with a solid lip that collapses when pressed; cards and tiles are borderless blush tints with soft corners. Every text and control pairing is held to WCAG 2.2 AA by a unit test, every control is at least 44px tall, and nothing depends on colour or motion alone.
 
 colors:
   coral: "#e35d7a"
@@ -21,12 +21,39 @@ colors:
   card: "#fef0f2"
   lip-primary: "#681f30"
   lip-danger: "#640e1b"
+  scrim: "#2e2a2b"
   danger: "#a1172c"
   danger-surface: "#fde8ea"
   success: "#1f6b45"
   success-surface: "#e6f4ec"
   warning: "#7a5200"
   warning-surface: "#fdf1d8"
+
+colors-evening:
+  coral: "#e35d7a"
+  blush: "#3d2a31"
+  soft-pink: "#8a5565"
+  paper: "#221b1e"
+  ink: "#f7ebee"
+  surface: "#2d2428"
+  ink-muted: "#d3c0c6"
+  coral-text: "#f08ca2"
+  coral-strong: "#f08ca2"
+  on-strong: "#221b1e"
+  border-strong: "#b78796"
+  focus: "#f08ca2"
+  plum: "#e3b5da"
+  plum-surface: "#49303f"
+  card: "#36272d"
+  lip-primary: "#955764"
+  lip-danger: "#9e5c54"
+  scrim: "#0d0a0b"
+  danger: "#ff9488"
+  danger-surface: "#47232a"
+  success: "#86d3a7"
+  success-surface: "#1f3529"
+  warning: "#e8bd62"
+  warning-surface: "#3b3018"
 
 typography:
   heading:
@@ -271,7 +298,7 @@ together. Format: https://github.com/VoltAgent/awesome-design-md
 
 ## Overview
 
-Warmly is a private journal for reflecting on one's own relationship, so the interface is built to feel like **good stationery that has been handled**: a pink-tinted paper page (`{colors.paper}` — #fff7f8), deep warm ink (`{colors.ink}` — #2e2a2b), a wine-coral action colour (`{colors.coral-strong}` — #a8324e) and a plum second colour (`{colors.plum}` — #6d3b63). Headings are set in a high-contrast serif with a hand-drawn feel; the rest is a quiet sans. It is calm, single-column and **light-only** for now (PRD UI-001; the evening theme is built in #160, after the PRD amendment). People write difficult things here; nothing on the page should compete with their words.
+Warmly is a private journal for reflecting on one's own relationship, so the interface is built to feel like **good stationery that has been handled**: a pink-tinted paper page (`{colors.paper}` — #fff7f8), deep warm ink (`{colors.ink}` — #2e2a2b), a wine-coral action colour (`{colors.coral-strong}` — #a8324e) and a plum second colour (`{colors.plum}` — #6d3b63). Headings are set in a high-contrast serif with a hand-drawn feel; the rest is a quiet sans. It is calm and single-column, and it **follows the device's light or dark setting** (PRD UI-001 as amended, ADR-0022): the day theme described here, and an evening theme with the same tokens in darker values (see [Evening](#evening)). People write difficult things here; nothing on the page should compete with their words.
 
 The PRD names five brand colours as *references, not guaranteed-accessible text colours*. The brand coral (`{colors.coral}` — #e35d7a) reaches only 3.26:1 on paper, so it never carries text: it draws the wavy underline under a page heading, which is decoration. The system derives darker working variants from it and holds every pairing in use to WCAG 2.2 AA with a unit test (`src/ui/contrast.ts`).
 
@@ -302,9 +329,9 @@ The owner chose this look on 2026-12-06 from a page of live samples (epic #154).
 | 7 | Cards and depth | Tinted | Cards and tiles borderless on a blush fill (cards `{colors.card}`, blush 55% on surface), corners `{rounded.lg}` (6px rounder than a control). | Built (#155) |
 | 8 | Second colour | Plum | `{colors.plum}` for small labels and icons, `{colors.plum-surface}` for washes. | Built (#155) |
 | 9 | Motion | Tender | Screens rise over 700ms with a 110ms stagger; picture strokes draw in over 1.8s; the logo heart beats twice after saving. All of it off under `prefers-reduced-motion`. | Built (#159) |
-| 10 | Evening | Evening theme | A darker palette that follows the device's `prefers-color-scheme` (values in #154). Needs a PRD UI-001 amendment first. | To be built in #160 |
+| 10 | Evening | Evening theme | A darker palette that follows the device's `prefers-color-scheme`: paper #221b1e, ink #f7ebee, wine #f08ca2. No switch in the app and nothing stored. | Built (#160) |
 
-Until each issue lands, the parts of this document that describe its subject (colour scheme) describe the app as it is today. What does not change with any pick: Home shows exactly three primary actions (PRD UX-001), Lock stays one press away (PRD §4.3), every pair meets WCAG 2.2 AA, every control is 44px, nothing is fetched from another host, and colour comes only from tokens.
+All ten are built. What no pick changed: Home shows exactly three primary actions (PRD UX-001), Lock stays one press away (PRD §4.3), every pair meets WCAG 2.2 AA, every control is 44px, nothing is fetched from another host, and colour comes only from tokens.
 
 ## Colors
 
@@ -342,7 +369,29 @@ Until each issue lands, the parts of this document that describe its subject (co
 Banner body text is always `{colors.ink}`; the semantic colour appears only on the leading edge, where it needs 3:1 rather than 4.5:1.
 
 ### Scrim
-The dialog backdrop is `{colors.ink}` at 55% opacity, mixed in CSS from the ink token. It is not a separate colour.
+The dialog backdrop is `{colors.scrim}` (#2e2a2b, the ink's value) at 55% opacity, mixed in CSS from the token. It has a token of its own because the evening theme needs a different one: light ink over a dark page would brighten it, so the evening scrim is a near-black (#0d0a0b) that dims the page.
+
+### Evening
+When the device asks for a dark colour scheme, the same tokens take the values under `colors-evening:` in the front matter. They are set in one place, the `:root` block inside `@media screen and (prefers-color-scheme: dark)` in `src/styles.css`, which follows the day block. The app has no switch and stores no choice: the device decides (PRD UI-001 as amended; ADR-0022). Every rule and component is written once, against token names, and is the same in both themes.
+
+The owner picked three values: paper #221b1e, ink #f7ebee and wine #f08ca2. The rest were chosen to sit with them and to pass the same checks as the day theme; none of the three picks needed changing.
+
+| Token | Evening | What changes from day |
+|---|---|---|
+| `paper` | #221b1e | Deep rose-brown, not black. |
+| `surface` | #2d2428 | A little lighter than paper: fields, secondary buttons, the menu and dialogs. |
+| `blush`, `card` | #3d2a31, #36272d | Tiles, notices and cards are a slightly lighter, pinker tint than the page. The card is still blush 55% on surface. |
+| `ink`, `ink-muted` | #f7ebee, #d3c0c6 | 14.53:1 and 9.75:1 on paper. |
+| `coral-text`, `coral-strong`, `focus` | #f08ca2 | Wine is light here: 7.22:1 on paper, 5.70:1 on blush, 6.05:1 on a card. |
+| `on-strong` | #221b1e | A button is light wine, so its words are paper-dark, not white: 7.22:1 on primary, 7.92:1 on danger. |
+| `lip-primary`, `lip-danger` | #955764, #9e5c54 | Still each fill mixed 38% toward black. |
+| `border-strong` | #b78796 | 5.56:1 on paper, 4.96:1 on surface, 4.66:1 on a card, 4.40:1 on blush. |
+| `plum`, `plum-surface` | #e3b5da, #49303f | 9.56:1 on paper; 6.69:1 on its own wash. |
+| `danger`, `success`, `warning` | #ff9488, #86d3a7, #e8bd62 | Light edges and text on dark washes (#47232a, #1f3529, #3b3018). |
+| `coral` | #e35d7a | Unchanged. Still decoration only: the wavy underline. |
+| `soft-pink` | #8a5565 | A dimmer line above a danger zone and in the picture's ruled note. |
+
+A unit test checks every pair in `src/ui/contrast.ts` in both themes, and the accessibility sweep runs axe on every screen in both. The pictures, icons and wavy underline take their colours from tokens, so they change with the theme. Printing uses the day values and is black on white (the evening block is for screens only). The browser's bar takes the evening paper colour through a second `theme-color` meta tag; the installed app's manifest has one theme colour, the brand coral.
 
 ## Typography
 
@@ -404,7 +453,7 @@ Generous and even. One thing per row, the same gap between every row. A journal 
 | Control | 2px `{colors.border-strong}` border on `{colors.surface}` | Inputs, choices, secondary buttons, segments |
 | Pressed paper | A solid 3px lip under the control, in the colour of its edge | Buttons and choices |
 | Filled control | Solid `{colors.coral-strong}` or `{colors.danger}` over a darker lip | Primary and danger buttons |
-| Overlay | `{colors.surface}` panel with a border, over a 55% ink scrim | Confirm dialog, the menu panel (no scrim) |
+| Overlay | `{colors.surface}` panel with a border, over the 55% scrim | Confirm dialog, the menu panel (no scrim) |
 
 **No soft shadows.** Hierarchy is carried by tint (paper, card, blush, white) and the control border. The one offset is the button's lip: a hard-edged 3px band drawn under the button (`box-shadow` with no blur), so it is outside the button's box and does not change its size. Pressing a button removes the lip and moves the button down by 3px, as if the paper were pressed flat. A disabled button has no lip and does not move. The only layered element is the confirm dialog, separated from the page by the scrim.
 
@@ -539,7 +588,7 @@ All buttons share one shape: at least 44 × 44px, padding `{spacing.sm}` × `{sp
 
 ### Dialog
 
-**`dialog`** — The confirm dialog. A `{colors.surface}` panel up to 28rem wide with a `{colors.border-strong}` border, centred over the ink scrim. The title is the question ("Delete this entry?"), the body says plainly what will happen, and the confirm button names the action ("Delete entry"), never a bare "OK". Focus is kept inside while it is open.
+**`dialog`** — The confirm dialog. A `{colors.surface}` panel up to 28rem wide with a `{colors.border-strong}` border, centred over the scrim. The title is the question ("Delete this entry?"), the body says plainly what will happen, and the confirm button names the action ("Delete entry"), never a bare "OK". Focus is kept inside while it is open.
 
 ### Icons
 
@@ -557,7 +606,8 @@ Every icon passes through one SVG filter, defined once in the app shell (`IconFi
 ## Do's and Don'ts
 
 ### Do
-- Use a token for every colour. Hex values live only in the `:root` block of `src/styles.css`; a test rejects them anywhere else.
+- Use a token for every colour. Hex values live only in the two theme blocks of `src/styles.css` (`:root`, and `:root` in the evening query); a test rejects them anywhere else.
+- Give a new colour token a value in both themes; a test fails when the evening block misses one.
 - Add any new foreground/background pairing to `src/ui/contrast.ts` so the build checks it: 4.5:1 for text, 3:1 for borders and focus rings.
 - Use `{colors.coral-text}` or `{colors.coral-strong}` whenever coral must be read or pressed.
 - Give every control a 44px minimum height and leave the default focus ring in place.
@@ -567,7 +617,8 @@ Every icon passes through one SVG filter, defined once in the app shell (`IconFi
 
 ### Don't
 - Don't set text in `{colors.coral}` or `{colors.soft-pink}`. They are decoration.
-- Don't add a `prefers-color-scheme` rule before #160. The evening theme waits for its PRD UI-001 amendment; until then the identity is light-only and a test enforces it.
+- Don't add a theme switch, a `data-theme` attribute or a stored choice, and don't write a second `prefers-color-scheme` rule: the evening theme is one block of token values and the device decides.
+- Don't write a rule for one theme only. If something reads badly in the evening, change a token value or add a token.
 - Don't add soft shadows, gradients or blur. The only offset is the button's solid lip.
 - Don't add imagery beyond the pictures and icons the picks name (#156, #157).
 - Don't load a font, icon or any asset from another host. Fonts ship in `src/fonts/` with their licence; the Content Security Policy allows `font-src 'self'` only and the app must work offline.
@@ -624,9 +675,9 @@ The motion is **Tender**. It is decoration, it carries no meaning, and it exists
 - **Most screens are not designed yet.** The journal entry, timeline, search, Reflect, conversation card, presentation mode, settings and device management screens are placeholders. Their components will be added here as they are built.
 - **No hover styling** is defined; controls rely on the browser's defaults, the pressed-paper lip and the focus ring.
 - **Icons are in few places.** Home's actions, the menu's links, Lock and Sync now. No empty state has an icon, and the feeling choices show the browser's own tick.
-- **One pick is not built:** the evening theme (#160).
+- **The evening theme has not been looked at on a real phone at night** by a person; it is checked by contrast sums, axe and screenshots.
 - **The fallback fonts are not metric-matched** to Instrument Serif and Instrument Sans, so text may shift slightly when a face finishes loading on a first visit.
 - **No loading, empty-state or skeleton patterns** exist yet.
 - **No tags, mood selectors or conflict-resolution views** exist yet, although the PRD calls for them.
 - Accessibility is verified by automated checks only (contrast unit tests, axe-core in Playwright). A manual screen-reader review has not been done and must not be claimed (PRD §3.6).
-- The browser theme colour and app icon use the brand coral directly; they are fixed assets, not tokens consumed by components.
+- The browser theme colour and app icon use the brand coral (and, for the evening bar, the evening paper) directly; they are fixed assets, not tokens consumed by components. The installed app's icon and splash colours do not change with the theme.

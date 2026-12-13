@@ -28,7 +28,9 @@ offline. **A route with no entry in the sweep, or a kind of state that no
 entry shows, fails the suite**, so a new screen cannot be added without
 being swept.
 
-Each screen in each state is checked four ways:
+Each screen in each state is checked four ways. The first, axe, is run
+twice: in the day theme and in the evening theme (with the browser told
+the device asks for a dark colour scheme).
 
 | Check | How |
 | --- | --- |
@@ -56,7 +58,8 @@ screen at rest; it does not measure a screen part-way through arriving.
   cards, presenting, learning mode, settling a change made in two places.
 - `tests/frontend/ui/contrast.test.ts`: the colour tokens meet their
   contrast ratios, the stylesheet uses only tokens for colour, no
-  component sets a colour of its own, and there is no dark scheme.
+  component sets a colour of its own. Every pair is checked in both
+  themes, day and evening, and the evening theme sets every colour token.
 - Unit tests check that moving to a new screen moves focus to its heading,
   and that status changes are announced through live regions.
 

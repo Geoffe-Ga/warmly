@@ -7,9 +7,11 @@
  * kind of state that no entry shows, fails the suite: a new screen cannot
  * be added without being swept.
  *
- * Each entry is checked four ways: axe against WCAG 2.2 AA, no sideways
- * scrolling at 320 CSS pixels, no sideways scrolling at double text size,
- * and a visible focus ring on whatever the Tab key reaches first.
+ * Each entry is checked four ways: axe against WCAG 2.2 AA in the day
+ * theme and again in the evening theme (the device's dark setting), no
+ * sideways scrolling at 320 CSS pixels, no sideways scrolling at double
+ * text size, and a visible focus ring on whatever the Tab key reaches
+ * first.
  *
  * This is what a machine can check. It is not a screen-reader test and
  * not a certification: see `docs/accessibility.md`.
@@ -109,9 +111,13 @@ async function check(
     await settled(page);
   }
 
-  // 1. axe, WCAG 2.2 AA. No rule is turned off.
+  // 1. axe, WCAG 2.2 AA, in both themes. No rule is turned off.
   const results = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
   expect(results.violations, `axe: ${label}`).toEqual([]);
+  await page.emulateMedia({ colorScheme: "dark" });
+  const evening = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+  await page.emulateMedia({ colorScheme: "light" });
+  expect(evening.violations, `axe, evening theme: ${label}`).toEqual([]);
 
   // 2. Reflow: nothing scrolls sideways at 320 CSS pixels wide.
   const viewport = page.viewportSize() ?? { width: 1280, height: 720 };
