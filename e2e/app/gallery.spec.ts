@@ -332,4 +332,35 @@ test.describe("the look the owner chose (#154)", () => {
       "rgb(109, 59, 99)",
     );
   });
+
+  test("the Letters picture leads Home in a blush band, clear of the heading, at 320px (#157)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await onboard(page);
+    const picture = page.locator("svg.illustration");
+
+    await expect(picture).toHaveCount(1);
+    expect(await computed(page, "svg.illustration", "height")).toBe("170px");
+    expect(await computed(page, "svg.illustration", "background-color")).toBe(
+      "rgb(253, 228, 232)",
+    );
+    expect(await computed(page, ".illustration__envelope", "stroke")).toBe(
+      "rgb(46, 42, 43)",
+    );
+    const band = await picture.boundingBox();
+    const heading = await page.getByRole("heading", { level: 1 }).boundingBox();
+    expect(band).not.toBeNull();
+    expect(heading).not.toBeNull();
+    expect((band?.y ?? 0) + (band?.height ?? 0)).toBeLessThanOrEqual(
+      heading?.y ?? 0,
+    );
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+  });
 });

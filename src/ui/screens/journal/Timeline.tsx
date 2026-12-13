@@ -25,6 +25,7 @@ import {
   useJournalEntries,
   type Journal,
 } from "./shared";
+import { Illustration } from "../../illustrations/Illustration";
 
 /** One thing in the timeline: a journal entry, or a later reflection. */
 interface TimelineItem {
@@ -177,7 +178,12 @@ export function JournalBrowser(props: {
         </StatusBanner>
       )}
       <ResultCount search={search} />
-      {entries?.length === 0 && <p>{emptyMessage(props.hasDraft)}</p>}
+      {entries?.length === 0 && (
+        <>
+          <Illustration name="letters" />
+          <p>{emptyMessage(props.hasDraft)}</p>
+        </>
+      )}
       {shown.length > 0 && (
         <nav aria-label="Entries">
           <ul class="action-list">

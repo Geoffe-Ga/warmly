@@ -50,6 +50,7 @@ export function SignIn(): JSX.Element {
     return (
       <PageLayout
         title="Sign in"
+        picture="letters"
         lead="Signing in isn't available in this version of Warmly."
       >
         <p>
@@ -62,7 +63,11 @@ export function SignIn(): JSX.Element {
   }
 
   return (
-    <PageLayout title="Sign in" lead="Sign in with your Creekmasons account.">
+    <PageLayout
+      title="Sign in"
+      picture="letters"
+      lead="Sign in with your Creekmasons account."
+    >
       <p>
         Warmly uses your Creekmasons account: you sign in on the Creekmasons
         account page, then come back here. Your journal stays encrypted on this

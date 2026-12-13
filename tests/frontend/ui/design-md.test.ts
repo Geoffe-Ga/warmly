@@ -226,10 +226,10 @@ describe("DESIGN.md sections", () => {
       .filter((line) => /^\| (?:[1-9]|10) \|/.test(line));
 
     expect(rows).toHaveLength(10);
-    for (const issue of ["#155", "#156"]) {
+    for (const issue of ["#155", "#156", "#157"]) {
       expect(section).toContain(`Built (${issue})`);
     }
-    for (const issue of ["#157", "#158", "#159", "#160"]) {
+    for (const issue of ["#158", "#159", "#160"]) {
       expect(section).toContain(`built in ${issue}`);
     }
   });
@@ -251,6 +251,17 @@ describe("DESIGN.md sections", () => {
     expect(section).toMatch(/aria-hidden="true"/);
     expect(section).toMatch(/forced colours/i);
     expect(body).not.toMatch(/No icon set yet|icons of #156 will/);
+  });
+
+  it("describes the Letters picture as built, inline and decorative (#157)", () => {
+    const start = body.indexOf("### Photography & Illustrations");
+    const section = body.slice(start, body.indexOf("\n## ", start));
+
+    expect(section).toContain("**Letters**");
+    expect(section).toMatch(/inline SVG/);
+    expect(section).toMatch(/aria-hidden="true"/);
+    expect(section).toMatch(/never cropped/);
+    expect(section).not.toMatch(/Until #157 lands|built in #157/);
   });
 
   it("documents a light theme only (UI-001)", () => {
