@@ -5,6 +5,7 @@ login role its password (ADR-0020). Both come from Railway variables; a
 missing or unsafe one stops the deploy before anything changes.
 """
 
+import psycopg
 import pytest
 
 from warmly.config import SettingsError
@@ -253,3 +254,18 @@ def test_main_reads_the_process_environment_by_default(
     release.main()
 
     assert capsys.readouterr().out.startswith("Applied 0 migration(s): none\n")
+
+
+def test_a_failed_connection_never_shows_the_password() -> None:
+    """What the driver says when it cannot connect goes to the deploy log.
+
+    Nothing listens on port 1, so the connection is refused at once.
+    """
+    canary = "Canary" * 6
+    url = f"postgresql://postgres@127.0.0.1:1/railway?password={canary}"
+
+    with pytest.raises(psycopg.OperationalError) as refused:
+        release.run(ReleaseSettings("development", url, CREDENTIAL))
+
+    assert canary not in str(refused.value)
+    assert canary not in repr(refused.value)

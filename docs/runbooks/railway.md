@@ -76,7 +76,9 @@ needs that, because the browser calls it through its public domain.
 on Railway, where the only way in is Railway's public proxy, which ends
 TLS and passes the request on. The image is not meant to be run directly
 on a network you do not trust: it serves plain HTTP and expects something
-in front of it to provide TLS.
+in front of it to provide TLS. What the API can and cannot know about a
+caller behind that proxy is in
+[ADR-0020](../adr/0020-host-warmly-on-railway.md), under Consequences.
 
 Why each one is the way it is:
 
@@ -105,6 +107,18 @@ Why each one is the way it is:
   they are is in Railway (the project's Settings, Members) and is not
   recorded here. Whether Railway can give a variable to the pre-deploy
   step alone has not been checked; if it can, move these two there.
+
+  On your own machine the same refusal applies: with either variable
+  exported in a shell, anything that imports `warmly.main` stops with
+  `SettingsError`, pytest's collection included. Unset them (`unset
+  WARMLY_MIGRATION_DATABASE_URL WARMLY_API_LOGIN_PASSWORD`) after running
+  the release step by hand.
+
+  If the release step reaches the database and fails there, the deploy log
+  gets the database driver's own error. For a failed connection that names
+  the host, the port and the user, and not the password
+  (`tests/deploy/test_release_settings.py` holds a case). Treat the deploy
+  log as something only the project's members read.
 - **`WARMLY_APP_ORIGIN`** is the one origin whose pages may read the
   API's answers. It must also be in `WARMLY_CLERK_AUTHORIZED_PARTIES`, or
   the API does not start.
