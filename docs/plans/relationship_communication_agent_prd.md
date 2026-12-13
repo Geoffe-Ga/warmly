@@ -40,7 +40,7 @@ A person's momentary emotional state and memory limitations can make it difficul
 
 ### 2.1 Included in MVP
 
-- Responsive installable PWA, warm pink/coral **light theme only**, phone and laptop support.
+- Responsive installable PWA, warm pink/coral theme that **follows the device's light or dark setting** (owner's decision of 2026-12-06; ADR-0022), phone and laptop support.
 - Email/password accounts; email verification and password reset; independent identities.
 - Client-side end-to-end encryption of private app content and AI credentials; managed cloud synchronization and personal recovery key.
 - Offline text journaling, drafts, manual edit, explicit permanent delete, encrypted sync and manual conflict resolution.
@@ -58,7 +58,7 @@ A person's momentary emotional state and memory limitations can make it difficul
 - Household linking, partner profiles, shared accounts, shared agendas, cross-partner journal analysis, in-app journal/card sharing, partner invitations.
 - Voice recording, voice transcription, audio upload.
 - Local/on-device AI models; advanced historical indexing, vector search, long-term weighting/recency modeling, all-time pattern inference beyond context limit.
-- Communication-style spellchecker after free editing; manual comprehensive accessibility verification and dark theme.
+- Communication-style spellchecker after free editing; manual comprehensive accessibility verification; a theme switch inside the app (the evening theme follows the device and is in the MVP: owner's decision of 2026-12-06, ADR-0022).
 - User self-service export/import; formal agreement tracking, discussed-card state, presentation analytics, cross-session AI memory.
 - Push reminders, streaks, gamification, relationship assessments, diagnosis, therapist dashboards, couple scoring.
 
@@ -119,7 +119,7 @@ A separate private, intentional, lightweight form may be created after any conve
 
 ### 3.6 Settings, design, and accessibility [UI-001..008]
 
-- Warm, journal-like **light-only** identity: coral approximately `#E35D7A`, blush `#FDE4E8`, soft pink `#F7A7B5`, paper `#FFF7F8`, dark ink `#2E2A2B`. These are design references **not guaranteed accessible text colors**; choose darker variants where WCAG contrast requires.
+- Warm, journal-like identity in **two themes that follow the device's light or dark setting** (amended by the owner's decision of 2026-12-06, ADR-0022; this requirement first said light-only). Day: coral approximately `#E35D7A`, blush `#FDE4E8`, soft pink `#F7A7B5`, paper `#FFF7F8`, dark ink `#2E2A2B`. Evening: paper approximately `#221B1E`, ink `#F7EBEE`, wine `#F08CA2`. These are design references **not guaranteed accessible text colors**; choose other variants where WCAG contrast requires, and hold both themes to the same contrast checks. The app has no theme switch and stores no choice. Print stays black on white.
 - Comfortable touch targets, generous spacing, uncluttered writing, readable cards across iPhone-like and laptop widths, high text zoom tolerance, reduced motion where feasible.
 - A11y implementation target WCAG 2.2 AA; **automated CI checks required** (axe-core/Playwright), manual screen-reader/formal verification deferred and cannot be claimed completed.
 - Clear encryption, AI-provider, offline, sync, key-recovery, deletion, and device-revocation status without revealing private plaintext on locked screens.
@@ -340,4 +340,4 @@ A feature is done only when it has: typed contract, test coverage for success an
 - Anthropic browser API requires explicit dangerous direct browser access and can be disallowed for some organizations: https://platform.claude.com/docs/en/manage-claude/authentication
 - Supabase backup retention varies by plan; confirm actual service capability and pricing: https://supabase.com/docs/guides/platform/backups
 
-**Product decision precedence:** This document incorporates all confirmed user decisions through device management/revocation, including the latest overrides: app-selected model defaults; light-only pink/coral theme; automated (not manual) accessibility verification for MVP; independent accounts, not linked households. Voice and sophisticated old-history indexing are postponed.
+**Product decision precedence:** This document incorporates all confirmed user decisions through device management/revocation, including the latest overrides: app-selected model defaults; pink/coral theme, light-only until the owner's decision of 2026-12-06 added an evening theme that follows the device (ADR-0022); automated (not manual) accessibility verification for MVP; independent accounts, not linked households. Voice and sophisticated old-history indexing are postponed.

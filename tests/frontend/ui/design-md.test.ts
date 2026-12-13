@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseTokens } from "../../../src/ui/contrast";
+import { parseEveningTokens, parseTokens } from "../../../src/ui/contrast";
 import { ICON_NAMES } from "../../../src/ui/icons/names";
 import css from "../../../src/styles.css?raw";
 import design from "../../../DESIGN.md?raw";
@@ -99,6 +99,15 @@ describe("DESIGN.md front matter", () => {
     expect(flatGroup(front, "colors")).toEqual(cssGroup("--color-"));
   });
 
+  it("lists exactly the evening colour tokens in styles.css, with the same values (#160)", () => {
+    const evening: Group = {};
+    for (const [name, value] of Object.entries(parseEveningTokens(css))) {
+      evening[name.slice("--color-".length)] = value;
+    }
+
+    expect(flatGroup(front, "colors-evening")).toEqual(evening);
+  });
+
   it("lists the spacing scale in styles.css", () => {
     expect(flatGroup(front, "spacing")).toEqual({
       xs: tokens["--space-1"],
@@ -192,7 +201,10 @@ describe("DESIGN.md token references", () => {
   });
 
   it("writes every hex colour in the prose as it is defined", () => {
-    const known = new Set(Object.values(cssGroup("--color-")));
+    const known = new Set([
+      ...Object.values(cssGroup("--color-")),
+      ...Object.values(parseEveningTokens(css)),
+    ]);
     const stray = (body.match(/#[0-9a-fA-F]{6}\b/g) ?? []).filter(
       (hex) => !known.has(hex.toLowerCase()),
     );
@@ -219,18 +231,15 @@ describe("DESIGN.md sections", () => {
     expect(body.split("\n")).toContain(`## ${heading}`);
   });
 
-  it("records the owner's ten picks, and names the issue that builds each one still to come (#154)", () => {
+  it("records the owner's ten picks, each with the issue that built it (#154)", () => {
     const section = body.slice(body.indexOf("## Direction"));
     const rows = section
       .split("\n")
       .filter((line) => /^\| (?:[1-9]|10) \|/.test(line));
 
     expect(rows).toHaveLength(10);
-    for (const issue of ["#155", "#156", "#157", "#158", "#159"]) {
+    for (const issue of ["#155", "#156", "#157", "#158", "#159", "#160"]) {
       expect(section).toContain(`Built (${issue})`);
-    }
-    for (const issue of ["#160"]) {
-      expect(section).toContain(`built in ${issue}`);
     }
   });
 
@@ -269,8 +278,13 @@ describe("DESIGN.md sections", () => {
     expect(body).not.toMatch(/become three squares|squares \(#158\)/);
   });
 
-  it("documents a light theme only (UI-001)", () => {
-    expect(body).toMatch(/light[- ]only/i);
-    expect(front).not.toMatch(/dark/i);
+  it("documents both themes and how one is chosen (UI-001, ADR-0022)", () => {
+    const section = body.slice(body.indexOf("### Evening"));
+
+    expect(body).not.toMatch(/light[- ]only/i);
+    expect(section).toMatch(/prefers-color-scheme: dark/);
+    expect(section).toMatch(/no switch and stores no choice/);
+    expect(section).toMatch(/black on white/);
+    expect(body).not.toMatch(/before #160|To be built in #160/);
   });
 });

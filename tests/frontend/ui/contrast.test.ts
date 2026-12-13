@@ -5,11 +5,14 @@ import {
   TEXT_PAIRS,
   contrastRatio,
   mixColours,
+  parseEveningTokens,
   parseTokens,
+  withoutTokenBlocks,
 } from "../../../src/ui/contrast";
 import css from "../../../src/styles.css?raw";
 
 const tokens = parseTokens(css);
+const evening = parseEveningTokens(css);
 
 describe("contrastRatio", () => {
   it("is 21 for black on white and 1 for identical colours", () => {
@@ -134,9 +137,10 @@ describe("design tokens (UI-001, WCAG 2.2 AA)", () => {
     ).toBeLessThan(4.5);
   });
 
-  it("uses only tokens for colour outside the :root block", () => {
-    const rules = css.slice(css.indexOf("}", css.indexOf(":root")) + 1);
+  it("uses only tokens for colour outside the two theme blocks", () => {
+    const rules = withoutTokenBlocks(css);
 
+    expect(rules).not.toMatch(/:root\s*\{/);
     expect(rules.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).toEqual([]);
   });
 
@@ -164,12 +168,100 @@ describe("design tokens (UI-001, WCAG 2.2 AA)", () => {
     expect(Object.keys(sources).length).toBeGreaterThan(50);
     expect(found).toEqual([]);
   });
+});
 
-  it("defines no dark colour scheme (light theme only)", () => {
-    expect(css).not.toMatch(/prefers-color-scheme/);
-    expect(css).toMatch(/color-scheme:\s*light/);
+// PRD UI-001 as amended on 2026-12-06 (ADR-0022): the device's light or
+// dark setting decides, and every pair passes in both.
+describe("the evening theme (UI-001, ADR-0022)", () => {
+  it("keeps the owner's three picks: paper, ink and wine (#154)", () => {
+    expect(evening["--color-paper"]).toBe("#221b1e");
+    expect(evening["--color-ink"]).toBe("#f7ebee");
+    expect(evening["--color-coral-text"]).toBe("#f08ca2");
+  });
+
+  it("gives every colour token an evening value, and sets nothing else", () => {
+    const colours = Object.keys(tokens).filter((name) =>
+      name.startsWith("--color-"),
+    );
+
+    expect(Object.keys(evening).sort()).toEqual(colours.sort());
+  });
+
+  it("derives the card tint and the button lips the way the day theme does", () => {
+    expect(evening["--color-card"]).toBe(
+      mixColours(
+        eveningToken("--color-blush"),
+        eveningToken("--color-surface"),
+        0.55,
+      ),
+    );
+    expect(evening["--color-lip-primary"]).toBe(
+      mixColours(eveningToken("--color-coral-strong"), "#000000", 0.62),
+    );
+    expect(evening["--color-lip-danger"]).toBe(
+      mixColours(eveningToken("--color-danger"), "#000000", 0.62),
+    );
+  });
+
+  it.each(TEXT_PAIRS)("%s on %s meets 4.5:1 for text", (fg, bg) => {
+    expect(
+      contrastRatio(eveningToken(fg), eveningToken(bg)),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(NON_TEXT_PAIRS)("%s against %s meets 3:1 for UI", (fg, bg) => {
+    expect(
+      contrastRatio(eveningToken(fg), eveningToken(bg)),
+    ).toBeGreaterThanOrEqual(3);
+  });
+
+  it("follows the device and stores no choice: the only switch is the media query", () => {
+    expect(css).toMatch(
+      /@media screen and \(prefers-color-scheme: dark\) \{\s*:root \{\s*color-scheme: dark;/,
+    );
+    expect(css.match(/prefers-color-scheme/g)).toHaveLength(1);
+    expect(css).not.toMatch(/data-theme/);
+  });
+
+  it("leaves print to the day theme: the evening block is for screens only", () => {
+    expect(css).toMatch(/:root \{\s*color-scheme: light;/);
+    expect(css).not.toMatch(/@media \(prefers-color-scheme/);
   });
 });
+
+describe("parseEveningTokens", () => {
+  it("reads the :root block inside the dark colour scheme query", () => {
+    expect(
+      parseEveningTokens(
+        ":root { --color-ink: #000; } @media screen and (prefers-color-scheme: dark) { :root { --color-ink: #FFF; } }",
+      ),
+    ).toEqual({ "--color-ink": "#fff" });
+  });
+
+  it("fails loudly when there is no evening block", () => {
+    expect(() => parseEveningTokens(":root { --color-ink: #000; }")).toThrow(
+      /evening/,
+    );
+  });
+});
+
+describe("withoutTokenBlocks", () => {
+  it("removes both theme blocks and keeps the rules", () => {
+    expect(
+      withoutTokenBlocks(
+        ":root { --a: #000; } @media screen and (prefers-color-scheme: dark) { :root { --a: #fff; } } body { color: var(--a); }",
+      ).trim(),
+    ).toBe("body { color: var(--a); }");
+  });
+});
+
+function eveningToken(name: string): string {
+  const value = evening[name];
+  if (value === undefined) {
+    throw new Error(`Unknown evening token ${name}`);
+  }
+  return value;
+}
 
 function token(name: string): string {
   const value = tokens[name];

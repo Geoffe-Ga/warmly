@@ -1,14 +1,17 @@
 /*
  * Warmly design tokens and base styles (PRD UI-001..008).
  *
- * Warm, journal-like and light theme only. The five PRD brand colours are
+ * Warm and journal-like, in two themes that follow the device's light or
+ * dark setting (PRD UI-001 as amended, ADR-0022): pink paper by day, deep
+ * rose-brown paper in the evening. The five PRD brand colours are
  * references, not guaranteed-accessible text colours, so text and controls use
- * the darker variants below. Every pairing in use is listed in
- * src/ui/contrast.ts and checked against WCAG 2.2 AA by a unit test.
+ * the variants below. Every pairing in use is listed in src/ui/contrast.ts
+ * and checked against WCAG 2.2 AA in both themes by a unit test.
  *
- * Colour values may appear only in this :root block; rules below use tokens.
+ * Colour values may appear only in the two theme blocks (:root, and :root
+ * in the evening query after it); rules below use tokens.
  *
- * The look is the owner's (epic #154, recorded in DESIGN.md): Instrument
+ * The look is the owner's (the new-look epic, recorded in DESIGN.md): Instrument
  * Serif headings, Instrument Sans for everything else, a wavy-underlined
  * page heading, pressed-paper buttons, tinted cards and a plum second
  * colour.
@@ -41,6 +44,7 @@
   --color-card: #fef0f2; /* blush 55% on surface */
   --color-lip-primary: #681f30; /* coral-strong 38% toward black */
   --color-lip-danger: #640e1b; /* danger 38% toward black */
+  --color-scrim: #2e2a2b; /* behind a dialog, at 55%: the ink */
 
   /* Status */
   --color-danger: #a1172c;
@@ -84,6 +88,51 @@
   --rise-distance: 0.75rem; /* 12px: how far a part rises */
   --draw-duration: 1.8s; /* a picture's lines drawing in */
   --beat-duration: 2.2s; /* the heart's two beats after a save */
+}
+
+/* The evening theme: the same tokens when the device asks for dark. Nothing
+   is stored and there is no switch in the app; the device decides. Screens
+   only, so a printed page keeps the day theme. */
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    /* The owner's picks: evening paper, light ink and wine */
+    --color-paper: #221b1e;
+    --color-ink: #f7ebee;
+    --color-coral-text: #f08ca2;
+
+    /* The brand references, for the evening */
+    --color-coral: #e35d7a; /* decoration only, as by day */
+    --color-blush: #3d2a31;
+    --color-soft-pink: #8a5565;
+
+    /* Variants: a button is wine with paper-dark words on it */
+    --color-surface: #2d2428;
+    --color-ink-muted: #d3c0c6;
+    --color-coral-strong: #f08ca2;
+    --color-on-strong: #221b1e;
+    --color-border-strong: #b78796;
+    --color-focus: #f08ca2;
+
+    /* Plum */
+    --color-plum: #e3b5da;
+    --color-plum-surface: #49303f;
+
+    /* Derived, by the same sums as the day theme */
+    --color-card: #36272d; /* blush 55% on surface */
+    --color-lip-primary: #955764; /* coral-strong 38% toward black */
+    --color-lip-danger: #9e5c54; /* danger 38% toward black */
+    --color-scrim: #0d0a0b; /* darker than the page, so it dims it */
+
+    /* Status */
+    --color-danger: #ff9488;
+    --color-danger-surface: #47232a;
+    --color-success: #86d3a7;
+    --color-success-surface: #1f3529;
+    --color-warning: #e8bd62;
+    --color-warning-surface: #3b3018;
+  }
 }
 
 /* The two typefaces ship with the app (SIL Open Font License, beside the
@@ -1211,7 +1260,7 @@ textarea.field__control {
   place-items: center;
   padding: var(--space-3);
   /* A translucent ink wash; derived from the ink token, not a new colour. */
-  background: color-mix(in srgb, var(--color-ink) 55%, transparent);
+  background: color-mix(in srgb, var(--color-scrim) 55%, transparent);
 }
 
 .dialog {
