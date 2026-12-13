@@ -104,6 +104,11 @@ describe("IconFilter", () => {
     expect(svg.getAttribute("width")).toBe("0");
     expect(svg.getAttribute("height")).toBe("0");
     const filter = svg.querySelector(`filter#${ROUGHEN_FILTER_ID}`);
+    // The whole 24 unit grid and a margin, so no drawing is clipped.
+    expect(filter?.getAttribute("filterUnits")).toBe("userSpaceOnUse");
+    expect(
+      ["x", "y", "width", "height"].map((name) => filter?.getAttribute(name)),
+    ).toEqual(["-2", "-2", "28", "28"]);
     const noise = filter?.querySelector("feTurbulence");
     expect(noise?.getAttribute("baseFrequency")).toBe("0.9");
     expect(noise?.getAttribute("numOctaves")).toBe("1");

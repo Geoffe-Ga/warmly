@@ -106,7 +106,16 @@ export function IconFilter(): JSX.Element {
       focusable="false"
     >
       <defs>
-        <filter id={ROUGHEN_FILTER_ID}>
+        {/* A region with room on every side, so a thin drawing (a single
+            line) is not clipped when the noise moves it. */}
+        <filter
+          id={ROUGHEN_FILTER_ID}
+          filterUnits="userSpaceOnUse"
+          x="-2"
+          y="-2"
+          width="28"
+          height="28"
+        >
           <feTurbulence
             type="fractalNoise"
             baseFrequency="0.9"

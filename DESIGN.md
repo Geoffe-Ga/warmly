@@ -304,7 +304,7 @@ The owner chose this look on 2026-12-06 from a page of live samples (epic #154).
 | 9 | Motion | Tender | Screens rise over 700ms with a 110ms stagger; picture strokes draw in over 1.8s; the logo heart beats twice after saving. All of it off under `prefers-reduced-motion`. | To be built in #159 |
 | 10 | Evening | Evening theme | A darker palette that follows the device's `prefers-color-scheme` (values in #154). Needs a PRD UI-001 amendment first. | To be built in #160 |
 
-Until each issue lands, the parts of this document that describe its subject (icons, pictures, Home's layout, motion, colour scheme) describe the app as it is today. What does not change with any pick: Home shows exactly three primary actions (PRD UX-001), Lock stays one press away (PRD §4.3), every pair meets WCAG 2.2 AA, every control is 44px, nothing is fetched from another host, and colour comes only from tokens.
+Until each issue lands, the parts of this document that describe its subject (pictures, Home's layout, motion, colour scheme) describe the app as it is today. What does not change with any pick: Home shows exactly three primary actions (PRD UX-001), Lock stays one press away (PRD §4.3), every pair meets WCAG 2.2 AA, every control is 44px, nothing is fetched from another host, and colour comes only from tokens.
 
 ## Colors
 
@@ -543,6 +543,7 @@ Every icon passes through one SVG filter, defined once in the app shell (`IconFi
 - Where they are: Home's three actions (journal, reflect, cards), the menu's links (collections, settings, devices, heart, lock), the Lock button (lock) and Sync now (sync). The check has no place yet.
 - On a primary or danger button an icon takes the colour of the button's words and has no wash, because plum would not show there.
 - In forced colours (Windows high contrast) an icon is drawn in the system's text colour with no wash.
+- An icon is for a handful of fixed places on a screen. Don't put one on every row of a list that grows (entries, cards, devices): each icon is filtered separately, and a long list of them costs time to paint.
 
 ## Do's and Don'ts
 
