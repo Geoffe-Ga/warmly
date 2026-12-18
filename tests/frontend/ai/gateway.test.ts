@@ -477,6 +477,16 @@ describe("with no provider connected (AI-001)", () => {
     ).rejects.toThrow(NoProviderError);
   });
 
+  it("a provider is used as the provider, whatever other fields it carries", () => {
+    const provider = Object.assign(new FakeProvider(), { current: "extra" });
+
+    expect(new AiGateway(provider).state()).toEqual({
+      kind: "connected",
+      name: "Test provider",
+      standIn: true,
+    });
+  });
+
   it("builds other than production use the stand-in, whatever key is saved", async () => {
     const credentials = new ProviderCredentials(new MemoryRecordStore());
     const gateway = createGateway(credentials);

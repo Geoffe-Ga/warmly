@@ -297,7 +297,9 @@ When he says yes:
 ## What the first deploys showed
 
 The project was created on 2026-12-12. The deploys that day, of commits
-`d23f36c` and `6875c6c`, showed:
+`d23f36c` and `6875c6c`, showed what follows. It is what was seen on that
+day, not a promise: a version number, a server name or a header that
+Railway chooses can change without notice.
 
 - `sslmode=require` connects on Railway's private network. Railway's
   Postgres (18.7; the tests run on 16) makes its own certificate, and the
@@ -330,11 +332,17 @@ The project was created on 2026-12-12. The deploys that day, of commits
 - The smoke check passed against both custom domains, once the DNS
   records existed and Railway had issued both certificates.
 
+The deploy of commit `f2bf254` on 2026-12-18 changed the app's files and
+its headers. Railway's edge served the new build: 21 minutes after the
+merge, with the checks on `main` run in between, the root sent the new
+Content Security Policy and named a new script, and that script held the
+new code. How soon after the deploy itself the edge changed over was not
+measured.
+
 Still to see or do:
 
-- that Railway's edge serves a new build's files as soon as it is
-  deployed. Its copy may be kept for a year, and the second build's files
-  were the first it ever served, so no deploy has yet replaced one;
+- how soon Railway's edge serves a new build's files. Compare the `etag`
+  of `/` just before a deploy and just after it;
 - whether to send Railway's own address for the Website to the custom
   domain. Railway refused to remove it ("A Website needs a Railway
   domain"), so a copy of the app that nobody can sign in to stays
