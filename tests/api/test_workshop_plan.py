@@ -114,7 +114,8 @@ def _client(
     app: FastAPI, device: TestDevice, clock: list[float] | None = None, **claims: Any
 ) -> TestClient:
     """Return a client signed in with a Clerk token, signing as ``device``."""
-    token = CLERK.token(**{"iat": ISSUED_AT, "nbf": ISSUED_AT - 10} | claims)
+    signed: dict[str, Any] = {"iat": ISSUED_AT, "nbf": ISSUED_AT - 10} | claims
+    token = CLERK.token(**signed)
     client = TestClient(app, headers={"Authorization": f"Bearer {token}"})
     client.auth = DeviceAuth(device) if clock is None else _ClockAuth(device, clock)
     return client
@@ -199,11 +200,9 @@ def test_a_grant_for_another_app_does_not_open_warmly(
     clerk_app: FastAPI, owner_device: TestDevice
 ) -> None:
     """A tester of another Workshop app is refused like anyone without a plan."""
-    client = _client(
+    response = _client(
         clerk_app, owner_device, fea=REMOVE, workshop={"grants": ["other_app"]}
-    )
-
-    response = client.get("/v1/sync/changes?cursor=0")
+    ).get("/v1/sync/changes?cursor=0")
 
     assert response.status_code == 403
     assert response.json()["code"] == "billing.plan_required"
@@ -351,9 +350,7 @@ def test_the_configured_api_accepts_a_token_from_the_clerk_instance() -> None:
 
 def test_without_clerk_settings_every_token_is_refused() -> None:
     """Unset means nobody can sign in: no key set is consulted (ADR-0019)."""
-    client = TestClient(create_app(load_settings({}), database=FakeDatabase()))
-
-    response = client.get(
+    response = TestClient(create_app(load_settings({}), database=FakeDatabase())).get(
         "/v1/devices", headers={"Authorization": f"Bearer {CLERK.token()}"}
     )
 

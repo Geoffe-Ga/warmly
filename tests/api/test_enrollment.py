@@ -245,7 +245,8 @@ def test_a_stored_value_that_is_not_base64_never_matches(field: str) -> None:
     )
     assert commitment_matches(stored, BYTES32)
 
-    broken = stored.model_construct(**(stored.model_dump() | {field: "not base64!"}))
+    fields: dict[str, Any] = stored.model_dump() | {field: "not base64!"}
+    broken = stored.model_construct(**fields)
 
     assert not commitment_matches(broken, BYTES32)
     assert not commitment_matches(stored, "not base64!")
