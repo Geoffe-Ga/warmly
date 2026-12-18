@@ -84,6 +84,7 @@ export function testServices(state: SessionState = "signed_out"): TestServices {
   const devices = new FakeDeviceDirectory();
   devices.password = ACCOUNT.password;
   devices.onThisDeviceRevoked = revocation.report;
+  const credentials = new ProviderCredentials(records);
   return {
     auth: new FakeAuthClient(),
     creekmasons: undefined,
@@ -103,8 +104,8 @@ export function testServices(state: SessionState = "signed_out"): TestServices {
     events: createEventBus(),
     persistence: browserPersistence(undefined),
     updates: createUpdates(),
-    ai: createGateway(),
-    credentials: new ProviderCredentials(records),
+    ai: createGateway(credentials),
+    credentials,
     cards: new RecordCardsStore(records),
     reflect: new RecordReflectSessions(records),
     passage: new CitedPassage(),

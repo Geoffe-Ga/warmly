@@ -23,10 +23,11 @@ when it does.
 
 ## What it does not rest on
 
-- **No request was made with a real key.** No answer was generated. So
-  structured output, refusals, cut-off answers, spend limits and the
-  errors a real account returns are described from the documentation
-  only. A person must supply test keys for that (see ADR-0007).
+- **When this was written, no request had been made with a real key.**
+  Since then OpenAI has been checked with one, from Node (see "What a
+  real OpenAI key showed"). Anthropic has not. Refusals, cut-off
+  answers, spend limits and the errors a real account returns are still
+  described from the documentation only, for both.
 - **Firefox, and Safari on a real iPhone or Mac, were not run.**
 - **Some pages could not be opened from where this was written:**
   OpenAI's policy pages and help centre (`openai.com`,
@@ -181,9 +182,8 @@ is made. It is the first thing to measure with a test key.
 ## What the OpenAI adapter relies on
 
 Read again on 2026-12-13, for the adapter (`src/ai/providers/openai.ts`,
-issue #44). No setting in `src/ai/config.ts` changed. The adapter exists
-and is tested against made-up responses; it is connected to nothing, and
-no request has been made.
+issue #44). No setting in `src/ai/config.ts` changed. The adapter is
+tested against made-up responses.
 
 | What the adapter does | Where it is documented | How sure |
 | --- | --- | --- |
@@ -199,8 +199,8 @@ Written on 2026-12-13, for the adapter (`src/ai/providers/anthropic.ts`,
 issue #45). No setting in `src/ai/config.ts` changed. The request and
 response shapes below were taken from Anthropic's API reference as the
 agent writing this had it on that date; `platform.claude.com` was not
-opened again from here. The adapter exists and is tested against made-up
-responses; it is connected to nothing, and no request has been made.
+opened again from here. The adapter is tested against made-up
+responses; no request with a real key has been made.
 
 | What the adapter does | How sure |
 | --- | --- |
@@ -224,6 +224,31 @@ shown as "could not be reached". A `403` is shown as "did not accept your
 API key", though a provider can also answer `403` for a region it does
 not serve. Telling the two apart means reading the error body, which the
 adapters do not do.
+
+## What a real OpenAI key showed
+
+On 2026-12-18, with a key the owner made (its own project, responses
+only, a 5 dollar hard limit) and gave through the environment's secure
+form. Nobody but the proxy that adds it to a request saw the key. The
+requests were sent by the adapter and the gateway as they are in the
+app, from Node 22, not from a browser, with two made-up journal entries.
+
+| Check | Result |
+| --- | --- |
+| Reflect, with the schema of `schemas.ts` | `200`, `status: "completed"`, model `gpt-6.2-sol`. The answer passed the form check and every citation check of ADR-0008. 1,136 tokens in, 407 out, about 7 seconds. |
+| Cards | The same. Two cards, each passing every check. 1,349 in, 729 out, about 9 seconds. |
+| Other wordings | The same. 588 in, 34 out, about 1 second. |
+| Is 4,000 output tokens enough? | For these, easily: `reasoning_tokens` was 0 in all three, so none of the limit went on thinking. A long journal was not tried. |
+| A cancelled request | Stopped at once on the device. Whether OpenAI billed anything for it was not looked up. |
+
+Not checked with the key: the same from a browser (the spike showed a
+browser may read the answer, with no key), a wrong key, a restricted key,
+a reached spend limit, an input that is too long, and that the
+dashboard's stored-responses list stays empty.
+
+**Anthropic has not been checked with a real key.** The environment this
+work is done in cannot hold a key for Anthropic's API. Its first real
+request is the owner's own, in the deployed app.
 
 ## What has to be checked with real keys
 

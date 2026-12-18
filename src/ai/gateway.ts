@@ -31,10 +31,14 @@ import type {
   ReflectionAnswer,
   SegmentAlternatives,
 } from "./contracts";
+import type { RealProviderId } from "./config";
+import type { ProviderCredentials } from "./credentials";
 import { AiBusyError, NoProviderError, RequestTooLargeError } from "./errors";
 import { FakeProvider } from "./fake-provider";
 import { groundAlternatives, groundCards, groundReflection } from "./grounding";
 import { buildManifest, promptFor, type Manifest } from "./manifest";
+import { AnthropicProvider } from "./providers/anthropic";
+import { OpenAiProvider } from "./providers/openai";
 import {
   isAfterSource,
   type AIProvider,
@@ -139,17 +143,60 @@ const ALSO = {
   "segment-alternatives": "the wording you chose",
 } as const;
 
+/**
+ * Which provider is connected, when that can change while the app runs:
+ * the person's saved key chooses it (ADR-0023).
+ */
+export interface Connection {
+  /** @returns The provider connected now, if there is one. */
+  readonly current: () => AIProvider | undefined;
+  /**
+   * @param listener - Called after the connected provider changes.
+   * @returns A function that stops the listener being called.
+   */
+  readonly subscribe: (listener: () => void) => () => void;
+}
+
+function isConnection(
+  value: AIProvider | Connection | undefined,
+): value is Connection {
+  return value !== undefined && "current" in value;
+}
+
 /** The gateway. One per app; screens reach it as `services.ai`. */
 export class AiGateway {
-  readonly #provider: AIProvider | undefined;
+  readonly #connection: Connection;
   /** Whether a call is running. Only one runs at a time. */
   #busy = false;
+  /**
+   * The provider each request was described as going to. A request is
+   * sent only to that one.
+   */
+  readonly #described = new WeakMap<AiRequest, AIProvider>();
 
   /**
-   * @param provider - The connected provider, if there is one.
+   * @param provider - The connected provider, if there is one, or a
+   *   connection that says which is connected at each moment.
    */
-  constructor(provider: AIProvider | undefined) {
-    this.#provider = provider;
+  constructor(provider: AIProvider | Connection | undefined) {
+    this.#connection = isConnection(provider)
+      ? provider
+      : { current: () => provider, subscribe: () => () => undefined };
+  }
+
+  get #provider(): AIProvider | undefined {
+    return this.#connection.current();
+  }
+
+  /**
+   * Be told when the connected provider changes, so a screen can say
+   * which one is connected now.
+   *
+   * @param listener - Called after each change.
+   * @returns A function that stops the listener being called.
+   */
+  subscribe(listener: () => void): () => void {
+    return this.#connection.subscribe(listener);
   }
 
   /** @returns Which provider is connected. Makes no network call. */
@@ -190,6 +237,7 @@ export class AiGateway {
   disclose(request: AiRequest): Disclosure {
     const provider = this.#need();
     sealRequest(request);
+    this.#described.set(request, provider);
     const estimatedTokens = provider.estimateTokens(
       promptFor(request, buildManifest(request.entries)),
     );
@@ -251,6 +299,9 @@ export class AiGateway {
    * provider, the person's agreement to this request, and a size within
    * the budget (the smaller of what the provider accepts and what the app
    * allows; see `budget.ts`). The token is used up even if a later check fails.
+   * A request the person was told is going to one provider is never sent
+   * to another: if the saved key changed in between (another device can
+   * change it), the call is refused and they are asked again.
    * If the provider throws while sizing the request, the call is refused
    * with that error after the token has been used, and nothing is sent.
    */
@@ -260,6 +311,10 @@ export class AiGateway {
   ): { provider: AIProvider; manifest: Manifest } {
     const provider = this.#need();
     if (!consumeConsent(consent, request)) {
+      throw new ConsentRequiredError();
+    }
+    const described = this.#described.get(request);
+    if (described !== undefined && described !== provider) {
       throw new ConsentRequiredError();
     }
     const manifest = buildManifest(request.entries);
@@ -374,17 +429,49 @@ export class AiGateway {
 }
 
 /**
+ * The connection a production build uses: the real provider whose key the
+ * person has saved (ADR-0007, ADR-0023). No key, two keys or a locked app
+ * all mean no provider.
+ *
+ * Each adapter is handed a way to ask for its own key when a request is
+ * sent, and nothing else.
+ *
+ * @param credentials - The saved provider key.
+ * @returns The connection.
+ */
+export function savedKeyConnection(
+  credentials: ProviderCredentials,
+): Connection {
+  const adapters: Readonly<Record<RealProviderId, AIProvider>> = {
+    openai: new OpenAiProvider(() => credentials.keyFor("openai")),
+    anthropic: new AnthropicProvider(() => credentials.keyFor("anthropic")),
+  };
+  return {
+    current: () => {
+      const chosen = credentials.chosen();
+      return chosen === undefined ? undefined : adapters[chosen];
+    },
+    subscribe: (listener) => credentials.subscribe(listener),
+  };
+}
+
+/**
  * Build the app's gateway.
  *
- * A production build has no provider until the person connects one (the
- * adapters arrive with #44 and #45). Other builds use the stand-in, which
- * sends nothing. The check is written against the build mode directly so
- * that the stand-in is left out of a production bundle altogether.
+ * A production build connects the provider whose key the person has
+ * saved, and none until they save one. Other builds use the stand-in,
+ * which sends nothing, whatever key is saved: no test and no development
+ * build can reach a real provider. The check is written against the build
+ * mode directly so that the stand-in is left out of a production bundle
+ * altogether.
  *
+ * @param credentials - The saved provider key.
  * @returns The gateway.
  */
-export function createGateway(): AiGateway {
+export function createGateway(credentials: ProviderCredentials): AiGateway {
   return new AiGateway(
-    import.meta.env.MODE === "production" ? undefined : new FakeProvider(),
+    import.meta.env.MODE === "production"
+      ? savedKeyConnection(credentials)
+      : new FakeProvider(),
   );
 }

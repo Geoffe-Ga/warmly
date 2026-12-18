@@ -40,6 +40,17 @@ export function connectSourcesFromEnv(
   };
 }
 
+/**
+ * The AI providers a person may send their own text to, with their own
+ * key, after agreeing to that one request (ADR-0007). These are the
+ * origins in `PROVIDERS` (`src/ai/config.ts`); a test holds the two
+ * together. Nothing is sent to either unless the person asks.
+ */
+export const AI_PROVIDER_ORIGINS: readonly string[] = [
+  "https://api.openai.com",
+  "https://api.anthropic.com",
+];
+
 const SELF = "'self'";
 const NONE = "'none'";
 
@@ -56,8 +67,7 @@ function isOrigin(value: string): boolean {
  *
  * Everything is denied by default. Scripts and styles load from the app's own
  * origin only, with no inline code and no `eval`. `connect-src` is an explicit
- * allowlist: AI provider hosts are deliberately absent until the AI gateway
- * issue adds them.
+ * allowlist: the app's own services and the two AI providers of ADR-0007.
  *
  * @param sources - Extra origins the app must reach.
  * @returns Directive names mapped to their source lists, in a stable order.
@@ -82,7 +92,7 @@ export function cspDirectives(
     ["font-src", [SELF]],
     ["manifest-src", [SELF]],
     ["worker-src", [SELF]],
-    ["connect-src", [SELF, ...extra]],
+    ["connect-src", [SELF, ...extra, ...AI_PROVIDER_ORIGINS]],
     ["form-action", [SELF]],
     ["base-uri", [NONE]],
     ["frame-ancestors", [NONE]],

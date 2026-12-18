@@ -46,15 +46,87 @@ export class SeveralKeysError extends Error {
   }
 }
 
+function onlyOne<T>(found: readonly T[]): T | undefined {
+  return found.length === 1 ? found[0] : undefined;
+}
+
 /** The saved provider key, as screens may see and change it. */
 export class ProviderCredentials {
   readonly #records: RecordStore;
+  /** Whose key is saved, as last read. Never the key. */
+  #chosen: RealProviderId | undefined;
+  /** Counts readings, so a slow one cannot undo a later one. */
+  #reading = 0;
+  readonly #listeners = new Set<() => void>();
 
   /**
    * @param records - The private records.
    */
   constructor(records: RecordStore) {
     this.#records = records;
+    // Unlocking, locking, saving, deleting and sync all end here, so the
+    // choice follows the stored key and is gone when the keys are.
+    records.subscribe(() => {
+      void this.#follow();
+    });
+    void this.#follow();
+  }
+
+  async #follow(): Promise<void> {
+    const reading = ++this.#reading;
+    let next: RealProviderId | undefined;
+    try {
+      next = onlyOne(await this.#records.list(KIND))?.provider;
+    } catch {
+      // Locked, or the store cannot be read: no provider is chosen.
+      next = undefined;
+    }
+    if (reading !== this.#reading || next === this.#chosen) {
+      return;
+    }
+    this.#chosen = next;
+    for (const listener of [...this.#listeners]) {
+      listener();
+    }
+  }
+
+  /**
+   * Which provider the saved key chooses, as last read from the records.
+   * Makes no network call.
+   *
+   * @returns The provider when exactly one key is saved. `undefined` when
+   *   none is, when the app is locked, and when two are saved: the app
+   *   never picks between two keys.
+   */
+  chosen(): RealProviderId | undefined {
+    return this.#chosen;
+  }
+
+  /**
+   * Be told when {@link ProviderCredentials.chosen} changes.
+   *
+   * @param listener - Called after each change.
+   * @returns A function that stops the listener being called.
+   */
+  subscribe(listener: () => void): () => void {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  }
+
+  /**
+   * The saved key, for the one request about to be sent to a provider.
+   * Only the gateway's provider adapters are handed this (a test holds
+   * that). The key is read from the records each time and kept nowhere.
+   *
+   * @param provider - The provider the request is going to.
+   * @returns The key when exactly one key is saved and it is this
+   *   provider's; otherwise `undefined`, and nothing is sent.
+   */
+  async keyFor(provider: RealProviderId): Promise<string | undefined> {
+    const saved = onlyOne(await this.#records.list(KIND));
+    return saved?.provider === provider ? saved.key : undefined;
   }
 
   /**

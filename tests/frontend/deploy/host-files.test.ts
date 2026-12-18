@@ -53,7 +53,7 @@ describe("the Website's headers file (SEC-007, ADR-0020)", () => {
     expect(rules.get("/*")).toEqual(expected);
   });
 
-  it("lets the app connect to itself, the API's origin and Clerk, and nothing else", () => {
+  it("lets the app connect to itself, the API's origin, Clerk and the two AI providers, and nothing else", () => {
     const headers = securityHeaders(connectSourcesFromEnv(DEPLOYED_ENV));
 
     const policy = parseHeadersFile(headersFile(headers)).get("/*")?.[
@@ -61,7 +61,7 @@ describe("the Website's headers file (SEC-007, ADR-0020)", () => {
     ];
 
     expect(policy).toContain(
-      "connect-src 'self' https://api.warmly.geoffe-gallinger.com https://clerk.geoffe-gallinger.com;",
+      "connect-src 'self' https://api.warmly.geoffe-gallinger.com https://clerk.geoffe-gallinger.com https://api.openai.com https://api.anthropic.com;",
     );
     expect(policy).toContain("frame-ancestors 'none'");
   });

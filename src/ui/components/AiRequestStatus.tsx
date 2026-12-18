@@ -7,7 +7,7 @@ import type {
   AiRequestState,
 } from "../../ai/request-controller";
 import type { AiRequest } from "../../ai/provider";
-import { useServices } from "../../app/services";
+import { useProviderState } from "../../app/use-provider-state";
 import { AiDisclosureDialog } from "./AiDisclosureDialog";
 import { Button } from "./Button";
 import { StatusBanner } from "./StatusBanner";
@@ -52,10 +52,9 @@ export function useAiRequest<R extends AiRequest, T>(
 export function AiRequestStatus<R extends AiRequest, T>(props: {
   readonly controller: AiRequestController<R, T>;
 }): JSX.Element | null {
-  const { ai } = useServices();
   const { controller } = props;
   const state = useAiRequest(controller);
-  const connected = ai.state();
+  const connected = useProviderState();
   const provider =
     connected.kind === "connected" ? connected.name : SOME_PROVIDER;
 

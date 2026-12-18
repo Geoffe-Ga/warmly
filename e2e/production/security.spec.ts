@@ -35,7 +35,10 @@ test.describe("security headers (SEC-007)", () => {
     expect(policy).toContain("base-uri 'none'");
     expect(policy).not.toContain("unsafe-inline");
     expect(policy).not.toContain("unsafe-eval");
-    expect(policy).not.toMatch(/openai|anthropic/);
+    // The two AI providers of ADR-0007, by exact origin, and no other.
+    expect(policy).toContain(
+      "connect-src 'self' https://api.openai.com https://api.anthropic.com;",
+    );
   });
 
   test("the built page also embeds the policy as a meta tag", async ({

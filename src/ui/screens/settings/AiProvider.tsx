@@ -1,9 +1,16 @@
 import type { JSX } from "preact";
 
 import { providerKeysOffered } from "../../../ai/config";
-import { useServices } from "../../../app/services";
+import { useProviderState } from "../../../app/use-provider-state";
 import { Card } from "../../components/Card";
 import { ProviderKey } from "./ProviderKey";
+
+/**
+ * Said with it, where a key can be saved. One saved key connects its
+ * provider; two saved keys connect none until one is deleted.
+ */
+export const HOW_TO_CONNECT =
+  "To connect one, save your own API key for it below. If two keys are saved, delete one: Warmly never chooses between them.";
 
 /** Said when no provider is connected. */
 export const NO_PROVIDER = "No AI provider connected";
@@ -23,7 +30,7 @@ export const NO_PROVIDER = "No AI provider connected";
 export function AiProviderCard(props: {
   readonly headingId?: string;
 }): JSX.Element {
-  const state = useServices().ai.state();
+  const state = useProviderState();
   return (
     <Card
       heading="AI provider"
@@ -38,6 +45,7 @@ export function AiProviderCard(props: {
             Warmly works without one. Journaling and search use no AI, and what
             you write stays encrypted so that only you can read it.
           </p>
+          {providerKeysOffered() && <p>{HOW_TO_CONNECT}</p>}
         </>
       ) : (
         <p>

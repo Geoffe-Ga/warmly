@@ -80,15 +80,16 @@ decrypt it anyway. ADR-0007 lists that as a risk the owner must accept.
 Wrapping the key a second time under the same root key would add no
 protection, so it is not done.
 
-### Not offered in production yet
+### Offered in production once ADR-0007 was accepted
 
-ADR-0007 is not accepted, so no build may call a real provider. A saved
-key would do nothing, and a form that does nothing is worse than none.
-`providerKeysOffered()` (`src/ai/config.ts`) is therefore false in a
-production build while `REAL_PROVIDERS_ACCEPTED` is false, and a test
-holds that constant to ADR-0007's status line. Other builds offer the
-form, saying plainly that saving a key connects nothing yet, so that it
-can be tested.
+While ADR-0007 was not accepted no build could call a real provider, so
+a production build offered no form: a saved key would have done nothing.
+`providerKeysOffered()` (`src/ai/config.ts`) follows
+`REAL_PROVIDERS_ACCEPTED`, and a test holds that constant to ADR-0007's
+status line. The owner accepted ADR-0007 on 2026-12-15, so a production
+build now offers the form and calls the provider the saved key belongs
+to. Other builds offer the form too, saying plainly that they use the
+test provider whatever key is saved.
 
 ## Alternatives considered
 

@@ -1,20 +1,31 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  AI_PROVIDER_ORIGINS,
   connectSourcesFromEnv,
   cspDirectives,
   cspHeader,
   cspMeta,
   securityHeaders,
 } from "../../config/security-headers";
+import { PROVIDERS } from "../../src/ai/config";
 
 describe("Content Security Policy (SEC-007)", () => {
   it("denies everything by default and allows only same-origin code", () => {
     expect(cspHeader()).toBe(
       "default-src 'none'; script-src 'self'; style-src 'self'; " +
         "img-src 'self'; font-src 'self'; manifest-src 'self'; " +
-        "worker-src 'self'; connect-src 'self'; form-action 'self'; " +
+        "worker-src 'self'; connect-src 'self' https://api.openai.com " +
+        "https://api.anthropic.com; form-action 'self'; " +
         "base-uri 'none'; frame-ancestors 'none'",
+    );
+  });
+
+  it("allows exactly the AI providers the app can call, and no other (ADR-0007)", () => {
+    expect([...AI_PROVIDER_ORIGINS].sort()).toEqual(
+      Object.values(PROVIDERS)
+        .map((provider) => provider.origin)
+        .sort(),
     );
   });
 
@@ -27,7 +38,7 @@ describe("Content Security Policy (SEC-007)", () => {
     expect(policy).not.toMatch(/unsafe-inline|unsafe-eval|\*|data:|blob:/);
   });
 
-  it("adds only the configured origins to connect-src", () => {
+  it("adds only the configured origins and the two AI providers to connect-src (ADR-0007)", () => {
     const directives = cspDirectives({
       apiOrigin: "https://api.warmly.example",
       clerkOrigin: "https://clerk.warmly.example",
@@ -37,11 +48,8 @@ describe("Content Security Policy (SEC-007)", () => {
       "'self'",
       "https://api.warmly.example",
       "https://clerk.warmly.example",
+      ...AI_PROVIDER_ORIGINS,
     ]);
-  });
-
-  it("lists no AI provider host; the AI gateway issue adds them explicitly", () => {
-    expect(cspHeader()).not.toMatch(/openai|anthropic/);
   });
 
   it.each([
@@ -102,6 +110,7 @@ describe("connect sources from the build environment", () => {
       "'self'",
       "https://api.warmly.example",
       "https://clerk.warmly.example",
+      ...AI_PROVIDER_ORIGINS,
     ]);
   });
 
@@ -123,6 +132,7 @@ describe("the Creekmasons Clerk instance (ADR-0018)", () => {
     expect(directives.get("connect-src")).toEqual([
       "'self'",
       "https://clerk.warmly.example",
+      ...AI_PROVIDER_ORIGINS,
     ]);
     expect(directives.get("script-src")).toEqual(["'self'"]);
     expect(directives.get("style-src")).toEqual(["'self'"]);

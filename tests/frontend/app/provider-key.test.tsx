@@ -14,10 +14,12 @@ import {
 } from "../../../src/ai/config";
 import { newCredential } from "../../../src/domain/settings/credential";
 import { StorageFullError } from "../../../src/storage/errors";
+import { HOW_TO_CONNECT } from "../../../src/ui/screens/settings/AiProvider";
 import {
   DELETE_KEY_WARNING,
   KEY_HINT,
-  KEY_NOT_USED_YET,
+  KEY_CONNECTS,
+  KEY_NOT_USED_HERE,
   KEY_PROBLEMS,
   KEY_STORAGE,
   SEVERAL_KEYS,
@@ -72,7 +74,7 @@ describe("the provider-key form (SEC-004, AC-22)", () => {
     for (const sentence of PROVIDER_DISCLOSURE.openai) {
       expect(screen.getByText(sentence)).toBeTruthy();
     }
-    expect(screen.getByText(KEY_NOT_USED_YET)).toBeTruthy();
+    expect(screen.getByText(KEY_NOT_USED_HERE)).toBeTruthy();
     expect(screen.getByText(KEY_HINT)).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "terms" }).getAttribute("rel"),
@@ -295,17 +297,19 @@ describe("the provider-key form (SEC-004, AC-22)", () => {
 });
 
 describe("where the form is offered (ADR-0007)", () => {
-  it("is not offered by a production build until the owner has accepted ADR-0007", async () => {
+  it("is offered by a production build now that the owner has accepted ADR-0007, with how to connect", async () => {
     vi.stubEnv("MODE", "production");
 
     expect(providerKeysOffered()).toBe(REAL_PROVIDERS_ACCEPTED);
 
     await renderApp("/settings", testServices("unlocked"));
     await screen.findByRole("heading", { name: "AI provider" });
+    expect(screen.getByText(HOW_TO_CONNECT)).toBeTruthy();
+    expect(await screen.findByText(KEY_CONNECTS)).toBeTruthy();
+    expect(screen.queryByText(KEY_NOT_USED_HERE)).toBeNull();
     expect(
-      screen.queryByRole("heading", { name: "Your provider key" }),
-    ).toBeNull();
-    expect(screen.queryByLabelText(/API key$/)).toBeNull();
+      await screen.findByRole("heading", { name: "Your provider key" }),
+    ).toBeTruthy();
   });
 
   it("is offered by other builds, where it can be tested", () => {

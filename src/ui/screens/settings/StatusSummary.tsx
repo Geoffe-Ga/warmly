@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { useOnline } from "../../../app/online";
 import { useServices } from "../../../app/services";
+import { useProviderState } from "../../../app/use-provider-state";
 import { Card } from "../../components/Card";
 import { describeSync } from "../../components/SyncStatus";
 
@@ -56,7 +57,7 @@ export const DELETING_STATUS =
 export function StatusSummary(props: {
   readonly headingId?: string;
 }): JSX.Element {
-  const { ai, sync } = useServices();
+  const { sync } = useServices();
   const online = useOnline();
   const [syncState, setSyncState] = useState(() => sync.state());
   useEffect(() => {
@@ -68,7 +69,7 @@ export function StatusSummary(props: {
     return stop;
   }, [sync]);
 
-  const provider = ai.state();
+  const provider = useProviderState();
   const syncText = describeSync(syncState);
   const values: Readonly<Record<(typeof STATUS_ITEMS)[number], JSX.Element>> = {
     Encryption: <>{ENCRYPTION_STATUS}</>,

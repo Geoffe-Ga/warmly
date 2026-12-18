@@ -473,6 +473,7 @@ export function createServices(): Services {
     ),
   );
   clearPlanWhenSynced(sync, plan);
+  const credentials = new ProviderCredentials(records);
   return {
     auth,
     creekmasons,
@@ -482,8 +483,8 @@ export function createServices(): Services {
     records,
     sync,
     updates: appUpdates,
-    ai: createGateway(),
-    credentials: new ProviderCredentials(records),
+    ai: createGateway(credentials),
+    credentials,
     cards: new RecordCardsStore(records),
     reflect: new RecordReflectSessions(records),
     passage: new CitedPassage(),

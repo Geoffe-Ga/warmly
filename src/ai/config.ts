@@ -135,19 +135,19 @@ export const PROVIDER_DISCLOSURE: Readonly<
 };
 
 /**
- * Whether the owner has accepted ADR-0007. While this is `false` no build
- * may call a real provider, and a production build offers nowhere to save
- * a key, because a saved key would do nothing there. Setting it to `true`
- * is the owner's decision, made in the ADR first; a test holds the two
- * together.
+ * Whether the owner has accepted ADR-0007. The owner did, on 2026-12-15,
+ * so a production build offers the form for a key and calls the provider
+ * that key belongs to. Were this `false`, no build could call a real
+ * provider and a production build would offer nowhere to save a key. It
+ * says what the ADR's status says; a test holds the two together.
  */
-export const REAL_PROVIDERS_ACCEPTED: boolean = false;
+export const REAL_PROVIDERS_ACCEPTED: boolean = true;
 
 /**
  * Whether this build offers the form for saving a provider key.
  *
- * @returns `true` once ADR-0007 is accepted, and before then only in a
- *   build that is not a production build, where the form can be tested.
+ * @returns `true` now that ADR-0007 is accepted. Were it not, only a
+ *   build that is not a production build would offer it, for testing.
  */
 export function providerKeysOffered(): boolean {
   return REAL_PROVIDERS_ACCEPTED || import.meta.env.MODE !== "production";

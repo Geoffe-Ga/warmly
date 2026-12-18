@@ -136,10 +136,17 @@ describe("the AI layer's boundaries (D-17, SEC-009)", () => {
     }
   });
 
-  // ADR-0007 is not accepted: an adapter exists and is tested, but no
-  // build may be able to call a real provider yet.
-  it("no adapter is connected while ADR-0007 is not accepted", () => {
-    expect(importers(/\/ai\/providers\/|^\.\/providers\//)).toEqual([]);
+  // ADR-0007 is accepted: the gateway connects the adapters, and nothing
+  // else may hold one or be handed a key.
+  it("only the gateway connects an adapter, and only there is a key asked for", () => {
+    expect(importers(/\/ai\/providers\/|^\.\/providers\//)).toEqual([
+      "src/ai/gateway.ts",
+    ]);
+
+    const asking = Object.entries(SOURCES)
+      .filter(([, source]) => /\.keyFor\(/.test(source))
+      .map(([path]) => path.replace("../../../", ""));
+    expect(asking).toEqual(["src/ai/gateway.ts"]);
   });
 
   it("nothing calls the gateway on a timer or from storage or sync code", () => {
