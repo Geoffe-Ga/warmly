@@ -22,9 +22,13 @@ import { SecretField } from "../../components/Field";
 import { StatusBanner } from "../../components/StatusBanner";
 import { StorageError, type StorageFailure } from "../../../storage/errors";
 
-/** Said while saving a key connects nothing, because no build may call a provider yet. */
-export const KEY_NOT_USED_YET =
-  "Saving a key does not connect a provider yet. This version of Warmly cannot call one.";
+/** Said where a saved key connects its provider: a production build. */
+export const KEY_CONNECTS =
+  "Saving a key connects that provider. Saving sends nothing: nothing goes to the provider until you ask, and you are shown what would be sent each time.";
+
+/** Said in a build made for testing, which never calls a real provider. */
+export const KEY_NOT_USED_HERE =
+  "This is a test build. It uses the built-in test provider whatever key is saved, and never calls a real one.";
 
 /** Said under the key field. */
 export const KEY_HINT =
@@ -284,7 +288,11 @@ export function ProviderKey(): JSX.Element {
   return (
     <div class="stack">
       <h3>Your provider key</h3>
-      <p>{KEY_NOT_USED_YET}</p>
+      <p>
+        {import.meta.env.MODE === "production"
+          ? KEY_CONNECTS
+          : KEY_NOT_USED_HERE}
+      </p>
       {unreadable && (
         <StatusBanner tone="error" label="Couldn't read your key">
           {KEYS_UNREADABLE}

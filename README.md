@@ -51,12 +51,15 @@ says what will be sent and where, to that one request. Nothing is retried and th
 is no second provider to fall back to. Editing or deleting a journal entry removes
 what AI built from it; nothing is regenerated.
 
-**This repository connects no real AI provider.** Everything up to the provider is
-built: the single gateway, consent, the request budget, the instructions, and the
-checks on every answer. Development and end-to-end builds answer with a stand-in.
-How a provider would be called from the browser with the person's own key is
-described in [ADR-0007](docs/adr/0007-ai-provider-browser-access.md), which is a
-proposal and not an accepted decision. A Warmly server never relays AI requests.
+**The person brings their own AI provider.** In Settings they save their own API key
+for OpenAI or Anthropic. It is encrypted on the device like a journal entry, and it
+chooses the provider: requests go from the browser straight to that provider, with
+that key, and are charged to the person's own account. A Warmly server never relays
+AI requests. With no key saved, the AI features are off and everything else works.
+Development and end-to-end builds answer with a stand-in and never call a real
+provider. The risks of keeping a key in a browser, and what each provider keeps,
+are in [ADR-0007](docs/adr/0007-ai-provider-browser-access.md); the app says them
+to the person before a key is saved.
 
 ## Privacy model
 

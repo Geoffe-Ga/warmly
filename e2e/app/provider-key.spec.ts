@@ -4,8 +4,8 @@
  * settled by the person when changed in two places, and deleted for good
  * (PRD SEC-004, AC-22; ADR-0023).
  *
- * This build is not a production build, so it offers the form. A
- * production build does not until ADR-0007 is accepted.
+ * This build is not a production build: it offers the form, and uses the
+ * stand-in whatever key is saved, so nothing here reaches a provider.
  */
 import { expect, test, type Page } from "../fixtures/test";
 

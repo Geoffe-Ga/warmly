@@ -13,7 +13,9 @@ import {
   RequestTooLargeError,
   createGateway,
 } from "../../../src/ai/gateway";
+import { PROVIDERS } from "../../../src/ai/config";
 import { MalformedResponseError } from "../../../src/ai/contracts";
+import { ProviderCredentials } from "../../../src/ai/credentials";
 import { UngroundedCitationError } from "../../../src/ai/grounding";
 import {
   DuplicateSourceError,
@@ -33,9 +35,18 @@ import type {
   SourceEntry,
 } from "../../../src/ai/provider";
 
+import { newCredential } from "../../../src/domain/settings/credential";
+import { MemoryRecordStore } from "../../../src/storage/record-store";
+import { REFLECT } from "./conformance";
+import reflectOk from "./fixtures/openai/reflect.ok.json";
+
 afterEach(() => {
   vi.unstubAllEnvs();
 });
+
+// Made-up keys, built from parts so nothing key-shaped is written down.
+const KEY = ["sk", "CANARY", "gateway", "0123456789"].join("-");
+const OTHER_KEY = ["sk", "ant", "CANARY", "gateway", "9876543210"].join("-");
 
 const ENTRY: SourceEntry = {
   id: "00000000-0000-4000-8000-0000000000e1",
@@ -466,15 +477,181 @@ describe("with no provider connected (AI-001)", () => {
     ).rejects.toThrow(NoProviderError);
   });
 
-  it("a production build starts with no provider, and other builds with the stand-in", () => {
-    expect(createGateway().state()).toEqual({
+  it("builds other than production use the stand-in, whatever key is saved", async () => {
+    const credentials = new ProviderCredentials(new MemoryRecordStore());
+    const gateway = createGateway(credentials);
+    await credentials.save("openai", KEY);
+    await vi.waitFor(() => {
+      expect(credentials.chosen()).toBe("openai");
+    });
+
+    expect(gateway.state()).toEqual({
       kind: "connected",
       name: "Test provider",
       standIn: true,
     });
+  });
+});
 
+describe("the saved key chooses the real provider (ADR-0007, ADR-0023, AI-001)", () => {
+  const network = vi.fn<typeof fetch>();
+
+  function production(): {
+    records: MemoryRecordStore;
+    credentials: ProviderCredentials;
+    gateway: AiGateway;
+  } {
     vi.stubEnv("MODE", "production");
-    expect(createGateway().state()).toEqual({ kind: "none" });
+    vi.stubGlobal("fetch", network);
+    network.mockReset();
+    const records = new MemoryRecordStore();
+    const credentials = new ProviderCredentials(records);
+    return { records, credentials, gateway: createGateway(credentials) };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("a production build has no provider until a key is saved, and saving one calls nobody", async () => {
+    const { credentials, gateway } = production();
+    const changed = vi.fn();
+    gateway.subscribe(changed);
+
+    expect(gateway.state()).toEqual({ kind: "none" });
+
+    await credentials.save("openai", KEY);
+    await vi.waitFor(() => {
+      expect(gateway.state()).toEqual({
+        kind: "connected",
+        name: "OpenAI",
+        standIn: false,
+      });
+    });
+    expect(changed).toHaveBeenCalled();
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it("replacing the key with the other provider's changes the provider", async () => {
+    const { credentials, gateway } = production();
+    await credentials.save("openai", KEY);
+    await credentials.save("anthropic", OTHER_KEY);
+
+    await vi.waitFor(() => {
+      expect(gateway.state()).toMatchObject({ name: "Anthropic" });
+    });
+  });
+
+  it("deleting the key, or locking, leaves no provider", async () => {
+    const { records, credentials, gateway } = production();
+    const label = await credentials.save("openai", KEY);
+    await vi.waitFor(() => {
+      expect(gateway.state().kind).toBe("connected");
+    });
+
+    await credentials.remove(label.id);
+    await vi.waitFor(() => {
+      expect(gateway.state()).toEqual({ kind: "none" });
+    });
+
+    await credentials.save("anthropic", OTHER_KEY);
+    await vi.waitFor(() => {
+      expect(gateway.state().kind).toBe("connected");
+    });
+    records.lock();
+    await vi.waitFor(() => {
+      expect(gateway.state()).toEqual({ kind: "none" });
+    });
+  });
+
+  it("two saved keys connect no provider: the app never picks between them", async () => {
+    const { records, credentials, gateway } = production();
+    await records.put(
+      "provider-credential",
+      newCredential("openai", KEY, new Date(0)),
+    );
+    await records.put(
+      "provider-credential",
+      newCredential("anthropic", OTHER_KEY, new Date(0)),
+    );
+
+    await vi.waitFor(() => {
+      expect(credentials.chosen()).toBeUndefined();
+    });
+    expect(gateway.state()).toEqual({ kind: "none" });
+    expect(await credentials.keyFor("openai")).toBeUndefined();
+    expect(await credentials.keyFor("anthropic")).toBeUndefined();
+  });
+
+  it("a key is given only to the provider it belongs to", async () => {
+    const { credentials } = production();
+    await credentials.save("openai", KEY);
+
+    expect(await credentials.keyFor("openai")).toBe(KEY);
+    expect(await credentials.keyFor("anthropic")).toBeUndefined();
+  });
+
+  it("an agreed request goes once, to the saved key's provider, with that key and nowhere else", async () => {
+    const { credentials, gateway } = production();
+    await credentials.save("openai", KEY);
+    await vi.waitFor(() => {
+      expect(gateway.state().kind).toBe("connected");
+    });
+    network.mockResolvedValue(Response.json(reflectOk));
+
+    expect(gateway.disclose(REFLECT).provider).toBe("OpenAI");
+    expect(network).not.toHaveBeenCalled();
+    const answer = await gateway.reflect(REFLECT, grantConsent(REFLECT));
+
+    expect(answer.citations.length).toBeGreaterThan(0);
+    expect(network).toHaveBeenCalledTimes(1);
+    const [url, init] = network.mock.calls[0] ?? [];
+    expect(url).toBe(PROVIDERS.openai.endpoint);
+    expect(new Headers(init?.headers).get("authorization")).toBe(
+      `Bearer ${KEY}`,
+    );
+  });
+
+  it("a request agreed for one provider is never sent to another", async () => {
+    const { credentials, gateway } = production();
+    await credentials.save("openai", KEY);
+    await vi.waitFor(() => {
+      expect(gateway.state().kind).toBe("connected");
+    });
+    const request = { ...REFLECT };
+    gateway.disclose(request);
+    const consent = grantConsent(request);
+
+    // The key is replaced, as another device could do, before sending.
+    await credentials.save("anthropic", OTHER_KEY);
+    await vi.waitFor(() => {
+      expect(gateway.state()).toMatchObject({ name: "Anthropic" });
+    });
+
+    await expect(gateway.reflect(request, consent)).rejects.toThrow(
+      ConsentRequiredError,
+    );
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it("a key deleted after agreeing means nothing is sent", async () => {
+    const { records, credentials, gateway } = production();
+    const label = await credentials.save("openai", KEY);
+    await vi.waitFor(() => {
+      expect(gateway.state().kind).toBe("connected");
+    });
+    const request = { ...REFLECT };
+    gateway.disclose(request);
+    const consent = grantConsent(request);
+    // Deleted in the store, and the request sent before the choice has
+    // been read again: the adapter asks for the key and finds none.
+    const sent = (async () => {
+      await records.delete("provider-credential", label.id);
+      return gateway.reflect(request, consent);
+    })();
+
+    await expect(sent).rejects.toThrow();
+    expect(network).not.toHaveBeenCalled();
   });
 });
 

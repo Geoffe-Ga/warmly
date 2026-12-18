@@ -13,8 +13,9 @@ Human-facing overview: [README.md](README.md).
 kept to what is on `main`. A change that adds or removes something a person
 can do updates its "What it does" list in the same pull request, and never
 adds a line about progress (`tests/docs/test_readme.py`). Two facts hold
-throughout this file: no API route is a stub, and no real AI provider is
-connected (a stand-in answers outside production builds).
+throughout this file: no API route is a stub, and a real AI provider is called only by a
+production build, with the person's own saved key (a stand-in answers in
+every other build).
 
 ---
 
@@ -454,12 +455,23 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
   component state, a URL, storage, an error or a log, and empty the field
   as soon as it is read. Saving a key never calls a provider or the
   network. Two saved keys (one from each of two devices) are shown, and
-  the person deletes one: never pick for them. No production build offers
-  the form while `REAL_PROVIDERS_ACCEPTED` (`src/ai/config.ts`) is false,
-  and only the owner accepting ADR-0007 makes it true.
+  the person deletes one: never pick for them. Two saved keys connect no
+  provider. `REAL_PROVIDERS_ACCEPTED` (`src/ai/config.ts`) says what
+  ADR-0007's status says (a test holds them together): only the owner
+  changes either.
+- The saved key chooses the provider (ADR-0007, accepted 2026-12-15).
+  A production build's gateway is built by `savedKeyConnection`
+  (`src/ai/gateway.ts`): the adapter for `credentials.chosen()`, and none
+  when no key, or two, is saved or the app is locked. Every other build
+  uses the stand-in whatever key is saved: never let a development or
+  test build reach a real provider. Only the gateway imports an adapter
+  or calls `keyFor`, which reads the key from the records for the one
+  request being sent (a test fails otherwise). A request the person was
+  told goes to one provider is never sent to another: if the saved key
+  changed after the dialog, the gateway refuses and they are asked again.
+  A screen that names the provider reads it with `useProviderState`.
 - A real provider's adapter lives in `src/ai/providers/` (`openai.ts`,
-  `anthropic.ts`) and is connected to nothing while ADR-0007 is not
-  accepted: a test fails if any module imports one. An adapter sends one
+  `anthropic.ts`). An adapter sends one
   request through `sendOnce` (`request.ts`), the only code that calls
   `fetch` for a provider, to the endpoint in `PROVIDERS` and nowhere
   else; it writes no address of its own. It never tries again, and
@@ -480,9 +492,10 @@ coverage ≥95%, zero lint and type errors, and zero high or critical security f
 - How each real provider is called is in `PROVIDERS` (`src/ai/config.ts`,
   ADR-0007): one endpoint, one model, the headers and body fields every
   request carries (`store: false` for OpenAI; Anthropic's version and its
-  switch for browser requests). ADR-0007 is proposed, not accepted: never
-  call a real provider, or add one's origin to the Content Security
-  Policy, until the owner has accepted it. Changing a value there means
+  switch for browser requests). The Content Security Policy allows
+  exactly those two origins (`AI_PROVIDER_ORIGINS`,
+  `config/security-headers.ts`; a test holds them to `PROVIDERS`): never
+  add a third without a new decision by the owner. Changing a value there means
   reading the provider's documentation again and updating the ADR and
   `docs/security/provider-compatibility-report.md` with the date. What
   the person is told is `PROVIDER_DISCLOSURE`: each sentence is the

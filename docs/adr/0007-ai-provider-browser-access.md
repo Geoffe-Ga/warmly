@@ -1,9 +1,11 @@
 # ADR-0007: Calling an AI provider from the browser with the person's own key
 
-- **Status:** Proposed. It becomes Accepted when the owner has accepted
-  the risks listed under "What the owner decides" and the checks that
-  need real keys have been run. No real provider is connected until then.
-- **Date:** 2026-11-27
+- **Status:** Accepted. The owner accepted the risks listed under "What
+  the owner decides" on 2026-12-15, for both providers, for the people
+  who use this deployment, each with a 5 dollar spend limit on their
+  key. The checks with a real key have been run in part: see "What has
+  not been shown".
+- **Date:** 2026-11-27 (accepted 2026-12-15)
 - **PRD references:** §0 invariants 1, 2 and 7, §4.2 [SEC-008], §6.1
   [AI-003, AI-004], §13.1, §13.8, §15
 - **Decision register:** D-17
@@ -29,8 +31,9 @@ Chromium and WebKit with no key.
 ## Decision
 
 **Both providers are accepted for direct calls from the browser, each
-with conditions. Neither is connected until the owner accepts the
-residual risks below and the real-key checks pass.**
+with conditions. The owner has accepted the residual risks below, and
+both are connected: the provider whose key the person has saved is the
+one called (ADR-0023).**
 
 ### OpenAI: accept, with conditions
 
@@ -61,14 +64,17 @@ residual risks below and the real-key checks pass.**
 - The person is told to make a key in a workspace of its own, with a
   spend limit. A limit on the default workspace may not stop all usage.
 - A person whose organization has zero data retention cannot use it from
-  a browser. The app says so when the provider refuses for that reason.
+  a browser. The app does not say so yet: such a person is told the key
+  was not accepted. Saying the right thing needs a real refusal to be
+  seen first (the report, check 4).
 
 ### For both
 
 - The settings above live in `src/ai/config.ts`, and a test pins them.
   Changing a model, an endpoint or a header is a change to this decision.
-- The provider's origin is added to the Content Security Policy's
-  `connect-src` with the adapter (issues #44, #45), not before.
+- Each provider's origin is in the Content Security Policy's
+  `connect-src` (`AI_PROVIDER_ORIGINS`, `config/security-headers.ts`),
+  added when this decision was accepted and not before.
 - An adapter looks at the provider's own status (a refusal, a cut-off)
   before it reads an answer, and returns a failure, never half an answer.
 - A provider's schema is not trusted to make an answer true. ADR-0008's
@@ -126,9 +132,18 @@ in chat or in the repository.
 
 ## What has not been shown
 
-- Any request with a real key. Structured output, refusals, cut-off
-  answers, cancellation, spend limits and real error bodies are known
-  from documentation only. The report lists the checks, in order.
+- **OpenAI, checked on 2026-12-18 with a spend-capped key:** one Reflect
+  request, one cards request and one request for other wordings each
+  returned an answer that passed every check of ADR-0008, and a
+  cancelled request stopped. They were sent by the adapter from Node,
+  not from a browser. Not checked: the same from a browser with a key, a
+  wrong or restricted key, a reached spend limit, and that nothing was
+  stored.
+- **Anthropic: no request with a real key has been made.** A key for it
+  cannot be given to the environment this work is done in. Its first
+  real request will be the owner's own, in the app.
+- Refusals, cut-off answers and real error bodies are still known from
+  documentation only, for both. The report lists the checks, in order.
 - Firefox, and Safari on real Apple devices.
 - OpenAI's policy pages and Anthropic's privacy centre could not be
   opened from where this was written. The links in the disclosure to
@@ -154,11 +169,12 @@ in chat or in the repository.
 
 ## Consequences
 
-- Issues #44 and #45 implement adapters to these settings. Issue #42
-  stores the key encrypted. None of them may start calling a provider
-  until this ADR is Accepted.
-- The first work with real keys is measurement, not building: the list
-  at the end of the report.
+- Issues #44 and #45 implemented adapters to these settings, and issue
+  #42 stores the key encrypted. With this ADR accepted, a production
+  build connects the adapter for the saved key. Builds made for
+  development and tests still use the stand-in, whatever key is saved.
+- The checks with real keys that remain are the list at the end of the
+  report.
 - The decision is dated. A provider can change its terms, its models or
   its CORS behaviour. The report's date is in the config, and the report
   is read again before each release that changes a provider setting.
