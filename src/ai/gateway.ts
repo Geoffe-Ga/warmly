@@ -148,6 +148,11 @@ const ALSO = {
  * the person's saved key chooses it (ADR-0023).
  */
 export interface Connection {
+  /**
+   * Says that this is a connection and not a provider. The gateway tells
+   * the two apart by this alone, never by which other fields a value has.
+   */
+  readonly kind: "connection";
   /** @returns The provider connected now, if there is one. */
   readonly current: () => AIProvider | undefined;
   /**
@@ -160,7 +165,7 @@ export interface Connection {
 function isConnection(
   value: AIProvider | Connection | undefined,
 ): value is Connection {
-  return value !== undefined && "current" in value;
+  return value !== undefined && "kind" in value && value.kind === "connection";
 }
 
 /** The gateway. One per app; screens reach it as `services.ai`. */
@@ -181,7 +186,11 @@ export class AiGateway {
   constructor(provider: AIProvider | Connection | undefined) {
     this.#connection = isConnection(provider)
       ? provider
-      : { current: () => provider, subscribe: () => () => undefined };
+      : {
+          kind: "connection",
+          current: () => provider,
+          subscribe: () => () => undefined,
+        };
   }
 
   get #provider(): AIProvider | undefined {
@@ -447,6 +456,7 @@ export function savedKeyConnection(
     anthropic: new AnthropicProvider(() => credentials.keyFor("anthropic")),
   };
   return {
+    kind: "connection",
     current: () => {
       const chosen = credentials.chosen();
       return chosen === undefined ? undefined : adapters[chosen];

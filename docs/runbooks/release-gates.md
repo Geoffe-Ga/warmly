@@ -14,9 +14,14 @@ that decision safely (PRD §10; AC-24).
   passes the gate needs no sign-off; one that fails it cannot be waved
   through.
 
-**Nothing deploys to production yet.** Hosting and the deploy pipeline
-are a separate, later change. When it is added, the production deploy
-must depend on the Release Gate, for the commit being deployed.
+**What stands between the gate and a deploy.** Railway deploys each
+commit to `main`, and both services have "Wait for CI" on
+([railway.md](railway.md)). Railway's documentation says that setting
+makes it wait for the repository's GitHub Actions to run successfully
+before it deploys a commit. The Release Gate is one of those jobs, so a
+commit whose gate fails should not be deployed. Nobody has yet seen a
+failed check on `main` stop a deploy: the first time one fails, look at
+Railway's deployments and record here what happened.
 
 ## What "fail closed" means here
 

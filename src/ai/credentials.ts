@@ -60,6 +60,9 @@ export class ProviderCredentials {
   readonly #listeners = new Set<() => void>();
 
   /**
+   * The app makes one of these and keeps it for as long as the page is
+   * open, so it listens to the records for good and has no way to stop.
+   *
    * @param records - The private records.
    */
   constructor(records: RecordStore) {
@@ -79,6 +82,9 @@ export class ProviderCredentials {
       next = onlyOne(await this.#records.list(KIND))?.provider;
     } catch {
       // Locked, or the store cannot be read: no provider is chosen.
+      // Every failure is treated the same way on purpose. Choosing none
+      // is the safe answer to all of them, and the screens that read
+      // the records say what went wrong with the store themselves.
       next = undefined;
     }
     if (reading !== this.#reading || next === this.#chosen) {
