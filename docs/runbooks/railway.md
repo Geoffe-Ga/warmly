@@ -132,7 +132,7 @@ Why each one is the way it is:
 | Root directory | empty (the repository root) |
 | Wait for CI | On |
 | Builder | Railpack, told to build the Node app by the variable `RAILPACK_CONFIG_FILE` below |
-| Build command | empty (Railpack runs `npm install`, then `npm run build`, which type-checks, builds and checks the artefact) |
+| Build command | empty (Railpack runs the install command set below, `npm ci`, then `npm run build`, which type-checks, builds and checks the artefact) |
 | Output directory | `dist`, from the variable `RAILPACK_SPA_OUTPUT_DIR` below |
 | Fallback file | `index.html`: Railpack's own rule for a single-page app, with nothing to set |
 | Public networking | Custom domain `warmly.geoffe-gallinger.com` |
@@ -286,7 +286,7 @@ Warmly. Until then, if this database is lost, the server's copy of every
 journal is lost with it, and only a device that still holds its records
 can send them again.
 
-When he says yes:
+If the owner later decides to buy Pro:
 
 1. Move the project to Pro.
 2. On the `Postgres` service's Backups tab, turn on the **daily** and
