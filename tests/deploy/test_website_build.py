@@ -38,9 +38,8 @@ def _website_variables() -> dict[str, str]:
 def test_the_website_is_built_as_the_node_app_and_nothing_else_is_set() -> None:
     """The file forces the provider and leaves every other choice to the build.
 
-    Commands, packages and the start command stay Railpack's own: it
-    installs with ``npm install`` (CI uses ``npm ci``) and builds with
-    ``npm run build``.
+    Packages and the start command stay Railpack's own, and it builds with
+    ``npm run build``. The install command is set by a variable, not here.
     """
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
 
@@ -76,3 +75,15 @@ def test_the_runbook_builds_with_the_node_version_ci_uses() -> None:
         "job's version builds the Website, and read that job's here."
     )
     assert versions == {_website_variables()["RAILPACK_NODE_VERSION"]}
+
+
+def test_the_runbook_installs_packages_the_way_ci_does() -> None:
+    """A lockfile that disagrees with ``package.json`` stops the deploy too."""
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    installs = set(re.findall(r"run: (npm (?:ci|install)\b[^\n]*)", workflow))
+
+    assert len(installs) == 1, (
+        f"CI installs the app's packages in more than one way ({sorted(installs)}). "
+        "Decide which one the Website's build must match, and read that one here."
+    )
+    assert installs == {_website_variables()["RAILPACK_NODE_NPM_INSTALL"]}

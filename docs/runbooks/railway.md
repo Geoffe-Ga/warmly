@@ -146,6 +146,7 @@ Why each one is the way it is:
 | `RAILPACK_NODE_VERSION` | `24` (the version CI uses) |
 | `RAILPACK_CONFIG_FILE` | `deploy/website/railpack.json` |
 | `RAILPACK_SPA_OUTPUT_DIR` | `dist` |
+| `RAILPACK_NODE_NPM_INSTALL` | `npm ci` |
 
 Every `VITE_` value is built into the app and readable by anyone. The
 publishable key is public by design; **never put a Clerk secret key
@@ -161,12 +162,12 @@ nothing else. If the path is wrong the build stops; it does not fall back.
 it also makes Railpack treat the app as a single-page app whatever else it
 detects.
 
-Railpack installs with `npm install`, where CI uses `npm ci`. Every commit
-Railway deploys has passed CI first, and `npm ci` fails there unless
-`package-lock.json` agrees with `package.json`, so the deploy installs the
-versions the lockfile names. Railpack's variable `RAILPACK_NODE_NPM_INSTALL`
-(value `npm ci`) would make the deploy refuse a lockfile that disagrees as
-well; it is not set.
+**`RAILPACK_NODE_NPM_INSTALL`** makes Railpack install the app's packages
+with `npm ci`, as CI does, where its own choice is `npm install`. `npm ci`
+installs exactly the versions `package-lock.json` names and stops if that
+file disagrees with `package.json`, so a deploy cannot be built from
+packages CI never tested. The owner said yes to this setting on
+2026-12-20. A test holds the value to CI's install command.
 
 Railway gives a Website an address of its own as well
 (`warmly-web-production.up.railway.app`). It is not the app's origin: Clerk
@@ -277,9 +278,13 @@ references in `warmly-api` follow it on the next deploy.
 
 ## Backups
 
-**There are none until this section is done.** Railway's Postgres backups
-and point-in-time recovery need the Pro plan, which costs money, so they
-wait for Geoff's yes.
+**There are none.** Railway's Postgres backups and point-in-time recovery
+need the Pro plan, which costs money (20 dollars a month at the least,
+where the current plan is 5, as Railway's pricing page said on
+2026-12-20). The owner decided on 2026-12-20 to wait until more people use
+Warmly. Until then, if this database is lost, the server's copy of every
+journal is lost with it, and only a device that still holds its records
+can send them again.
 
 When he says yes:
 
