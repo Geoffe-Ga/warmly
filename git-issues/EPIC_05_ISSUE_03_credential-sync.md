@@ -24,6 +24,7 @@ Let a user choose a provider and add, replace or delete their API key, stored as
   - The key is decrypted only at the moment of a gateway call and is never held in component state, the DOM after entry, a URL, `localStorage`, an error message or a log line.
   - After saving, the UI shows only the provider and the last four characters.
   - 'Test connection' calls `validateConfig` and is an explicit user action behind the same disclosure pattern. Saving a key does not test it automatically.
+  - Later decision (owner, 2026-12-20): 'Test connection' is not built. See ADR-0023, Consequences.
   - Deleting a credential is a tombstone, so it disappears from every device.
 - **State of the world:** Settings shows provider status from the fake. There is nowhere to enter a key.
 

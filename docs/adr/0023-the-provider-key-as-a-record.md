@@ -1,13 +1,13 @@
 # ADR-0023: The person's provider key is one private record
 
 - **Status:** Accepted
-- **Date:** 2026-12-13
+- **Date:** 2026-12-13; confirmed by the owner on 2026-12-20
 - **PRD references:** §0 invariants 1, 3 and 5, §4.2 [SEC-004, SEC-009],
   §7 (`AccountSettings`), AC-05, AC-22
 - **Decision register:** D-17
 - **Issue:** #42
 - **Related:** [ADR-0007](0007-ai-provider-browser-access.md) (calling a
-  provider from the browser, not yet accepted),
+  provider from the browser, accepted 2026-12-15),
   [ADR-0006](0006-sync-protocol.md), [ADR-0014](0014-local-encrypted-store.md)
 
 ## Context
@@ -115,3 +115,7 @@ test provider whatever key is saved.
   the "Changed in two places" screen, which shows both by label and never
   shows either key.
 - Type number 7 is taken. 8 is the next free one.
+- There is no "Test connection" button, by the owner's decision on
+  2026-12-20. A real test would be a request charged to the person's
+  account, and the first request they send already names what is wrong
+  with a key. `validateConfig` makes no network call.

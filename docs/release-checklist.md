@@ -63,7 +63,9 @@ Creekmasons is the only way to sign in.
       the `Postgres` service has the daily and weekly schedules, and the
       monthly schedule is off (PRD §9, 30-day retention). Until then there
       are no backups, and no real user may be onboarded. A restore has
-      been tried on a separate target (issue 65).
+      been tried on a separate target (issue 65). The owner decided on
+      2026-12-20 to wait until more people use Warmly, so this stays
+      unticked on purpose.
 - [ ] **`scripts/smoke.sh` passes** against
       `https://warmly.geoffe-gallinger.com` and
       `https://api.warmly.geoffe-gallinger.com` after the first deploy and

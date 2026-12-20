@@ -122,7 +122,8 @@ exactly one origin, `WARMLY_APP_ORIGIN`.**
 - **Backups need Railway Pro and Geoff's yes.** Railway's Postgres
   backups and point-in-time recovery are not on every plan. Until they
   are turned on, **there are no backups**, and production must not take
-  real users (release checklist). When they are: daily and weekly
+  real users (release checklist). On 2026-12-20 the owner decided to
+  wait until more people use Warmly. When they are turned on: daily and weekly
   schedules only. The **monthly schedule stays off**, because it keeps a
   backup for longer than the PRD's 30-day rolling retention (§9
   [OPS-001..010], AC-25), and an older backup is one more copy that
