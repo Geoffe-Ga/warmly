@@ -100,10 +100,12 @@ What the secret scan passes over is in `.gitleaks.toml`: published test
 vectors under `tests/fixtures/` and the detect-secrets baseline. Never
 add a path there that could hold a real key.
 
-`npm audit` reports eight moderate findings today, all in build and test
-tooling (`glob`, `minimatch`, `qs` and what depends on them), none in
-what ships to the browser (`npm audit --omit=dev` finds nothing). They
-are printed in CI and do not block.
+`npm audit` finds nothing today. Three packages in build and test tooling
+(`glob`, `minimatch` and `qs`) are held at patched versions by `overrides`
+in `package.json`, because the tools that use them still ask for older
+ones. Remove an override once its tool asks for a patched version itself.
+A moderate or low finding is printed in CI and does not block.
+Dependabot proposes updates every week (`.github/dependabot.yml`).
 
 ### Running them yourself
 
