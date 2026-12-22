@@ -4,8 +4,9 @@
 # Security). This file cannot turn them on.
 #
 # Each ecosystem gets one weekly pull request for its minor and patch updates,
-# so CI runs once and one merge covers them. A major version comes alone,
-# because it may need code changes.
+# so CI runs once and one merge covers them. Major versions are skipped: they
+# may need code changes, so a person moves those. An ignore by update type does
+# not hold back security updates, so a fix that needs a major version still comes.
 version: 2
 
 updates:
@@ -30,6 +31,9 @@ updates:
       security:
         applies-to: security-updates
         patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
 
   # requirements.in with its hashed requirements.txt, and requirements-dev.txt.
   - package-ecosystem: pip
@@ -51,6 +55,8 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
     ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
       # Must match the pin in .pre-commit-config.yaml. Dependabot would
       # move one without the other, so a person moves both.
       - dependency-name: "ruff"
@@ -78,6 +84,8 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
     ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
       # Must match the pin in requirements-dev.txt. Dependabot would
       # move one without the other, so a person moves both.
       - dependency-name: "*ruff-pre-commit*"
@@ -123,3 +131,6 @@ updates:
       security:
         applies-to: security-updates
         patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
