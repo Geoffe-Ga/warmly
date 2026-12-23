@@ -2,11 +2,11 @@
 # Testing
 pytest>=7.4.0
 pytest-cov>=4.1.0
-pytest-mock>=3.12.0
-pytest-asyncio>=0.21.0
-pytest-timeout>=2.1.0
-pytest-xdist>=3.3.0
-httpx2>=2.16.0
+pytest-mock>=3.17.0
+pytest-asyncio>=0.26.0
+pytest-timeout>=2.4.0
+pytest-xdist>=3.9.0
+httpx2>=2.18.1
 
 # Code quality
 # Pinned so the local gate, the pre-commit hook and CI format identically.
@@ -18,17 +18,17 @@ bandit>=1.7.5
 pip-audit>=2.7.0
 
 # Complexity analysis
-import-linter>=2.0
+import-linter>=2.18
 interrogate>=1.7.0
-pylint>=3.0.0
+pylint>=3.3.9
 radon>=6.0.0
-xenon>=0.9.0
+xenon>=0.9.3
 
 # Mutation testing
 # Upper-bounded: 3.x renamed [tool.mutmut]'s config keys (paths_to_mutate/
 # tests_dir -> different schema), so an unbounded pin resolves to 3.x and
 # crashes against the 2.x-schema config generated below.
-mutmut>=2.4.0,<3.0.0
+mutmut>=2.4.0,<4.0.0
 
 # Pre-commit hooks
 pre-commit>=3.4.0
@@ -38,4 +38,4 @@ pre-commit>=3.4.0
 PyYAML>=6.0.0
 
 # Type stubs
-types-PyYAML>=6.0.0
+types-PyYAML>=6.0.12.20261217

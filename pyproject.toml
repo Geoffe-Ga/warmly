@@ -29,7 +29,7 @@ dev = [
     "bandit>=1.7.5",
     "pip-audit>=2.7.0",
     "radon>=6.0.0",
-    "mutmut>=2.4.0,<3.0.0",
+    "mutmut>=2.4.0,<4.0.0",
     "pre-commit>=3.4.0",
     "PyYAML>=6.0.0",
 ]
