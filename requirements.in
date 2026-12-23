@@ -1,10 +1,10 @@
 # Runtime dependencies for the Warmly API. Edit this file, then regenerate the
 # pinned, hashed requirements.txt with:
 #   pip-compile --generate-hashes --output-file requirements.txt requirements.in
-fastapi==0.165.0
+fastapi==0.168.3
 pydantic==2.14.4
-uvicorn==0.54.0
-psycopg[binary]==3.3.9
-psycopg-pool==3.3.3
+uvicorn==0.58.0
+psycopg[binary]==3.3.10
+psycopg-pool==3.3.4
 # JWT verification against the auth provider's published signing keys.
 pyjwt[crypto]==2.15.1
