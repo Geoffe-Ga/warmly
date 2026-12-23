@@ -6,7 +6,7 @@ ci:
   skip: []
 repos:
 - repo: https://github.com/pre-commit/pre-commit-hooks
-  rev: v4.5.0
+  rev: v6.0.0
   hooks:
   # The two Claude workflow files are installed and validated by the Claude
   # GitHub app, which refuses to run on a pull request that edits them, so
