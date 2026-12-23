@@ -50,5 +50,10 @@
   "dependencies": {
     "@clerk/clerk-js": "6.50.1",
     "preact": "11.2.0"
+  },
+  "overrides": {
+    "glob": "^14.0.9",
+    "minimatch@>=7.0.0 <11.0.10": "^11.0.10",
+    "qs": "^6.17.1"
   }
 }
