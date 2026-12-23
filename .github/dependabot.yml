@@ -47,10 +47,11 @@ updates:
       prefix: build
       include: scope
     groups:
+      # No update-types here: Dependabot can't tell the level of some of these
+      # updates and would open each on its own. The ignore rule skips majors.
       minor-and-patch:
         applies-to: version-updates
         patterns: ["*"]
-        update-types: [minor, patch]
       security:
         applies-to: security-updates
         patterns: ["*"]
@@ -76,23 +77,61 @@ updates:
       prefix: build
       include: scope
     groups:
+      # No update-types here: Dependabot can't tell the level of some of these
+      # updates and would open each on its own. The ignore rules skip majors.
       minor-and-patch:
         applies-to: version-updates
         patterns: ["*"]
-        update-types: [minor, patch]
       security:
         applies-to: security-updates
         patterns: ["*"]
     ignore:
+      # Works only for tags without a leading "v".
       - dependency-name: "*"
         update-types: [version-update:semver-major]
+      # Dependabot can't read "v1.2.3" as a version, so the rule above misses these.
+      # Raise the number when you move a hook to a new major version.
+      - dependency-name: "https://github.com/pre-commit/pre-commit-hooks"
+        versions: [">=5"]
+      - dependency-name: "https://github.com/pre-commit/mirrors-mypy"
+        versions: [">=3"]
+      - dependency-name: "https://github.com/pypa/pip-audit"
+        versions: [">=3"]
+      - dependency-name: "https://github.com/compilerla/conventional-pre-commit"
+        versions: [">=4"]
+      - dependency-name: "https://github.com/shellcheck-py/shellcheck-py"
+        versions: [">=1"]
+      - dependency-name: "https://github.com/asottile/pyupgrade"
+        versions: [">=4"]
+      - dependency-name: "https://github.com/PyCQA/autoflake"
+        versions: [">=3"]
+      - dependency-name: "https://github.com/guilatrova/tryceratops"
+        versions: [">=3"]
+      - dependency-name: "https://github.com/dosisod/refurb"
+        versions: [">=3"]
+      - dependency-name: "https://github.com/jendrikseipp/vulture"
+        versions: [">=3"]
+      - dependency-name: "https://github.com/Yelp/detect-secrets"
+        versions: [">=2"]
+      - dependency-name: "https://github.com/pre-commit/mirrors-prettier"
+        versions: [">=5"]
       # Must match the pin in requirements-dev.txt. Dependabot would
       # move one without the other, so a person moves both.
       - dependency-name: "*ruff-pre-commit*"
-        update-types:
-          - version-update:semver-major
-          - version-update:semver-minor
-          - version-update:semver-patch
+      # The mypy hook's own packages, which repeat the requirements files. Dependabot
+      # applies no version limit to them, so a person moves them with those files.
+      - dependency-name: "pytest"
+      - dependency-name: "fastapi"
+      - dependency-name: "starlette"
+      - dependency-name: "pydantic"
+      - dependency-name: "uvicorn"
+      - dependency-name: "httpx2"
+      - dependency-name: "psycopg"
+      - dependency-name: "psycopg-pool"
+      - dependency-name: "pyjwt"
+      - dependency-name: "cryptography"
+      - dependency-name: "pytest-asyncio"
+      - dependency-name: "types-pyyaml"
 
   # The API image Railway builds. Its digest moves; Python stays on 3.13, the
   # newest version CI tests (tests/deploy/test_image.py).
