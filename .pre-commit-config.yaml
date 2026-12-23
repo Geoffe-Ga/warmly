@@ -58,19 +58,19 @@ repos:
     # imports must be listed here as well as in the requirements files.
     additional_dependencies:
     - pytest>=7.4.0
-    - fastapi==0.165.0
-    - starlette==1.10.0
+    - fastapi==0.168.3
+    - starlette==1.11.2
     - pydantic==2.14.4
-    - uvicorn==0.54.0
-    - httpx2>=2.16.0
-    - psycopg==3.3.9
-    - psycopg-pool==3.3.3
+    - uvicorn==0.58.0
+    - httpx2>=2.18.1
+    - psycopg==3.3.10
+    - psycopg-pool==3.3.4
     - pyjwt==2.15.1
     - cryptography==50.0.2
     - pytest-asyncio>=0.21.0
-    - types-PyYAML>=6.0.0
+    - types-PyYAML>=6.0.12.20261217
 - repo: https://github.com/PyCQA/bandit
-  rev: 1.7.7
+  rev: 1.9.4
   hooks:
   - id: bandit
     args:
