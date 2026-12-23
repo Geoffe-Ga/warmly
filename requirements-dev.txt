@@ -18,7 +18,7 @@ bandit>=1.7.5
 pip-audit>=2.7.0
 
 # Complexity analysis
-import-linter>=2.0
+import-linter>=2.18
 interrogate>=1.7.0
 pylint>=3.0.0
 radon>=6.0.0
